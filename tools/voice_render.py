@@ -46,10 +46,13 @@ from voice_clean import debreath
 from qwen_tts import Qwen3TTSModel
 from faster_whisper import WhisperModel
 
-torch.set_num_threads(os.cpu_count() or 4)
+# leave one core to the GitHub runner itself: a fully loaded machine can miss the runner's heartbeat
+# («The hosted runner lost communication with the server», 4 Dec)
+NT = max(1, (os.cpu_count() or 4) - 1)
+torch.set_num_threads(NT)
 TTS = Qwen3TTSModel.from_pretrained(os.environ.get("TTS_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"), device_map="cpu",
                                     dtype=torch.bfloat16 if os.environ.get("TTS_BF16") else torch.float32)
-ASR = WhisperModel("small", device="cpu", compute_type="int8")
+ASR = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=NT)
 print(f"models loaded in {time.time()-T0:.0f}s", flush=True)
 cur_voice = None
 
@@ -389,6 +392,8 @@ def main():
         k = f'{lang}-{g}-{j["id"]}-{j["h"]}'
         t1 = time.time()
         WT.clear()
+        if len(cache) > 400:   # a long run records many texts: do not let the clip cache grow for hours
+            cache.clear()
         idx = load_index()
         newfiles = []
         pk = f"{lang}-{g}"

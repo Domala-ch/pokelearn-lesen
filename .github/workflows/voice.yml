@@ -53,4 +53,4 @@ jobs:
           git config user.name "pokelearn-bot"
           git config user.email "pokelearn-bot@users.noreply.github.com"
           python3 tools/voice_jobs.py
-          python tools/voice_render.py
+          nice -n 10 python tools/voice_render.py   # lower priority: the runner's own process always gets the CPU
