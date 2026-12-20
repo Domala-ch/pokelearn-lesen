@@ -68,4 +68,25 @@ T("repair: the child's stand on the device is untouched",await d3.evaluate(()=>J
 await d3.waitForFunction("((S.tutor||{}).profiles||[]).length===1",null,{timeout:12000}).then(async()=>T("repair: the parent's language course comes back from the store's history",(await d3.st()).tutor==="Mama:a:2"),()=>T("repair: the parent's language course comes back from the store's history",false));
 await d3.evaluate(async()=>{save();await SYNC.push();await new Promise(r=>setTimeout(r,400))});const mf=JSON.parse(G.files["pokelearn-state-m1.json"]);
 T("repair: the store gets the parent's own stand, and the child's file stays the child's",mf.name==="Mama"&&mf.pid==="m1"&&JSON.parse(G.files["pokelearn-state.json"]).name==="Nico",mf.name+"/"+mf.pid);
+// ===== the parents' PIN belongs to the family, not to one profile =====
+G.files={};G.hist=[];G.writes=[];
+const fam4=`const st=${JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:500,pin:"4821",deck:[],updatedAt:2000})};if(!localStorage.getItem("pl-family")){localStorage.setItem("lernquest.v1",JSON.stringify(st));localStorage.setItem("pl-family-asked","1");localStorage.setItem("pl-sync",JSON.stringify({token:"t",gist:"g1",user:"familie"}))}`;
+const d4=await device(fam4);G.files["pokelearn-state.json"]=JSON.stringify({name:"Nico",coins:500,pin:"4821",updatedAt:2000,wishes:[],progress:{},cards:{},deck:[],history:{}});await d4.open();
+await d4.locator("#famBtn").click();await d4.locator("#famNew").click();await d4.fill("#famName","Lia");await d4.re(()=>d4.locator("#famMake").click());
+await d4.waitForSelector("#gradeSheet",{timeout:5000}).then(()=>T("a new child is asked for the school class",true),()=>T("a new child is asked for the school class",false));await d4.locator("#gOk").click();
+await d4.locator('nav [data-view="eltern"]').click();await pinPad(d4,"1234");await d4.waitForTimeout(500);
+T("a new child's profile does not open the parents' area with 1234",await d4.locator("[data-famview]").count()===0&&await d4.locator("#pad").isVisible());
+await pinPad(d4,"4821");await d4.waitForSelector("[data-famview]",{timeout:5000}).then(()=>T("the family's PIN opens it",true),()=>T("the family's PIN opens it",false));
+await d4.locator("#famBtn").click();await d4.locator("#famNew").click();await d4.fill("#famName","Papa");await d4.locator('[data-r="eltern"]').click();await d4.fill("#famEP","1234");await d4.locator("#famMake").click();
+T("a parent profile cannot be made with 1234 from a child's new profile",await d4.locator("#famErr").isVisible());
+await d4.fill("#famEP","4821");await d4.re(()=>d4.locator("#famMake").click());await d4.waitForTimeout(1300);
+T("a parent's own profile is not asked for a school class",(await d4.st()).cur==="Papa"&&await d4.locator("#gradeSheet").count()===0);
+await d4.locator('nav [data-view="eltern"]').click();await pinPad(d4,"4821");await d4.locator("summary",{hasText:"Name, Tagesziel und PIN"}).click();await d4.waitForSelector("#sPin");const lab=await d4.evaluate(()=>document.getElementById("sPin").closest("label").innerText);
+T("the settings say that the PIN is the family's",/Eltern-PIN/.test(lab)&&/ganze Familie/.test(lab),lab.replace(/\n/g," "));
+await d4.fill("#sPin","9753");await d4.locator("#sSave").click();await d4.evaluate(async()=>{await SYNC.push();await new Promise(r=>setTimeout(r,300))});
+T("the PIN travels with the family list",JSON.parse(G.files["pokelearn-family.json"]||"{}").epin==="9753",(G.files["pokelearn-family.json"]||"").slice(0,80));
+await d4.locator("#famBtn").click();await d4.re(()=>d4.locator(".famrow[data-id]",{hasText:"Nico"}).click());await d4.locator('nav [data-view="eltern"]').click();await pinPad(d4,"4821");await d4.waitForTimeout(500);const old=await d4.locator("[data-famview]").count();await pinPad(d4,"9753");
+await d4.waitForSelector("[data-famview]",{timeout:5000}).then(()=>T("a new PIN set in one profile is the PIN in every profile",old===0),()=>T("a new PIN set in one profile is the PIN in every profile",false));
+const d5=await device(`if(!localStorage.getItem("pl-sync"))localStorage.setItem("pl-sync",JSON.stringify({token:"t",gist:"g1",user:"familie"}))`);await d5.open();
+await d5.waitForFunction("FAM.epin()==='9753'",null,{timeout:15000}).then(()=>T("another device gets the family's PIN with the family list",true),()=>T("another device gets the family's PIN with the family list",false));
 console.log(`\n${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();

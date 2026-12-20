@@ -2,7 +2,7 @@
 const {chromium}=require("playwright");
 (async()=>{const b=await chromium.launch();let pass=0,fail=0;const T=(n,ok,x)=>{ok?pass++:fail++;console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""))};
 const ctx=await b.newContext({viewport:{width:390,height:844}});
-await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");if(localStorage.getItem("lernquest.v1"))return;localStorage.setItem("lernquest.v1",JSON.stringify({name:"Dario",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234",dkVoices:{fr:{uri:"live-m"},en:{uri:"live-f"}},
+await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");if(localStorage.getItem("lernquest.v1"))return;localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234",dkVoices:{fr:{uri:"live-m"},en:{uri:"live-f"}},
  deck:[["le château","das Schloss"],["la gourde","die Trinkflasche"],["la forêt","der Wald"],["le garçon","der Junge"]].map(([f,d],i)=>({id:"f"+i,subj:"fr",type:"vocab",front:f,back:d,unit:"Unité 9",at:1}))}))});
 const p=await ctx.newPage();p.on("pageerror",e=>console.log("PAGEERR",e.message));await p.route("**/ohr/**",r=>r.abort());await p.goto("http://localhost:8770/index.html");await p.waitForTimeout(1500);
 await p.evaluate(async()=>{const e=document.getElementById("standSheet");if(e)e.remove();VIDX=await (await fetch("audio/v/index.json")).json();window.__log=[];

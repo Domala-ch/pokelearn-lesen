@@ -1,3 +1,5 @@
 jobs.json
 __pycache__/
 .gist_raw
+# output of the tests (screenshots, PDFs)
+/qa/

@@ -20,6 +20,21 @@ const keep=()=>{try{save()}catch(e){}};
 const P=()=>TU.P;
 const t=k=>{const p=TU.edit||TU.P,l=UI[(p&&p.from)||"de"]||UI.de;return l[k]!==undefined?l[k]:UI.de[k]};
 const lvI=p=>LEVELS.indexOf((p||P()).level);
+// texts that depend on a number ("1 Lektion", "2 Lektionen"; French counts 0 as one), labels before a colon, quotation marks
+const uiLang=()=>{const p=TU.edit||TU.P;return (p&&p.from)||"de"};
+const tnL=(l,k,n)=>{const f=(UI[l]||UI.de)[k];return String(f[(l==="fr"?n<2:n===1)?0:1]).replace("{n}",n)};
+const tn=(k,n)=>tnL(uiLang(),k,n);
+const lbl=k=>t(k)+(uiLang()==="fr"?"\u00a0:":":");
+const quo=s=>{const q=t("quote");return q[0]+s+q[1]};
+// Lena's fixed lines in the variant that is being learned (Brazilian Portuguese has its own)
+const sayOf=(l,p)=>SAY[l==="pt"&&p&&p.to==="pt"&&(p.va||"")==="br"?"pt-br":l];
+/* ---- what Claude writes is tidied by rule before it is shown: Swiss spelling (ss, never ß) in German explanations and in
+   German as learned in the Swiss variant; French spacing before ? ! : ; and inside « »; no leftover formatting marks ---- */
+const frSp=s=>s.replace(/ ([?!:;»])/g,"\u00a0$1").replace(/« /g,"«\u00a0");
+const tidy=s=>String(s==null?"":s).replace(/\*\*|`/g,"").replace(/[ \t]+/g," ").trim();
+const natT=(p,s)=>{s=tidy(s);if(p.from==="de")s=s.replace(/ß/g,"ss");if(p.from==="fr")s=frSp(s);return s};
+const tgT=(p,s)=>{s=tidy(s);if(p.to==="de"&&(p.va||"ch")==="ch")s=s.replace(/ß/g,"ss");if(p.to==="fr")s=frSp(s);return s};
+const mixT=(p,s)=>{s=tidy(s);if(p.from==="de"||(p.to==="de"&&(p.va||"ch")==="ch"))s=s.replace(/ß/g,"ss");return s};
 const va=p=>{p=p||P();return p.va||VARIANTS[p.to][0][0]};
 const unitTitle=(p,lv,u)=>UNITS[lv][u][LANGS.indexOf(p.from)];
 const lessonKey=p=>p.from+">"+p.to+":"+p.level+":"+p.unit;
@@ -77,7 +92,7 @@ function prep(text,lang){const sp=speed(),k=lang+"|"+sp+"|"+text;let e=READY.get
  READY.set(k,e);if(READY.size>24)READY.delete(READY.keys().next().value);return e}
 // prepare sentences ahead so Lena answers without a pause; with now=true they are made ready to play at once
 function warm(texts,lang,prio,now){try{if(!liveOK()||!texts||(P()||{}).mute)return;const L=texts.filter(Boolean).flatMap(flow);if(!L.length)return;if(now)L.forEach(s=>prep(s,lang));else LIVE.warm(L,lang,speed(),prio||1,VOICE)}catch(e){}}
-function warmLines(){const p=P();if(!p)return;const useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from,L=[];for(const k of ["listen","check","words","grammar","practice","shadow","talk","good","almost","bye","back"]){const v=SAY[lang][k];(Array.isArray(v)?v:[v]).forEach(x=>L.push(String(x).replace("{n}",p.name)))}warm(L,lang,.4)}
+function warmLines(){const p=P();if(!p)return;const useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from,L=[];for(const k of ["listen","check","words","grammar","practice","shadow","talk","good","almost","bye","back"]){const v=sayOf(lang,p)[k];(Array.isArray(v)?v:[v]).forEach(x=>L.push(String(x).replace("{n}",p.name)))}warm(L,lang,.4)}
 // while the voice model loads the first time, show how far it is
 let vloadT=0;function voiceWatch(){if(vloadT)return;vloadT=setInterval(()=>{const el=$("tuVload");if(!el||!viewOn()){clearInterval(vloadT);vloadT=0;return}let st="";try{st=LIVE.stage()||""}catch(e){}const on=/lädt|compile|espeak/.test(st);el.hidden=!on;if(on)el.textContent=t("loadingVoice")+(/\d/.test(st)?" "+st.replace(/[^\d %]/g,"").trim():"")},700)}
 // say(text, lang, {tr, sub:false, next}) – resolves when she has finished ("ok") or was interrupted ("stopped")
@@ -104,7 +119,7 @@ async function say(text,lang,o){o=o||{};text=String(text||"").trim();if(!text)re
 async function sayDev(text,lang,code,sp,tok){const f=fakePcm(text,sp),t0=performance.now();if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(text,lang,f.a,f.sr),()=>(performance.now()-t0)/1000-.15)}catch(e){}}faceState("speaking");
  await devSpeak(text,lang,code,sp);if(tok!==sayTok)return"stopped";if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
 // Lena's fixed lines: in the learner's own language at A1, in the new language from A2 (with the translation below)
-function line(key){const p=P(),useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from;let s=SAY[lang][key];if(Array.isArray(s))s=pick(s);s=String(s).replace("{n}",p.name);
+function line(key){const p=P(),useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from;let s=sayOf(lang,p)[key];if(Array.isArray(s))s=pick(s);s=String(s).replace("{n}",p.name);
  let tr="";if(useTo){let x=SAY[p.from][key];if(Array.isArray(x))x=x[0];tr=String(x).replace("{n}",p.name)}return{text:s,lang,tr}}
 const sayLine=key=>{const l=line(key);return say(l.text,l.lang,{tr:l.tr})};
 
@@ -167,18 +182,24 @@ function copeNote(k){const c=k.cope.slice(-3);if(c.length<2)return"";const hard=
 
 /* ================= Claude ================= */
 const hasKey=()=>{try{return !STANDALONE||!!plKey()}catch(e){return true}};
+const bad=()=>Object.assign(new Error("bad answer"),{code:"invalid_json"});
 async function ask(prompt,o){if(typeof sample==="undefined"||!sample)throw Object.assign(new Error("no claude"),{code:"no_key"});return sample.json(prompt,o||{})}
 const LVRULE={A1:"present tense, only the most common 500 words, sentences of 4–7 words, concrete everyday things, speak like to a beginner",A2:"simple past and future allowed, about 1000 common words, sentences up to 10 words",B1:"natural everyday language with some subordinate clauses, common idioms made clear by context",B2:"natural, nuanced language with idiomatic expressions and varied structures"};
 const WLEN={A1:[8,"2–3 short sentences"],A2:[20,"4–5 sentences"],B1:[45,"a short paragraph of about 60 words"],B2:[80,"a structured text of about 110 words"]};
+// the learner's own language as this app writes it, and how the learner is addressed
+const NAT={de:"German as it is written in Switzerland (always ss, never ß; quotation marks « »)",fr:"French",pt:"Portuguese (European spelling)",en:"English (British spelling)"};
+const DU={de:"du",fr:"tu",pt:"tu",en:"you"};
 const who=p=>`${p.name}, ${p.kid?"a child of about 11–13 in Switzerland":"an adult"}; native language ${LNEN[p.from]}; learning ${VARN[p.to][va(p)]}; CEFR level ${p.level}${p.lv0&&p.level==="A1"?" (complete beginner)":""}${p.why?"; learns for: "+p.why:""}${p.interests?"; interests: "+p.interests:""}`;
 const state=p=>{const sk=SK.map(k=>skillV(p,k)===null?"":SKEN[k]+" "+Math.round(skillV(p,k)*100)+"%").filter(Boolean).join(", "),w=weakest(p);
  return `ADAPTATION: ${DIAL[String(p.dial)]}${sk?` Success so far: ${sk}.`:""}${w?` Weakest area: ${SKEN[w]} – give it extra, well-supported practice in this lesson.`:""}`};
-const EXTYPES=(ui,tg)=>`{"type":"mc","q":"<${tg} sentence with ___>","opts":["","",""],"a":<index of the only correct option>,"why":"<${ui}, one sentence>"}
-{"type":"gap","q":"<${tg} sentence with ___>","a":["<answer>","<other accepted answer, if any>"],"hint":"<${ui}: the base form or the meaning of the missing word>","why":"<${ui}, one sentence>"}
-{"type":"order","a":"<correct ${tg} sentence of 4–8 words>","n":"<${ui} meaning>"}
-{"type":"fix","q":"<${tg} sentence with exactly ONE typical learner error in the lesson's grammar>","a":["<the corrected sentence>"],"why":"<${ui}: what was wrong>"}
+// what "correct" means, said in every prompt that writes teaching material
+const QUAL=p=>{const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)];return `LANGUAGE QUALITY – nothing may reach the learner with a mistake in it: all ${tg} is correct, natural ${vn} (spelling with every accent and capital letter, grammar, agreement) and never mixes in forms or words of another variety of ${tg}. Everything in ${ui} is correct ${NAT[p.from]} and addresses the learner as «${DU[p.from]}». Every translation says exactly what the ${tg} says: same meaning, same person, same tense, nothing added or left out.`};
+const EXTYPES=(ui,tg)=>`{"type":"mc","q":"<${tg} sentence with ___>","opts":["","",""],"answer":"<the one correct option, copied exactly from opts>","why":"<${ui}, one sentence>"}
+{"type":"gap","q":"<${tg} sentence with exactly one ___>","a":["<answer>","<every other answer that is also correct here>"],"hint":"<${ui}: the base form or the meaning of the missing word – never the answer itself>","why":"<${ui}, one sentence>"}
+{"type":"order","a":"<correct ${tg} sentence of 4–8 words, without a comma>","alt":["<every other correct order of exactly the same words, if there is one>"],"n":"<${ui} meaning>"}
+{"type":"fix","q":"<${tg} sentence with exactly ONE typical learner error in the lesson's grammar>","a":["<the corrected sentence>","<another fully correct version, if there is one>"],"why":"<${ui}: what was wrong>"}
 {"type":"translate","n":"<${ui} sentence>","a":["<${tg} model answer>","<alternative>"],"why":"<${ui}: the point to watch>"}
-Rules: in "mc" exactly one option is correct and its position varies; in "gap" the blank is written ___ and only the given answers fit; in "fix" every word except the error stays the same.`;
+Rules: in "mc" exactly one option is correct and every other option is clearly wrong in this sentence (not merely less usual); in "gap" there is exactly one blank ___ and "a" holds every word that is correct there – if many words would fit, change the sentence until only the intended ones do; in "fix" every word except the error stays the same.`;
 function lessonPrompt(p){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],lv=p.level,u=p.unit,nEx=p.mins<=5?5:p.mins<=10?7:p.mins<=15?9:11;
  const known=(p.srs||[]).slice(-40).map(x=>x.t).join("; "),weak=(p.errs||[]).slice(-6).map(x=>x.better+(x.why?" ("+x.why+")":"")).join(" | "),times=((p.units||{})[lv+":"+u]||{}).n||0;
  return `You are an expert ${tg} teacher writing one lesson for a self-study app in which a tutor speaks with the learner. The lesson trains all skills: listening, vocabulary, grammar, writing and speaking.
@@ -187,59 +208,140 @@ UNIT ${u+1} of 8 at ${lv}: "${UNITS[lv][u][3]}". Grammar focus of this unit: ${G
 ${state(p)}
 ${known?`Words already met (reuse some naturally, do not present them as new): ${known}.`:""}
 ${weak?`Earlier mistakes to recycle gently inside the exercises: ${weak}.`:""}
-PRINCIPLES: understandable input slightly above the learner's level; high-frequency words; every dialogue line must be reusable in real life; exactly one grammar point, explained briefly and concretely with a clear pattern, contrasted with ${ui} where that helps; the exercises practise what the dialogue and the grammar introduced, going from recognising to producing; all ${tg} must be correct, natural ${vn} at ${lv}: ${LVRULE[lv]}. ${p.kid?"Topics, names and humour a 12-year-old enjoys; nothing about romance, alcohol, violence or frightening things.":"Adult everyday, travel and work situations."}
+PRINCIPLES: understandable input slightly above the learner's level; high-frequency words; every dialogue line must be reusable in real life; exactly one grammar point, explained briefly and concretely with a clear pattern, contrasted with ${ui} where that helps; the exercises practise what the dialogue and the grammar introduced, going from recognising to producing; the level is ${lv}: ${LVRULE[lv]}. ${p.kid?"Topics, names and humour a 12-year-old enjoys; nothing about romance, alcohol, violence or frightening things.":"Adult everyday, travel and work situations."} The same people with the same names appear throughout the lesson.
+${QUAL(p)}
 Explanations, translations, questions about the text, hints and reasons are written in ${ui}. The material to learn is written in ${tg}.
 Return JSON in exactly this shape (no markdown, no comments):
-{"title":"<lesson title in ${ui}>","goal":"<one can-do phrase in ${ui} that completes the sentence 'After this lesson you can …'>",
+{"title":"<lesson title in ${ui}>","goal":"<in ${ui}: the words that complete the sentence «${UI[p.from].goal} …» correctly, written as the continuation of that sentence and ending with a full stop>",
 "dialogue":{"scene":"<one sentence in ${ui}: who is talking, where>","lines":[{"who":"<first name>","t":"<${tg}>","n":"<${ui}>"}]},
-"check":[{"q":"<question about the dialogue, in ${ui}>","opts":["<${ui}>","<${ui}>","<${ui}>"],"a":0}],
+"check":[{"q":"<question about the dialogue, in ${ui}>","opts":["<${ui}>","<${ui}>","<${ui}>"],"answer":"<the one correct option, copied exactly from opts>"}],
 "vocab":[{"t":"<${tg} word or chunk; nouns with their article>","n":"<${ui}>","ex":"<short ${tg} example sentence>"}],
 "grammar":{"title":"<${ui}>","explain":"<2–4 short sentences in ${ui}>","pattern":[["<${ui} label or ${tg} form>","<${tg} form>"]],"examples":[{"t":"<${tg}>","n":"<${ui}>"}],"tip":"<one memory hook in ${ui}>"},
 "exercises":[<the exercise objects described below>],
 "write":{"task":"<${ui}: a small real-life writing task that uses this lesson's language, e.g. a message, a note, a short description>","model":"<a good ${tg} answer: ${WLEN[lv][1]}>"},
 "shadow":[{"t":"<${tg} sentence from the lesson, 4–9 words>","n":"<${ui}>"}],
 "roleplay":{"scene":"<${ui}: the situation, who the learner is, who the tutor plays>","goals":["<${ui}>","<${ui}>","<${ui}>"],"phrases":[{"t":"<${tg}>","n":"<${ui}>"}],"opener":"<the tutor's first line in ${tg}; it ends with a question>"}}
-Sizes: dialogue 6–8 short turns between two speakers; check 2 questions with exactly one correct option whose position varies; vocab 6–10 items as the adaptation note says (default 8); grammar "pattern" is a small table of 3–6 rows with 2 columns that shows the forms at a glance; grammar 3 examples; shadow 3 sentences; roleplay 3 goals and 4 phrases; exercises exactly ${nEx}, ordered from easy to hard, at least ${Math.max(3,Math.round(nEx*.6))} of them on the grammar point, using these types (each type at least once):
-${EXTYPES(ui,tg)}`}
-function fixEx(list){const S_=x=>typeof x==="string"?x.trim():"",A=x=>Array.isArray(x)?x:[],out=[];
- for(const x of A(list)){const ty=S_(x&&x.type);
-  if(ty==="mc"){const opts=A(x.opts).map(S_).filter(Boolean),a=+x.a|0;if(S_(x.q)&&opts.length>=2&&a>=0&&a<opts.length&&new Set(opts.map(norm)).size===opts.length)out.push({type:"mc",q:S_(x.q),opts,a,why:S_(x.why),lv:S_(x.lv)})}
-  else if(ty==="gap"){const a=A(x.a).map(S_).filter(Boolean);if(S_(x.q).includes("___")&&a.length)out.push({type:"gap",q:S_(x.q).replace(/_{3,}/g,"___"),a,hint:S_(x.hint),why:S_(x.why)})}
-  else if(ty==="order"){const a=S_(x.a),w=a.replace(/[.!?…]+$/,"").split(/\s+/).filter(Boolean);if(w.length>=3&&w.length<=10)out.push({type:"order",a,n:S_(x.n),w})}
-  else if(ty==="fix"){const a=A(x.a).map(S_).filter(Boolean);if(S_(x.q)&&a.length&&!a.some(y=>norm(y)===norm(x.q)))out.push({type:"fix",q:S_(x.q),a,why:S_(x.why)})}
-  else if(ty==="translate"){const a=A(x.a).map(S_).filter(Boolean);if(S_(x.n)&&a.length)out.push({type:"translate",n:S_(x.n),a,why:S_(x.why)})}}
+Sizes: dialogue 6–8 short turns between two speakers; check 2 questions that can be answered from the dialogue alone; vocab 6–10 items as the adaptation note says (default 8); grammar "pattern" is a small table of 3–6 rows with 2 columns that shows the forms at a glance; grammar 3 examples; shadow 3 sentences; roleplay 3 goals and 4 phrases; exercises exactly ${nEx}, ordered from easy to hard, at least ${Math.max(3,Math.round(nEx*.6))} of them on the grammar point, using these types (each type at least once):
+${EXTYPES(ui,tg)}
+Before you answer, read every ${tg} sentence once more as a native speaker of ${vn} would, and solve every exercise once more as a strict examiner would.`}
+const S_=x=>typeof x==="string"?x.trim():"",A_=x=>Array.isArray(x)?x:[];
+// a multiple-choice item: the correct option is named by its text (a number only counts where no text is given); null if the item is not sound
+function mcOf(x){const q=S_(x&&x.q),opts=A_(x&&x.opts).map(S_).filter(Boolean);if(!q||opts.length<2||new Set(opts.map(o=>o.replace(/\s+/g," "))).size!==opts.length)return null;
+ let a=-1;if(typeof x.answer==="string"&&x.answer.trim()){const w=x.answer.trim();a=opts.indexOf(w);if(a<0)a=opts.findIndex(o=>norm(o)===norm(w)&&norm(w))}else if(/^\d+$/.test(String(x.a)))a=+x.a;
+ return a>=0&&a<opts.length?{q,opts,a}:null}
+function fixEx(list){const out=[],uniq=a=>[...new Set(a)];
+ for(const x of A_(list)){const ty=S_(x&&x.type);
+  if(ty==="mc"){const m=mcOf(x);if(m)out.push({type:"mc",q:m.q.replace(/_{3,}/g,"___"),opts:m.opts,a:m.a,why:S_(x.why),lv:S_(x.lv)})}
+  else if(ty==="gap"){const q=S_(x.q).replace(/_{3,}/g,"___"),a=uniq(A_(x.a).map(S_).filter(Boolean));let hint=S_(x.hint);if(a.some(y=>norm(y)===norm(hint)))hint="";
+   if((q.match(/___/g)||[]).length===1&&a.length)out.push({type:"gap",q,a,hint,why:S_(x.why)})}
+  else if(ty==="order"){const a=S_(x.a),w=a.replace(/[.!?…]+$/,"").split(/\s+/).filter(y=>/[\p{L}\p{N}]/u.test(y)),key=s=>words(s).sort().join(" ");
+   if(w.length>=3&&w.length<=10)out.push({type:"order",a,alt:uniq(A_(x.alt).map(S_).filter(y=>y&&norm(y)!==norm(a)&&key(y)===key(a))),n:S_(x.n),w})}
+  else if(ty==="fix"){const q=S_(x.q),a=uniq(A_(x.a).map(S_).filter(Boolean));if(q&&a.length&&!a.some(y=>norm(y)===norm(q)))out.push({type:"fix",q,a,why:S_(x.why)})}
+  else if(ty==="translate"){const a=uniq(A_(x.a).map(S_).filter(Boolean));if(S_(x.n)&&a.length)out.push({type:"translate",n:S_(x.n),a,why:S_(x.why)})}}
  return out}
-function fixLesson(j){if(!j||typeof j!=="object")return null;const S_=x=>typeof x==="string"?x.trim():"",A=x=>Array.isArray(x)?x:[];
- const d=j.dialogue||{},g=j.grammar||{},rp=j.roleplay||{},w=j.write||{},L={title:S_(j.title),goal:S_(j.goal),dialogue:{scene:S_(d.scene),lines:A(d.lines).map(x=>({who:S_(x.who),t:S_(x.t),n:S_(x.n)})).filter(x=>x.t)},
-  check:A(j.check).map(x=>({type:"mc",q:S_(x.q),opts:A(x.opts).map(S_).filter(Boolean),a:+x.a|0})).filter(x=>x.q&&x.opts.length>=2&&x.a>=0&&x.a<x.opts.length),
-  vocab:A(j.vocab).map(x=>({t:S_(x.t),n:S_(x.n),ex:S_(x.ex)})).filter(x=>x.t&&x.n),
-  grammar:{title:S_(g.title),explain:S_(g.explain),pattern:A(g.pattern).map(r=>A(r).map(S_).slice(0,3)).filter(r=>r.length>=2&&r[0]).slice(0,7),examples:A(g.examples).map(x=>({t:S_(x.t),n:S_(x.n)})).filter(x=>x.t),tip:S_(g.tip)},
-  exercises:fixEx(j.exercises),write:{task:S_(w.task),model:S_(w.model)},shadow:A(j.shadow).map(x=>({t:S_(x.t),n:S_(x.n)})).filter(x=>x.t).slice(0,4),
-  roleplay:{scene:S_(rp.scene),goals:A(rp.goals).map(S_).filter(Boolean),phrases:A(rp.phrases).map(x=>({t:S_(x.t),n:S_(x.n)})).filter(x=>x.t),opener:S_(rp.opener)}};
+function fixLesson(j){if(!j||typeof j!=="object")return null;
+ const d=j.dialogue||{},g=j.grammar||{},rp=j.roleplay||{},w=j.write||{},L={title:S_(j.title),goal:S_(j.goal),dialogue:{scene:S_(d.scene),lines:A_(d.lines).map(x=>({who:S_(x&&x.who),t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t)},
+  check:A_(j.check).map(mcOf).filter(Boolean).map(m=>({type:"mc",q:m.q,opts:m.opts,a:m.a})),
+  vocab:A_(j.vocab).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n),ex:S_(x&&x.ex)})).filter((x,i,a)=>x.t&&x.n&&a.findIndex(y=>norm(y.t)===norm(x.t))===i),
+  grammar:{title:S_(g.title),explain:S_(g.explain),pattern:A_(g.pattern).map(r=>A_(r).map(S_).slice(0,3)).filter(r=>r.length>=2&&r[0]).slice(0,7),examples:A_(g.examples).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t),tip:S_(g.tip)},
+  exercises:fixEx(j.exercises),write:{task:S_(w.task),model:S_(w.model)},shadow:A_(j.shadow).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t).slice(0,4),
+  roleplay:{scene:S_(rp.scene),goals:A_(rp.goals).map(S_).filter(Boolean),phrases:A_(rp.phrases).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t),opener:S_(rp.opener)}};
+ if(j.chk&&typeof j.chk==="object")L.chk=j.chk;
  return L.dialogue.lines.length>=3&&L.exercises.length>=3&&L.vocab.length>=3?L:null}
-// one lesson is always being prepared ahead; the same request is never sent twice
-function prepare(p){const key=lessonKey(p)+":"+p.dial;if(p.next&&p.next.key===key&&p.next.les)return Promise.resolve(p.next.les);if(TU.gen[p.id]&&TU.gen[p.id].key===key)return TU.gen[p.id].pr;
- const pr=(async()=>{let last;for(let i=0;i<2;i++){try{const L=fixLesson(await ask(lessonPrompt(p),{maxTokens:8000}));if(L){p.next={key,les:L,at:Date.now()};keep();return L}last=Object.assign(new Error("bad lesson"),{code:"invalid_json"})}catch(e){last=e;if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}throw last})();
- TU.gen[p.id]={key,pr};pr.then(()=>{},()=>{}).then(()=>{if(TU.gen[p.id]&&TU.gen[p.id].pr===pr)delete TU.gen[p.id]});return pr}
+// rules that need no second opinion (see natT and tgT above): applied to every text Claude wrote for a lesson or an exercise
+function lintLesson(p,L){const n=s=>natT(p,s),g=s=>tgT(p,s),pair=x=>({t:g(x.t),n:n(x.n)});
+ const ex=x=>{const o=Object.assign({},x);if(o.why)o.why=n(o.why);if(o.hint)o.hint=n(o.hint);
+  if(o.type==="mc"){o.q=g(o.q);o.opts=o.opts.map(g)}else if(o.type==="gap"||o.type==="fix"){o.q=g(o.q);o.a=o.a.map(g)}else if(o.type==="order"){o.a=g(o.a);o.alt=(o.alt||[]).map(g);o.n=n(o.n)}else if(o.type==="translate"){o.n=n(o.n);o.a=o.a.map(g)}return o};
+ const out={exercises:(L.exercises||[]).map(ex)};if(L.title===undefined)return out;
+ const G=L.grammar,R=L.roleplay,stem=UI[p.from].goal;let goal=n(L.goal).replace(/^[….\s]+/,"");if(goal.toLowerCase().startsWith(stem.toLowerCase()))goal=goal.slice(stem.length).replace(/^[\s,:…]+/,"");if(goal&&!/[.!?…]$/.test(goal))goal+=".";
+ return Object.assign(out,{title:n(L.title).replace(/[.:]$/,""),goal,dialogue:{scene:n(L.dialogue.scene),lines:L.dialogue.lines.map(x=>({who:tidy(x.who),t:g(x.t),n:n(x.n)}))},
+  check:L.check.map(x=>Object.assign({},x,{q:n(x.q),opts:x.opts.map(n)})),vocab:L.vocab.map(x=>({t:g(x.t),n:n(x.n),ex:g(x.ex)})),
+  grammar:{title:n(G.title),explain:n(G.explain),pattern:G.pattern.map(r=>r.map(c=>mixT(p,c))),examples:G.examples.map(pair),tip:n(G.tip)},
+  write:{task:n(L.write.task),model:g(L.write.model)},shadow:L.shadow.map(pair),roleplay:{scene:n(R.scene),goals:R.goals.map(n),phrases:R.phrases.map(pair),opener:g(R.opener)},chk:L.chk})}
+
+/* ---- the second check ----
+   Whatever Claude writes for learning – a lesson, a placement test, a set of exercises – is proofread by a second pass before the
+   learner sees it. The second pass is a strict proofreader who solves every exercise without the key. It returns only what has to
+   change, addressed by the path of the item; a fault that cannot be repaired removes the item. Without this check nothing is offered. */
+const rawEx=x=>{const o=JSON.parse(JSON.stringify(x));delete o.w;if(Array.isArray(o.opts)){o.answer=o.opts[o.a];delete o.a}return o};   // the right option is named by its text, never by a number
+function toRaw(L){const r=JSON.parse(JSON.stringify(L));if(r.check)r.check=r.check.map(rawEx);r.exercises=(r.exercises||[]).map(rawEx);return r}
+function listing(r){const out=[],add=(k,v)=>out.push(k+": "+JSON.stringify(v));
+ if(r.title!==undefined){add("title",r.title);add("goal",r.goal);add("dialogue.scene",r.dialogue.scene);r.dialogue.lines.forEach((x,i)=>add(`dialogue.lines[${i}]`,x));r.check.forEach((x,i)=>add(`check[${i}]`,x));r.vocab.forEach((x,i)=>add(`vocab[${i}]`,x));add("grammar",r.grammar)}
+ r.exercises.forEach((x,i)=>add(`exercises[${i}]`,x));
+ if(r.write){add("write",r.write);r.shadow.forEach((x,i)=>add(`shadow[${i}]`,x));add("roleplay",r.roleplay)}
+ return out.join("\n")}
+function reviewPrompt(p,raw,kind){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],what=kind==="lesson"?"lesson":kind==="placement"?"placement test":"set of grammar exercises";
+ return `You are the second teacher: a strict proofreader who is a native speaker of ${vn} and also writes flawless ${NAT[p.from]}. A colleague wrote the ${what} below for this learner: ${who(p)}. Nothing may reach the learner with a mistake in it. Check every line:
+1. ${tg} text: spelling (accents, capital letters, apostrophes, hyphens), grammar, agreement, word order, and whether a native speaker of ${vn} would really say it this way. It is ${vn} throughout – no forms or words of another variety of ${tg}.
+2. ${ui} text: correct ${NAT[p.from]}, addressing the learner as «${DU[p.from]}»; every translation says exactly what the ${tg} says (same meaning, same person, same tense, nothing added or left out).
+3. Grammar explanation and table: factually right, not misleading, and in agreement with the examples.
+4. Every exercise – solve it yourself first, without looking at the key:
+ – "mc": the given answer is correct, and every other option is clearly wrong in this sentence.
+ – "gap": every word that is correct in the blank is listed in "a". If a word that is not listed would also be correct, add it; if many would fit, rewrite the sentence so that only the listed ones do. The hint is true and is not the answer itself.
+ – "order": the sentence is correct; "alt" lists every other correct order of exactly the same words, and nothing else.
+ – "fix": "q" contains exactly one error; every sentence in "a" is fully correct.
+ – "translate": "a" lists the most natural translations of "n"; all of them are correct.
+5. Questions about the dialogue can be answered from the dialogue alone, and only the given answer is right.${kind==="lesson"?`
+6. The level is ${p.level} (${LVRULE[p.level]}); the same people have the same names throughout${p.kid?"; everything suits a child of about 12":""}.`:kind==="placement"?`
+6. Each item really tests its level ("lv"), and a learner below that level cannot guess the answer from the sentence.`:""}
+Change only what is wrong and leave everything that is correct exactly as it is. Do not rephrase for taste.
+THE MATERIAL – one item per line, as path: value
+${listing(raw)}
+Return JSON only: {"changes":[{"path":"<a path exactly as above>","value":<the complete corrected value in the same shape; null removes an item of check, vocab, exercises or shadow that cannot be repaired>,"why":"<English, a few words>"}]}
+If everything is correct, return {"changes":[]}.`}
+// applies the proofreader's corrections to the material; returns how many were applied. A path names a whole item
+// ("exercises[2]", "grammar") or one field of it ("dialogue.lines[1].t", "exercises[2].a"); what does not exist is ignored
+function applyChanges(raw,changes){const del=[];let n=0;
+ for(const c of A_(changes).slice(0,60)){const path=String(c&&c.path||"").trim();if(!/^[a-z]+(\.[a-z]+|\[\d+\])*$/i.test(path)||c.value===undefined)continue;
+  const tok=path.match(/[a-z]+|\[\d+\]/gi).map(x=>x[0]==="["?+x.slice(1,-1):x);let host=raw,ok=true;
+  for(const k of tok.slice(0,-1)){host=host==null?undefined:host[k];if(host===null||typeof host!=="object"){ok=false;break}}
+  const key=tok[tok.length-1];if(!ok||host[key]===undefined||(Array.isArray(host)&&(typeof key!=="number"||key>=host.length)))continue;const old=host[key];
+  if(c.value===null){if(tok.length===2&&typeof key==="number"&&["check","vocab","exercises","shadow"].includes(tok[0])&&!del.some(d=>d[0]===host&&d[1]===key)){del.push([host,key]);n++}continue}
+  if(typeof c.value!==typeof old||Array.isArray(c.value)!==Array.isArray(old))continue;
+  if(old&&typeof old==="object"&&!Array.isArray(old)){for(const f of ["lv","type"])if(old[f]&&!c.value[f])c.value[f]=old[f]}
+  host[key]=c.value;n++}
+ del.sort((x,y)=>y[1]-x[1]).forEach(d=>d[0].splice(d[1],1));return n}
+async function secondCheck(p,raw,kind){const j=await ask(reviewPrompt(p,raw,kind),{maxTokens:6000});if(!j||!Array.isArray(j.changes))throw bad();return applyChanges(raw,j.changes)}
+// one lesson is always being prepared ahead; the same request is never sent twice. A lesson is written, tidied by rule, proofread
+// by the second pass and tidied again – only then is it offered. les.chk records the check (n = how many corrections it made).
+function prepare(p){const key=lessonKey(p)+":"+p.dial,have=p.next&&p.next.key===key&&p.next.les;if(have&&(have.chk||p.next.pos))return Promise.resolve(have);if(TU.gen[p.id]&&TU.gen[p.id].key===key)return TU.gen[p.id].pr;
+ const g={key,phase:"write",note:null},phase=x=>{g.phase=x;try{if(g.note)g.note(x)}catch(e){}},kept=TU.draft&&TU.draft.id===p.id&&TU.draft.key===key?TU.draft.les:null;
+ g.pr=(async()=>{let last,draft=have||kept||null;
+  for(let i=0;i<3;i++){try{
+    if(!draft){phase("write");draft=fixLesson(await ask(lessonPrompt(p),{maxTokens:8000}));if(draft)draft=fixLesson(toRaw(lintLesson(p,draft)));if(!draft){last=bad();continue}TU.draft={id:p.id,key,les:draft}}
+    phase("check");const raw=toRaw(draft),n=await secondCheck(p,raw,"lesson");let L=fixLesson(raw);if(L)L=fixLesson(toRaw(lintLesson(p,L)));
+    if(!L){draft=null;TU.draft=null;last=bad();continue}                     // the check took too much away: a new lesson is written
+    L.chk={n,at:Date.now()};TU.draft=null;p.next={key,les:L,at:Date.now()};keep();return L}
+   catch(e){last=e;if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}
+  throw last||bad()})();
+ TU.gen[p.id]=g;g.pr.then(()=>{},()=>{}).then(()=>{if(TU.gen[p.id]===g)delete TU.gen[p.id]});return g.pr}
+// exercises outside a lesson (grammar practice, placement test) get the same second check
+async function checkedEx(p,list,kind){const tidyEx=l=>fixEx(lintLesson(p,{exercises:fixEx(l)}).exercises.map(rawEx));let ex=tidyEx(list);if(!ex.length)return ex;const raw={exercises:ex.map(rawEx)};
+ for(let i=0;;i++){try{await secondCheck(p,raw,kind);break}catch(e){if(i||(e&&(e.code==="no_key"||e.code==="bad_key")))throw e}}
+ return tidyEx(raw.exercises)}
 /* ---- placement: twelve graded questions, three per level; the first level that is not yet secure is where the course starts ---- */
 function placePrompt(p){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)];
- return `Write a short placement test for a learner of ${vn} whose native language is ${ui}${p.kid?" (a child of about 12: child-friendly content)":""}. 12 multiple-choice items: exactly 3 for each CEFR level A1, A2, B1, B2, in this order. Each item is one ${tg} sentence with a gap ___ and 4 options in ${tg}; exactly one option is correct, and its position varies. Within a level, test two typical grammar structures and one typical word or expression of that level; distractors are typical learner errors. A learner at a lower level must not be able to guess the answer from the sentence.
-Return JSON only: {"items":[{"lv":"A1","q":"<${tg} sentence with ___>","opts":["","","",""],"a":0}]}`}
-function fixPlace(j){const it=fixEx((j&&j.items||[]).map(x=>Object.assign({},x,{type:"mc"}))).filter(x=>LEVELS.includes(x.lv)&&x.q.includes("___"));const by={};it.forEach(x=>(by[x.lv]=by[x.lv]||[]).push(x));return LEVELS.every(l=>(by[l]||[]).length>=2)?by:null}
+ return `Write a short placement test for a learner of ${vn} whose native language is ${ui}${p.kid?" (a child of about 12: child-friendly content)":""}. 12 multiple-choice items: exactly 3 for each CEFR level A1, A2, B1, B2, in this order. Each item is one ${tg} sentence with a gap ___ and 4 options in ${tg}; exactly one option is correct and every other option is clearly wrong in this sentence. Within a level, test two typical grammar structures and one typical word or expression of that level; distractors are typical learner errors. A learner at a lower level must not be able to guess the answer from the sentence. All ${tg} is correct, natural ${vn}.
+Return JSON only: {"items":[{"lv":"A1","q":"<${tg} sentence with ___>","opts":["","","",""],"answer":"<the one correct option, copied exactly from opts>"}]}`}
+const placeItems=j=>fixEx(A_(j&&j.items).map(x=>Object.assign({},x,{type:"mc"}))).filter(x=>LEVELS.includes(x.lv)&&x.q.includes("___"));
+function placeBy(items){const by={};A_(items).filter(x=>LEVELS.includes(x.lv)).forEach(x=>(by[x.lv]=by[x.lv]||[]).push(x));return LEVELS.every(l=>(by[l]||[]).length>=2)?by:null}
 /* ---- writing: a short text, corrected and explained ---- */
 function writePrompt(p,task,text){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)];
  return `You are Lena, a kind and exact ${tg} teacher. Correct this short text by ${who(p)}.
 TASK (given in ${ui}): ${task}
 THE LEARNER WROTE: """${text}"""
-Correct into natural ${vn}, changing as little as possible and keeping the learner's ideas and level. List every real error (spelling including accents and capital letters, grammar, word order, word choice); do not list matters of taste. Explanations in ${ui}, short and concrete, naming the rule. Praise something specific the learner did well (effort, a good structure, a good word), never talent.
-Return JSON only: {"corrected":"<the whole corrected text>","fixes":[{"orig":"<the exact wrong word(s) as written by the learner>","better":"<the correct form>","type":"sp|gr|wo|vo","why":"<${ui}, at most 16 words>"}],"strong":"<${ui}: one specific thing done well>","tip":"<${ui}: the one thing to practise next>","score":{"content":0-3,"grammar":0-3,"vocab":0-3,"spelling":0-3},"cefr":"<A1|A2|B1|B2: the writing level shown>","ontask":true|false}
-"type": sp = spelling, gr = grammar, wo = word order, vo = word choice. At most 8 fixes, the most useful first. If the text is not in ${tg} or not about the task, set "ontask" to false and explain kindly in "tip".`}
+Correct into natural ${vn}, changing as little as possible and keeping the learner's ideas and level. List every real error (spelling including accents and capital letters, grammar, word order, word choice); do not list matters of taste, and never mark something as wrong that is correct ${vn}. Explanations in ${ui} – correct ${NAT[p.from]}, addressing the learner as «${DU[p.from]}» – short and concrete, naming the rule. Praise something specific the learner did well (effort, a good structure, a good word), never talent.
+Return JSON only: {"corrected":"<the whole corrected text>","fixes":[{"orig":"<the exact wrong word(s), copied letter for letter from the learner's text>","better":"<the correct form>","type":"sp|gr|wo|vo","why":"<${ui}, at most 16 words>"}],"strong":"<${ui}: one specific thing done well>","tip":"<${ui}: the one thing to practise next>","score":{"content":0-3,"grammar":0-3,"vocab":0-3,"spelling":0-3},"cefr":"<A1|A2|B1|B2: the writing level shown>","ontask":true|false}
+"type": sp = spelling, gr = grammar, wo = word order, vo = word choice. At most 8 fixes, the most useful first. If the text is not in ${tg} or not about the task, set "ontask" to false and explain kindly in "tip".
+Before you answer, read "corrected" once more as a native speaker of ${vn}: it must not contain a single error, and every "better" must appear in it.`}
 /* ---- grammar practice on one rule the learner has met ---- */
-function drillPrompt(p,g){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],weak=(p.errs||[]).slice(-5).map(x=>x.better).join(" | ");
+function drillPrompt(p,g){const ui=LNEN[p.from],tg=LNEN[p.to],weak=(p.errs||[]).slice(-5).map(x=>x.better).join(" | ");
  return `You are an expert ${tg} teacher. Write 8 fresh grammar exercises for ${who(p)}.
 GRAMMAR POINT: ${g.title} – ${g.explain}${g.rule?" ("+g.rule+")":""}
 ${state(p)}${weak?`\nEarlier mistakes of this learner (recycle where they fit): ${weak}.`:""}
-All ${tg} is correct, natural ${vn} at ${p.level}: ${LVRULE[p.level]}. New sentences from everyday life${p.kid?" of a 12-year-old":""}; ordered from easy to hard; reasons and hints in ${ui}. Use these types, each at least once:
+The level is ${p.level}: ${LVRULE[p.level]}. New sentences from everyday life${p.kid?" of a 12-year-old":""}; ordered from easy to hard; reasons and hints in ${ui}.
+${QUAL(p)}
+Use these types, each at least once:
 ${EXTYPES(ui,tg)}
 Return JSON only: {"exercises":[ ... 8 items ... ]}`}
 
@@ -248,21 +350,26 @@ function turnPrompt(p,k){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)
  const hist=k.hist.map(h=>(h.who==="t"?"Lena: ":p.name+": ")+h.text).join("\n")||"(nothing yet – you start)";
  return `You are Lena, a warm, patient ${tg} tutor in a spoken conversation with ${who(p)}.
 ${k.mode==="role"?`ROLE-PLAY: ${k.scene}\nWhat the learner should manage: ${k.goals.join("; ")}.${k.phrases.length?"\nPhrases from today's lesson: "+k.phrases.map(x=>x.t).join(" | "):""}`:`FREE CONVERSATION about: ${k.topic}. Be curious about the learner's own life and opinions.`}
-HOW YOU SPEAK: only ${vn}; at ${lv}: ${LVRULE[lv]}. One or two short sentences, then exactly one question or prompt that keeps the learner talking. React to the content of what the learner said first (you are a person, not a marking machine). ${k.mode==="role"?"Stay in your role.":""}
+HOW YOU SPEAK: only ${vn} – flawless, as a native speaker says it, never forms of another variety; at ${lv}: ${LVRULE[lv]}. One or two short sentences, then exactly one question or prompt that keeps the learner talking. React to the content of what the learner said first (you are a person, not a marking machine). ${k.mode==="role"?"Stay in your role.":""}
 ${copeNote(k)}
-CORRECTING: the learner's messages come from speech recognition, so ignore punctuation, capital letters and obvious recognition slips. If the last message contains an error that matters at ${lv}, give at most ONE correction in "fix" (the most useful one) and use the correct form naturally in your reply. If it was fine or only slightly unusual, "fix" is null. If the learner is stuck, silent, or answers in ${ui}, ask an easier question.
+CORRECTING: the learner's messages come from speech recognition, so ignore punctuation, capital letters and obvious recognition slips. If the last message contains an error that matters at ${lv}, give at most ONE correction in "fix" (the most useful one) and use the correct form naturally in your reply. If it was fine or only slightly unusual, "fix" is null – never correct something that is correct. If the learner is stuck, silent, or answers in ${ui}, ask an easier question.
 After ${k.max} learner turns, or when the goals are reached, close the conversation warmly in ${tg} (no further question) and set "done" to true.
 CONVERSATION SO FAR:
 ${hist}
-Return JSON only: {"reply":"<${tg}>","tr":"<${ui} translation of reply>","fix":null or {"better":"<the learner's last sentence in correct ${tg}>","why":"<${ui}, at most 14 words>"},"hint":"<what the learner could answer next: one ${tg} sentence of 3–8 words at ${lv}>","cope":"<how the learner coped in the last message: hard|ok|easy>","done":false}`}
+Return JSON only: {"reply":"<${tg}>","tr":"<the exact translation of reply into ${NAT[p.from]}>","fix":null or {"better":"<the learner's last sentence in correct ${tg}>","why":"<${ui}, at most 14 words>"},"hint":"<what the learner could answer next: one correct ${tg} sentence of 3–8 words at ${lv}>","cope":"<how the learner coped in the last message: hard|ok|easy>","done":false}`}
 function feedbackPrompt(p,k){const ui=LNEN[p.from],tg=LNEN[p.to];
- return `You are Lena, a ${tg} tutor. Give ${who(p)} feedback on this conversation. Be specific and kind; praise effort, strategies and concrete things said, never talent.
+ return `You are Lena, a ${tg} tutor. Give ${who(p)} feedback on this conversation. Be specific and kind; praise effort, strategies and concrete things said, never talent. Everything in ${ui} is correct ${NAT[p.from]} and addresses the learner as «${DU[p.from]}»; every ${tg} form you give is correct ${VARN[p.to][va(p)]}.
 CONVERSATION:\n${k.hist.map(h=>(h.who==="t"?"Lena: ":p.name+": ")+h.text).join("\n")}
 Return JSON only: {"msg":"<one warm sentence in ${ui}>","strong":["<${ui}: a concrete thing that went well>","<${ui}>"],"focus":[{"said":"<what the learner said>","better":"<correct ${tg}>","why":"<${ui}, short>"}],"phrases":[{"t":"<useful ${tg} phrase for next time>","n":"<${ui}>"}],"cefr":"<A1|A2|B1|B2: the speaking level shown>"}
 At most 2 items in "focus" (only real errors; empty list if none) and at most 3 in "phrases".`}
 function judgePrompt(p,x,ans){const ui=LNEN[p.from],tg=LNEN[p.to];
- return `A learner of ${tg} (level ${p.level}, native ${ui}) was asked to say in ${tg}: "${x.n}". Model answers: ${x.a.map(a=>'"'+a+'"').join(" / ")}. The learner answered: "${ans}" (ignore punctuation and a missing capital letter at the start).
-Is the learner's answer correct ${tg} with the same meaning? Other correct wordings count as correct; spelling mistakes do not. Return JSON only: {"ok":true|false,"better":"<the best correct version closest to the learner's attempt>","why":"<${ui}, one short sentence: what to change, or empty if ok>"}`}
+ return `A learner of ${VARN[p.to][va(p)]} (level ${p.level}, native ${ui}) was asked to say in ${tg}: "${x.n}". Model answers: ${x.a.map(a=>'"'+a+'"').join(" / ")}. The learner answered: "${ans}" (ignore punctuation and a missing capital letter at the start).
+Is the learner's answer correct ${tg} with the same meaning? Other correct wordings count as correct; spelling mistakes do not. Return JSON only: {"ok":true|false,"better":"<the best correct version closest to the learner's attempt>","why":"<${NAT[p.from]}, one short sentence: what to change, or empty if ok>"}`}
+// before an answer that is not on the list is called wrong, it is looked at once more: another correct solution counts
+function judgeExPrompt(p,x,ans){const ui=LNEN[p.from],vn=VARN[p.to][va(p)],gap=x.type==="gap",sols=gap?x.a.map(a=>x.q.replace("___",a)):x.type==="order"?[x.a,...(x.alt||[])]:x.a;
+ const task=gap?`fill the gap in "${x.q}"`:x.type==="fix"?`correct the one error in "${x.q}"`:`build a sentence from exactly these words: ${x.w.join(" / ")}`;
+ return `A learner of ${vn} (level ${p.level}, native ${ui}) had to ${task}. Expected: ${sols.map(a=>'"'+a+'"').join(" / ")}. The learner's sentence: "${gap?x.q.replace("___",ans):ans}" (ignore punctuation and a missing capital letter at the start).
+Is the learner's sentence completely correct ${vn} – spelling with every accent, grammar, word order – and does it solve the task with a meaning that fits? A different but fully correct solution counts as correct; a spelling mistake does not. Return JSON only: {"ok":true|false,"why":"<${NAT[p.from]}, one short sentence: what is wrong, or empty if ok>"}`}
 
 /* ================= spaced repetition of the words (Leitner boxes: 1, 2, 4, 8, 16, 35 days) ================= */
 const BOX=[0,1,2,4,8,16,35];
@@ -273,7 +380,7 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 // points for the savings goal: only for a child's profile, with a daily ceiling
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
-window.__TU_CORE={TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
+window.__TU_CORE={tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
  faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
- placePrompt,fixPlace,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
+ placePrompt,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();

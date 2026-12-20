@@ -16,6 +16,9 @@ module.exports=function(){
  const drill={exercises:[{type:"mc",q:"Tu ___ de Berne ?",opts:["suis","es","est"],a:1,why:"tu es"},{type:"gap",q:"Je ___ Nico.",a:["suis"],hint:"sein",why:"je suis"},{type:"order",a:"Tu t'appelles comment ?",n:"Wie heisst du?"},{type:"fix",q:"Tu suis Léa ?",a:["Tu es Léa ?"],why:"tu es"},{type:"translate",n:"Ich bin aus Zug.",a:["Je suis de Zoug."],why:""}]};
  let turn=0;const log=[];
  const json=async(prompt,o)=>{log.push({p:prompt,o});await new Promise(r=>setTimeout(r,30));
+  // the second check and the second look at an answer: a test can set f.review / f.judge to answer differently
+  if(prompt.includes("You are the second teacher"))return typeof f.review==="function"?f.review(prompt):{changes:[]};
+  if(prompt.includes("The learner's sentence:"))return typeof f.judge==="function"?f.judge(prompt):{ok:false,why:""};
   if(prompt.includes("placement test"))return place;
   if(prompt.includes("writing one lesson"))return JSON.parse(JSON.stringify(lesson));
   if(prompt.includes("fresh grammar exercises"))return drill;

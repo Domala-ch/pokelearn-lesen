@@ -2,7 +2,7 @@
 const {chromium}=require("playwright");
 (async()=>{const b=await chromium.launch({args:["--disable-dev-shm-usage"]});let pass=0,fail=0;const T=(n,ok,x)=>{ok?pass++:fail++;console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""))};
 const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});
-await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");if(localStorage.getItem("lernquest.v1"))return;localStorage.setItem("lernquest.v1",JSON.stringify({name:"Dario",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234",
+await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");if(localStorage.getItem("lernquest.v1"))return;localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234",
  deck:[...[["le château","das Schloss"],["la forêt","der Wald"],["le garçon","der Junge"],["la sœur","die Schwester"]].map(([f,d],i)=>({id:"f"+i,subj:"fr",type:"vocab",front:f,back:d,unit:"Unité 3",at:1})),
   ...["Gefährlichkeit","Straße","Ärger","wahrscheinlich"].map((w,i)=>({id:"d"+i,subj:"de",type:"spell",front:w,back:"",unit:"Merkwörter 5",at:1}))]}))});
 const p=await ctx.newPage();p.on("pageerror",e=>console.log("PAGEERR",e.message));await p.route("**/ohr/**",r=>r.abort());await p.route("**/fonts.googleapis.com/**",r=>r.abort());

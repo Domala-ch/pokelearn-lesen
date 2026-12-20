@@ -28,4 +28,13 @@ const pr=await p.evaluate(()=>(window.__asked.find(x=>x.p.includes("NEUE Übungs
 // removing a topic
 await open();await p.evaluate(()=>openTopics("fr"));await p.waitForSelector("[data-schdel]");await p.locator("[data-schdel]").click();await p.waitForFunction("!document.querySelector('.schchip')");
 T("a topic can be removed again",await p.evaluate(()=>S.school.fr.length===0&&!Object.keys(S.focus||{}).some(k=>k.startsWith("sch_")&&!S.school.ma.some(x=>"sch_"+x.id===k))));
+// a topic with signs that mean something in a web page, written by hand (Claude not reachable), and with a German ß
+await p.evaluate(()=>{sample.json=async()=>{throw new Error("offline")};openTopics("ma")});await p.waitForSelector("#schIn");await p.fill("#schIn","Zahlen < 100 & > 10 vergleichen, Maße");await p.locator("#schAdd").click();
+await p.waitForFunction("S.school.ma.length===2");const tile=await p.evaluate(()=>({name:S.school.ma[0].name,shown:document.querySelector("#topicList .lvtile h3").innerText.replace(/\s+/g," "),chip:document.querySelector(".schchip").innerText.replace(/\s+/g," ")}));
+T("a topic with < and & is shown whole, and ß becomes ss",tile.name==="Zahlen < 100 & > 10 vergleichen, Masse"&&tile.shown.includes("Zahlen < 100 & > 10 vergleichen, Masse")&&tile.chip.includes("< 100 & > 10"),JSON.stringify(tile));
+// the seventh topic pushes the oldest out – together with what the oldest had switched on
+await p.evaluate(()=>{S.school.de=[1,2,3,4,5,6].map(i=>({id:"d"+i,name:"Thema "+i,desc:"x",m:i===6?["dd2"]:[],at:i}));S.focus=S.focus||{};[1,2,3,4,5,6].forEach(i=>S.focus["sch_d"+i]=true);S.focus.dd2=true;save();openTopics("de")});
+await p.waitForSelector("#schIn");await p.fill("#schIn","Thema sieben");await p.locator("#schAdd").click();await p.waitForFunction("S.school.de[0].name==='Thema sieben'");
+T("at most six topics per subject; the oldest goes, with everything it had switched on",await p.evaluate(()=>S.school.de.length===6&&!S.school.de.some(x=>x.id==="d6")&&!S.focus.sch_d6&&!S.focus.dd2&&!!S.focus.sch_d1));
+T("the home button keeps the arrow on the line of the title",await p.evaluate(()=>{showView("spielen");renderHome();const b=document.querySelector("#schoolHome .schhome span");return!!b&&/\u00a0›$/.test(b.textContent)}));
 T("no page errors",errs.length===0,errs.join(" | "));console.log(`\n${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();
