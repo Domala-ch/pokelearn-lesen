@@ -1,0 +1,167 @@
+(function(){
+"use strict";
+if(window.TUTOR)return;
+const C=window.__TU_CORE,D=window.__TU_DATA,U=window.__TU_UI;
+const {TU,store,keep,P,t,va,unitTitle,touchStreak,esc,pick,shuf,sleep,norm,words,align,faceLoad,faceState,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,hasKey,ask,prepare,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,WLEN,skillAdd,afterLesson,setLevel,srsAdd,srsDue,errAdd,reward,$}=C;
+const {LN,LEVELS,UNITS,GRAM}=D,{shell,bar,prog,go,h,body,wait,runItems,field,fieldWire,marked,fill,cap,IC}=U;
+const lvI=()=>Math.max(0,LEVELS.indexOf(P().level));
+const count=(title,right)=>`<div class="tu-count"><b>${esc(title)}</b><span>${right||""}</span></div>`;
+const tl=()=>` lang="${P().to}"`;
+
+/* ================= a lesson: listen → understand → words → grammar → practise → write → repeat aloud → speak ================= */
+function lesson(L){const p=P();stopSay();TU.screen="lesson";$("tuRoot").dataset.screen="lesson";TU.support=p.dial<=-2;
+ const steps=["intro"];if(srsDue(p).length>=3)steps.push("warm");steps.push("listen","check","words","grammar","practice","write","shadow");if(hasKey())steps.push("talk");steps.push("end");
+ const LS=TU.les={L,steps,i:-1,first:0,n:0,by:{},wrongs:[],talk:null,write:null,shadow:null};
+ // everything Lena will say is prepared ahead, in the order it is needed
+ warm(L.dialogue.lines.map(x=>x.t),p.to,1.2);warm(L.vocab.map(x=>x.t),p.to,1);warm([L.grammar.title+". "+L.grammar.explain],p.from,.9);warm(L.grammar.examples.map(x=>x.t),p.to,.9);warm(L.shadow.map(x=>x.t),p.to,.8);warm([L.roleplay.opener],p.to,.8);
+ const on=name=>TU.les===LS&&LS.steps[LS.i]===name&&TU.screen==="lesson";
+ const tally=st=>{LS.first+=st.first;LS.n+=st.n;for(const k in st.by){const b=LS.by[k]||(LS.by[k]=[0,0]);b[0]+=st.by[k][0];b[1]+=st.by[k][1]}LS.wrongs.push(...st.wrong)};
+ const next=()=>{if(TU.les!==LS)return;stopSay();stopListen();LS.i++;const s=LS.steps[LS.i];prog(LS.steps,LS.i);setSub("");bar(L.title||t("today"));STEP[s]()};
+ const STEP={
+  intro(){h(`<div class="card tu-center"><p class="eyebrow">${esc(fill(t("lessonOf"),{a:Math.min(8,p.unit+1),b:8}))} · ${p.level}</p><h2 class="tu-h2">${esc(L.title||unitTitle(p,p.level,Math.min(7,p.unit)))}</h2><p class="tu-goal"><span>${esc(t("goal"))}</span> ${esc(L.goal)}</p><button class="btn primary" id="tuGo">${esc(t("go"))}</button></div>`);
+   $("tuGo").onclick=next;say(t("goal")+" "+L.goal,p.from)},
+  warm(){const all=p.srs,items=srsDue(p).slice(0,4).map(x=>{const ds=shuf(all.filter(y=>y!==x&&norm(y.t)!==norm(x.t))).slice(0,2).map(y=>y.t);return{type:"mc",head:fill(t("howSay"),{l:cap(LN[p.from][p.to])}),q:x.n,native:true,opts:[x.t,...ds],a:0,sayT:x.t,sk:"vocab",srs:x}}).filter(x=>x.opts.length>=2);
+   if(!items.length)return next();runItems(items,{title:t("stepWarm"),requeue:false,onDone:st=>{tally(st);next()}})},
+  listen(){const lines=L.dialogue.lines,first=lines[0].who;let shown=false,tr=false,run=0;
+   const paint=()=>{h(count(t("stepListen"))+`<p class="muted">${esc(L.dialogue.scene)}</p><p class="muted tu-s" id="tuLf"${shown?" hidden":""}>${esc(t("listenFirst"))}</p><div class="tu-dlg">${lines.map((x,i)=>`<button class="tu-ln${x.who===first?"":" r"}" data-i="${i}"><small>${esc(x.who)}</small><span${tl()} class="${shown?"":"tu-hid"}">${esc(x.t)}</span>${shown&&tr?`<em>${esc(x.n)}</em>`:""}</button>`).join("")}</div>
+    <div class="row tu-wrap"><button class="btn" id="tuPl">${IC.play} ${esc(t(shown?"replay":"play"))}</button>${shown?`<button class="btn ghost" id="tuTr">${esc(t(tr?"hideTr":"showTr"))}</button>`:`<button class="btn ghost" id="tuSh">${esc(t("showText"))}</button>`}<button class="btn primary" id="tuGo">${esc(t("next"))}</button></div>`);
+    $("tuPl").onclick=playAll;$("tuGo").onclick=next;const a=$("tuSh"),b=$("tuTr");if(a)a.onclick=()=>{shown=true;paint()};if(b)b.onclick=()=>{tr=!tr;paint()};
+    body().querySelectorAll(".tu-ln").forEach(el=>el.onclick=()=>{run++;mark(+el.dataset.i);say(lines[+el.dataset.i].t,p.to,{sub:false}).then(()=>mark(-1))})};
+   const mark=i=>body().querySelectorAll(".tu-ln").forEach((el,k)=>{el.classList.toggle("on",k===i);if(k===i)try{el.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}});
+   const playAll=async()=>{const my=++run;for(let i=0;i<lines.length;i++){if(my!==run||!on("listen"))return;mark(i);const r=await say(lines[i].t,p.to,{sub:false});if(r==="stopped"||my!==run)return;await sleep(window.__TU_FAST?5:280)}if(on("listen"))mark(-1)};
+   paint();sayLine("listen").then(r=>{if(r==="ok"&&on("listen"))playAll()})},
+  check(){sayLine("check");runItems(L.check.slice(0,p.mins<=5?1:2).map(x=>Object.assign({},x,{native:true,sk:"listen"})),{title:t("stepCheck"),requeue:false,onDone:st=>{tally(st);next()}})},
+  words(){h(count(t("stepWords"))+`<p class="muted tu-s">${esc(t("tapHear"))}</p><div class="tu-voc">${L.vocab.map((x,i)=>`<button class="tu-v" data-i="${i}"><b${tl()}>${esc(x.t)}</b><span>${esc(x.n)}</span>${x.ex?`<small${tl()}>${esc(x.ex)}</small>`:""}</button>`).join("")}</div><button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);
+   body().querySelectorAll(".tu-v").forEach(el=>el.onclick=()=>{const x=L.vocab[+el.dataset.i];say(x.t,p.to,{sub:false}).then(r=>{if(r==="ok"&&x.ex&&on("words"))say(x.ex,p.to,{sub:false})})});sayLine("words");
+   $("tuGo").onclick=()=>{stopSay();const pool=shuf(L.vocab).slice(0,p.mins<=5?3:4),items=pool.map((x,i)=>{const others=shuf(L.vocab.filter(y=>y!==x));return i%2?{type:"mc",head:fill(t("howSay"),{l:cap(LN[p.from][p.to])}),q:x.n,native:true,opts:[x.t,...others.slice(0,2).map(y=>y.t)],a:0,sayT:x.t,sk:"vocab"}:{type:"mc",head:t("meaning"),q:x.t,opts:[x.n,...others.slice(0,2).map(y=>y.n)],a:0,sayT:"",auto:x.t,sk:"vocab"}});
+    runItems(items,{title:t("stepWords"),requeue:false,onDone:st=>{tally(st);next()}})}},
+  grammar(){const g=L.grammar;h(count(t("stepGrammar"))+gramCard(g)+`<button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);gramWire(g);$("tuGo").onclick=next;
+   (async()=>{let r=await say((g.title?g.title+". ":"")+g.explain,p.from);for(const x of g.examples){if(r!=="ok"||!on("grammar"))return;r=await say(x.t,p.to,{tr:x.n})}})()},
+  practice(){sayLine("practice");runItems(L.exercises.map(x=>Object.assign({sk:x.type==="translate"?"write":"grammar"},x)),{title:t("stepPractice"),onDone:st=>{tally(st);next()}})},
+  write(){const max=lvI()<=0?7:11,cand=L.dialogue.lines.map(x=>x.t).filter(s=>{const n=words(s).length;return n>=3&&n<=max}),dict=shuf(cand).slice(0,p.mins<=10?1:2).map(s=>({type:"dict",t:s,sk:"write"}));
+   const task=()=>{if(!on("write"))return;if(p.mins<=5||!L.write.task||!hasKey())return next();writeView({task:L.write.task,model:L.write.model,title:t("stepWrite"),skip:true,onDone:r=>{LS.write=r;next()}})};
+   if(dict.length)runItems(dict,{title:t("stepWrite"),requeue:false,onDone:st=>{tally(st);task()}});else task()},
+  shadow(){const items=L.shadow.slice(0,p.mins<=5?2:3);let i=0,sum=0,tried=0;const fin=()=>{LS.shadow=tried?sum/tried:null;next()};
+   const one=()=>{const x=items[i];if(!x)return fin();let tries=0,best=0,busy=false;
+    h(count(t("stepShadow"),`${i+1} / ${items.length}`)+`<div class="card tu-q"><p class="eyebrow">${esc(t("shadowT"))}</p><p class="tu-qt tu-big" id="tuSh"${tl()}>${esc(x.t)}</p><p class="muted">${esc(x.n)}</p><p class="tu-s" id="tuSt">${esc(micOK()?t("tapMic"):t("noMic"))}</p><div class="tu-microw"><button class="btn ghost" id="tuRe">${IC.play}</button>${micOK()?`<button class="tu-mic" id="tuMic" aria-label="${esc(t("say"))}">${IC.mic}</button>`:""}<button class="btn" id="tuGo">${esc(t("next"))}</button></div></div>`);
+    const st=$("tuSt"),mb=$("tuMic");$("tuRe").onclick=()=>{stopListen();say(x.t,p.to,{sub:false})};$("tuGo").onclick=()=>{if(tries){sum+=best;tried++}i++;one()};
+    if(mb)mb.onclick=async()=>{if(busy)return stopListen();busy=true;mb.classList.add("on");st.textContent=t("speakNow");
+     const r=await listen({code:codeOf(p.to),expect:x.t,phrases:words(x.t),quietMs:1500,maxMs:12000,onText:s=>{st.textContent=s}});busy=false;if(!on("shadow")||!$("tuSh"))return;mb.classList.remove("on");
+     if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){st.textContent=t(r.err==="denied"?"micDenied":"noMic");mb.remove();return}
+     if(!r.text){st.textContent=t("tapMic");return}tries++;const A=align(x.t,r.text);best=Math.max(best,A.ratio);$("tuSh").innerHTML=marked(x.t,A.hit);
+     const lvl=A.ratio>=.85?"goodPron":A.ratio>=.6?"okPron":"weakPron";st.textContent=`${t("heard")}: «${r.text}» – ${t(lvl)}`;const F=getFace();if(F)F.react(A.ratio>=.85?"praise":"nod");
+     if(A.ratio>=.85||tries>=2)$("tuGo").classList.add("primary");if(A.ratio<.6&&tries<2)say(x.t,p.to,{sub:false})};
+    say(x.t,p.to,{sub:false})};
+   sayLine("shadow").then(()=>{if(on("shadow"))one()})},
+  talk(){const rp=L.roleplay;sayLine("talk").then(()=>{if(!on("talk"))return;talk({mode:"role",scene:rp.scene,goals:rp.goals,phrases:rp.phrases,opener:rp.opener,max:p.mins<=5?3:[4,5,6,7][lvI()],onDone:r=>{LS.talk=r;next()}})})},
+  end(){const acc=LS.n?LS.first/LS.n:1,lv0=p.level,u0=Math.min(7,p.unit);
+   for(const k in LS.by)skillAdd(p,k,LS.by[k][0]/LS.by[k][1],LS.by[k][1]>=3?1:.6);
+   if(LS.shadow!==null)skillAdd(p,"speak",LS.shadow);if(LS.talk)skillAdd(p,"speak",LS.talk.cope,1.3);
+   errAdd(p,LS.wrongs.filter(x=>x.type!=="dict"&&!x.native&&!x.srs).slice(0,4).map(x=>({better:x.type==="mc"||x.type==="gap"?x.q.replace(/_{3,}/,x.type==="mc"?x.opts[x.a]:x.a[0]):Array.isArray(x.a)?x.a[0]:x.a,why:x.why||""})));
+   srsAdd(p,L.vocab);const g=L.grammar;if(g.title){p.gr=p.gr.filter(x=>!(x.lv===lv0&&x.u===u0));p.gr.push({lv:lv0,u:u0,title:g.title,explain:g.explain,pattern:g.pattern,examples:g.examples,tip:g.tip,rule:GRAM[p.to][lv0][u0]});if(p.gr.length>40)p.gr.shift()}
+   const res=afterLesson(p,acc);touchStreak(p);p.lessons++;p.next=null;const pts=reward(p,10+LS.first*2+(LS.talk?5:0)+(LS.write?5:0));TU.les=null;TU.support=false;keep();if(hasKey())prepare(p).catch(()=>{});
+   const msg=res.levelUp?`${t("levelUp")} ${res.levelUp}!`:res.repeat?t("repeat"):res.move==="harder"?t("harder"):res.move==="easier"?t("easier"):"";
+   const to=res.offer==="up"?LEVELS[LEVELS.indexOf(p.level)+1]:res.offer==="down"?LEVELS[LEVELS.indexOf(p.level)-1]:"";
+   h(`<div class="card tu-center"><div class="tu-done">✓</div><h2 class="tu-h2">${esc(t("done"))}</h2><p class="tu-score"><b>${LS.first} / ${LS.n}</b> ${esc(t("score"))}</p>${pts?`<p class="tu-pts">${esc((typeof gainTxt==="function"?gainTxt(pts):"+"+pts)+" "+t("earned"))}</p>`:""}${msg?`<p class="tu-adapt">${esc(msg)}</p>`:""}
+    ${to?`<div class="tu-offer"><p>${esc(fill(t(res.offer==="up"?"jumpQ":"downQ"),{lv:to}))}</p><div class="row"><button class="btn primary" id="tuOy">${esc(t(res.offer==="up"?"jumpYes":"downYes"))}</button><button class="btn ghost" id="tuOn">${esc(t("jumpNo"))}</button></div></div>`:""}
+    <p class="muted tu-s">${esc(t("nextReady"))}</p><button class="btn primary" id="tuGo">${esc(t("home"))}</button></div>`);
+   const F=getFace();if(F)F.react("praise");sayLine("bye");$("tuGo").onclick=()=>go("home");
+   if(to){$("tuOn").onclick=()=>body().querySelector(".tu-offer").remove();$("tuOy").onclick=()=>{setLevel(p,to);keep();prepare(p).catch(()=>{});body().querySelector(".tu-offer").innerHTML=`<p><b>${esc(cap(LN[p.from][p.to]))} ${to}</b></p>`}}
+   if(res.levelUp){try{celebrate(`${cap(LN[p.from][p.to])} ${res.levelUp}`,t("levelUp")+" "+res.levelUp+"!")}catch(e){}}}};
+ next()}
+
+/* ================= grammar card (lesson and notebook) ================= */
+function gramCard(g){return `<div class="card tu-gr"><h2 class="tu-h2">${esc(g.title)}</h2><p>${esc(g.explain)}</p>${g.pattern&&g.pattern.length?`<table class="tu-tab"${tl()}>${g.pattern.map(r=>`<tr>${r.map((c,i)=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`:""}
+ ${g.examples&&g.examples.length?`<p class="eyebrow">${esc(t("examples"))}</p>${g.examples.map((x,i)=>`<button class="tu-ex" data-i="${i}">${IC.play}<span><b${tl()}>${esc(x.t)}</b><small>${esc(x.n)}</small></span></button>`).join("")}`:""}${g.tip?`<p class="tu-tip">${esc(g.tip)}</p>`:""}</div>`}
+function gramWire(g,root){(root||body()).querySelectorAll(".tu-ex").forEach(el=>el.onclick=()=>say(g.examples[+el.dataset.i].t,P().to,{sub:false}))}
+
+/* ================= writing: a short text that Lena corrects and explains ================= */
+function writeView(o){const p=P(),min=WLEN[p.level][0];if(!TU.les)bar(t("mWrite"));
+ h(count(o.title||t("writeT"))+`<div class="card tu-q" id="tuItem"><p class="eyebrow">${esc(t("writeT"))} · ${esc(t("wlen")[lvI()])}</p><p class="tu-qt">${esc(o.task)}</p>${o.err?`<p class="tu-warn">${esc(o.err)}</p>`:""}${field({area:true,rows:5,ph:t("writePh"),value:o.value||""})}<div class="row tu-wrap"><small class="muted" id="tuWc"></small><button class="btn primary" id="tuCheck">${esc(t("check"))}</button>${o.skip?`<button class="btn ghost" id="tuSk">${esc(t("skip"))}</button>`:""}</div></div>`);
+ const el=fieldWire(),cnt=()=>{const n=words(el.value).length;$("tuWc").textContent=`${n} · ${fill(t("writeMin"),{n:min})}`;return n};el.oninput=cnt;cnt();
+ const sk=$("tuSk");if(sk)sk.onclick=()=>o.onDone(null);
+ $("tuCheck").onclick=async()=>{const text=el.value.trim();if(cnt()<Math.max(3,Math.round(min*.6))){$("tuWc").classList.add("tu-warnc");return el.focus()}
+  const scr=TU.screen;wait(t("writeCheck"));let j=null;try{j=await ask(writePrompt(p,o.task,text),{maxTokens:1800})}catch(e){}
+  if(TU.screen!==scr||!body().querySelector(".tu-wait"))return;faceState("idle");
+  if(!j||typeof j.corrected!=="string")return writeView(Object.assign({},o,{value:text,err:t("errLoad")}));
+  if(j.ontask===false)return writeView(Object.assign({},o,{value:text,err:j.tip||t("errLoad")}));
+  const fixes=(Array.isArray(j.fixes)?j.fixes:[]).filter(f=>f&&f.orig&&f.better&&String(f.orig)!==String(f.better)).slice(0,8),sc=j.score||{},val=["content","grammar","vocab","spelling"].reduce((a,k)=>a+Math.max(0,Math.min(3,+sc[k]||0)),0)/12;
+  skillAdd(p,"write",val,1.4);errAdd(p,fixes.filter(f=>f.type!=="sp").slice(0,3));if(LEVELS.includes(j.cefr)){p.est.push(j.cefr);if(p.est.length>6)p.est.shift()}keep();
+  // mark the mistakes in the learner's own text
+  const spans=[];for(const [i,f] of fixes.entries()){let k=-1,from=0;while((k=text.indexOf(f.orig,from))>=0){if(!spans.some(s=>k<s.b&&k+f.orig.length>s.a))break;from=k+1}if(k>=0)spans.push({a:k,b:k+f.orig.length,i})}
+  spans.sort((x,y)=>x.a-y.a);let mine="",at=0;for(const s of spans){mine+=esc(text.slice(at,s.a))+`<mark>${esc(text.slice(s.a,s.b))}</mark>`;at=s.b}mine+=esc(text.slice(at));
+  h(count(o.title||t("writeT"))+`<div class="card tu-corr">${j.strong?`<p class="tu-strong">${esc(j.strong)}</p>`:""}<p class="eyebrow">${esc(t("yourText"))}</p><p class="tu-mine"${tl()}>${mine}</p>
+   <p class="eyebrow">${esc(t("corrected"))}</p><button class="tu-ex" id="tuRd">${IC.play}<span><b${tl()}>${esc(j.corrected)}</b></span></button>
+   ${fixes.length?`<ul class="tu-fixes">${fixes.map(f=>`<li><span${tl()}><s>${esc(f.orig)}</s> → <b>${esc(f.better)}</b></span><i class="tu-tag">${esc(t("et")[f.type]||t("et").gr)}</i>${f.why?`<small>${esc(f.why)}</small>`:""}</li>`).join("")}</ul>`:`<p class="tu-strong">${esc(t("noErr"))}</p>`}
+   ${j.tip?`<p class="tu-tip"><b>${esc(t("nextTip"))}:</b> ${esc(j.tip)}</p>`:""}${o.model?`<details class="tu-model"><summary>${esc(t("modelAns"))}</summary><p${tl()}>${esc(o.model)}</p></details>`:""}</div><button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);
+  $("tuRd").onclick=()=>say(j.corrected,p.to,{sub:false});$("tuGo").onclick=()=>{stopSay();o.onDone({val,n:fixes.length})};const F=getFace();if(F)F.react(fixes.length<=1?"praise":"nod");if(j.strong)say(j.strong,p.from)}}
+function freeWrite(){const p=P();TU.screen="write";$("tuRoot").dataset.screen="write";bar(t("mWrite"));
+ h(`<div class="card"><h2 class="tu-h2">${esc(t("mWrite"))}</h2><p class="muted">${esc(t("writeSub"))}</p><p class="eyebrow">${esc(t("chooseTopic"))}</p><div class="tu-chips">${t("topics").slice(0,6).map((x,i)=>`<button class="tu-chip" data-i="${i}">${esc(x)}</button>`).join("")}</div>${hasKey()?"":`<p class="tu-warn">${esc(t("needKey"))}</p>`}</div>`);
+ body().querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{if(!hasKey())return;writeView({task:fill(t("writeTask"),{x:t("topics")[+b.dataset.i]})+" ("+t("wlen")[lvI()]+")",onDone:r=>{if(r){touchStreak(p);reward(p,8);keep()}go("home")}})})}
+
+/* ================= speaking with Lena ================= */
+function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.goals||[],phrases:o.phrases||[],topic:o.topic||"",max:o.max,hist:[],cope:[],turns:0,hint:"",busy:true,voice:false,fixes:[],done:false};let hearing=false;
+ if(!TU.les)bar(t("freeTalk"));
+ h(count(t(o.mode==="role"?"roleT":"freeTalk"))+`${o.mode==="role"?`<details class="card tu-scene"><summary><b>${esc(t("yourGoals"))}</b> <span>${esc(k.goals.join(" · "))}</span></summary><p>${esc(k.scene)}</p>${k.phrases.length?`<p class="eyebrow">${esc(t("useful"))}</p><div class="tu-phr">${k.phrases.map((x,i)=>`<button class="tu-chip" data-i="${i}" title="${esc(x.n)}"${tl()}>${esc(x.t)}</button>`).join("")}</div>`:""}</details>`:""}
+  <div class="tu-msgs" id="tuMsgs"></div>
+  <div class="tu-dock"><div class="tu-hintbox" id="tuHint" hidden></div><p class="muted tu-s" id="tuSt">${esc(micOK()?"":t("noMic"))}</p>
+   <div class="tu-say">${micOK()?`<button class="tu-mic" id="tuMic" aria-label="${esc(t("say"))}">${IC.mic}</button>`:""}<div class="tu-type">${field({ph:t("writeMsg")})}<button class="btn small primary" id="tuSend">${esc(t("send"))}</button></div></div>
+   <div class="row tu-wrap"><button class="btn small ghost" id="tuHelp">${esc(t("helpMe"))}</button><button class="btn small ghost" id="tuEnd">${esc(t("finish"))}</button></div></div>`);
+ const msgs=$("tuMsgs"),st=$("tuSt"),inp=fieldWire(()=>send()),mb=$("tuMic"),mine=()=>TU.talk===k;
+ const down=()=>{try{const m=document.querySelector("main");if(m)m.scrollTo({top:m.scrollHeight,behavior:"smooth"})}catch(e){}};
+ const add=(who,text,tr)=>{const el=document.createElement("div");el.className="tu-b "+who;el.innerHTML=`<span${tl()}>${esc(text)}</span>${tr?`<em${lvI()<=1?"":" hidden"}>${esc(tr)}</em>`:""}`;if(who==="t")el.onclick=()=>{const e=el.querySelector("em");if(e)e.hidden=false;if(!k.busy&&!hearing)say(text,p.to,{sub:false})};msgs.appendChild(el);down();return el};
+ const lena=async(text,tr)=>{k.hist.push({who:"t",text});add("t",text,tr);await say(text,p.to,{tr:lvI()<=1?tr:""})};
+ body().querySelectorAll(".tu-phr .tu-chip").forEach(b=>b.onclick=()=>{if(!k.busy&&!hearing)say(k.phrases[+b.dataset.i].t,p.to,{tr:k.phrases[+b.dataset.i].n})});
+ async function reply(){let j=null;faceState("thinking");st.textContent=t("thinking");for(let a=0;a<2&&!j;a++){try{j=await ask(turnPrompt(p,k),{modelTier:"quick",maxTokens:500});if(!j||!j.reply)j=null}catch(e){if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}if(mine())st.textContent="";return j}
+ async function turn(text,spoken){text=String(text||"").trim();if(k.busy||k.done||!text)return;k.busy=true;k.voice=!!spoken;k.turns++;k.hist.push({who:"u",text});const mineEl=add("u",text);$("tuHint").hidden=true;inp.value="";
+  const j=await reply();if(!mine())return;
+  if(!j){k.hist.pop();k.turns--;mineEl.remove();inp.value=text;faceState("idle");st.textContent=t("errLoad");k.busy=false;return}
+  if(j.fix&&j.fix.better&&norm(j.fix.better)!==norm(text)){k.fixes.push({said:text,better:j.fix.better,why:j.fix.why||""});const f=document.createElement("div");f.className="tu-fix";f.innerHTML=`<b>${esc(t("better"))}:</b> <span${tl()}>${esc(j.fix.better)}</span>${j.fix.why?`<small>${esc(j.fix.why)}</small>`:""}`;mineEl.appendChild(f);down()}
+  if(["hard","ok","easy"].includes(j.cope))k.cope.push(j.cope);k.hint=String(j.hint||"");if(k.hint)warm([k.hint],p.to,.5);
+  const over=!!j.done||k.turns>k.max;await lena(String(j.reply),String(j.tr||""));if(!mine())return;k.busy=false;if(over)return finish();if(k.voice&&micOK())hear()}
+ async function hear(){if(k.busy||k.done||!mb)return;if(hearing)return stopListen();hearing=true;mb.classList.add("on");st.textContent=t("speakNow");
+  const r=await listen({code:codeOf(p.to),phrases:[...k.phrases.flatMap(x=>words(x.t)),...words(k.hint)],onText:s=>{st.textContent=s},quietMs:p.kid||lvI()<=1?2400:2000,maxMs:40000});hearing=false;if(!mine()||!$("tuMsgs"))return;mb.classList.remove("on");
+  if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){st.textContent=t(r.err==="denied"?"micDenied":"noMic");mb.remove();return}st.textContent="";if(r.text)turn(r.text,true);else st.textContent=t("tapMic")}
+ const send=()=>{stopListen();turn(inp.value,false)};$("tuSend").onclick=send;if(mb)mb.onclick=hear;
+ $("tuHelp").onclick=()=>{if(k.busy||!k.hint)return;const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(t("hintIs"))}: <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
+ $("tuEnd").onclick=()=>finish();
+ async function finish(){if(k.done)return;k.done=true;stopListen();stopSay();const mineN=k.hist.filter(x=>x.who==="u").length;if(!mineN){TU.talk=null;return o.onDone(null)}
+  wait(t("feedback")+" …");let f=null;try{f=await ask(feedbackPrompt(p,k),{maxTokens:900})}catch(e){}if(!mine())return;TU.talk=null;faceState("idle");f=f&&typeof f==="object"?f:{};
+  const cv={hard:.4,ok:.75,easy:1},cope=k.cope.length?k.cope.reduce((a,c)=>a+cv[c],0)/k.cope.length:.7;if(LEVELS.includes(f.cefr)){p.est.push(f.cefr);if(p.est.length>6)p.est.shift()}
+  const focus=(Array.isArray(f.focus)&&f.focus.length?f.focus:k.fixes).filter(x=>x&&x.better).slice(0,3),strong=(Array.isArray(f.strong)?f.strong:[]).filter(x=>typeof x==="string").slice(0,3),phr=(Array.isArray(f.phrases)?f.phrases:[]).filter(x=>x&&x.t&&x.n).slice(0,3);
+  errAdd(p,focus);srsAdd(p,phr);keep();
+  h(count(t("feedback"))+`<div class="card tu-corr">${f.msg?`<p class="tu-strong">${esc(f.msg)}</p>`:""}${strong.length?`<p class="eyebrow">${esc(t("strong"))}</p><ul class="tu-list">${strong.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+   ${focus.length?`<p class="eyebrow">${esc(t("focus"))}</p><ul class="tu-fixes">${focus.map(x=>`<li><span${tl()}>${x.said?`<s>${esc(x.said)}</s> → `:""}<b>${esc(x.better)}</b></span>${x.why?`<small>${esc(x.why)}</small>`:""}</li>`).join("")}</ul>`:""}
+   ${phr.length?`<p class="eyebrow">${esc(t("newWords"))}</p><ul class="tu-list">${phr.map(x=>`<li><b${tl()}>${esc(x.t)}</b> – ${esc(x.n)}</li>`).join("")}</ul>`:""}</div><button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);
+  const F=getFace();if(F)F.react("praise");if(f.msg)say(f.msg,p.from);$("tuGo").onclick=()=>{stopSay();o.onDone({cope,turns:mineN})}}
+ // Lena opens: with the lesson's first line, or with her own in a free conversation
+ (async()=>{if(o.opener){await lena(o.opener,"");if(mine())k.busy=false;return}const j=await reply();if(!mine())return;if(!j){st.textContent=t("errLoad");k.done=true;return}k.hint=String(j.hint||"");await lena(String(j.reply),String(j.tr||""));if(mine())k.busy=false})()}
+function freeTalk(){const p=P();TU.screen="talk";$("tuRoot").dataset.screen="talk";bar(t("freeTalk"));
+ h(`<div class="card"><h2 class="tu-h2">${esc(t("freeTalk"))}</h2><p class="muted">${esc(t("freeSub"))}</p><p class="eyebrow">${esc(t("chooseTopic"))}</p><div class="tu-chips">${t("topics").map((x,i)=>`<button class="tu-chip" data-i="${i}">${esc(x)}</button>`).join("")}</div>${hasKey()?"":`<p class="tu-warn">${esc(t("needKey"))}</p>`}</div>`);
+ body().querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{if(!hasKey())return;const i=+b.dataset.i,last=i===t("topics").length-1;TU.support=false;
+  talk({mode:"free",topic:last?"a topic you choose that fits the learner's interests and age":t("topics")[i],max:[5,6,8,10][lvI()],onDone:r=>{if(r){skillAdd(p,"speak",r.cope,1.3);touchStreak(p);reward(p,8);keep()}go("home")}})})}
+
+/* ================= grammar notebook and targeted practice ================= */
+function grammar(){const p=P();TU.screen="gram";$("tuRoot").dataset.screen="gram";bar(t("gramBook"));const u=Math.min(7,p.unit),now={title:unitTitle(p,p.level,u),explain:GRAM[p.to][p.level][u],rule:"",_now:true},list=p.gr.slice().reverse();
+ h(`<div><h1 class="tu-h1">${esc(t("gramBook"))}</h1><p class="muted">${esc(list.length?t("gramSub"):t("gramEmpty"))}</p></div>
+  ${list.map((g,i)=>`<details class="tu-gd"><summary><span><b>${esc(g.title)}</b><small>${g.lv} · ${esc(fill(t("lessonOf"),{a:g.u+1,b:8}))}</small></span></summary>${gramCard(g)}<button class="btn primary" data-d="${i}">${esc(t("drill"))}</button></details>`).join("")}
+  ${hasKey()?`<button class="btn${list.length?"":" primary"}" id="tuNow">${esc(t("drill"))}: ${esc(now.title)}</button>`:`<p class="tu-warn">${esc(t("needKey"))}</p>`}`);
+ body().querySelectorAll(".tu-gd").forEach((d,i)=>gramWire(list[i],d));
+ const drill=async g=>{if(!hasKey())return;wait(t("drillPrep"));let ex=[];try{const j=await ask(drillPrompt(p,g),{maxTokens:3000});ex=fixEx(j&&j.exercises)}catch(e){}if(TU.screen!=="gram"||!body().querySelector(".tu-wait"))return;faceState("idle");
+  if(ex.length<3){h(`<div class="card tu-center"><p class="tu-warn">${esc(t("errLoad"))}</p><button class="btn" id="tuGo">${esc(t("back"))}</button></div>`);$("tuGo").onclick=grammar;return}
+  TU.support=p.dial<=-2;runItems(ex.map(x=>Object.assign({sk:"grammar"},x)),{title:g.title,onDone:st=>{skillAdd(p,"grammar",st.n?st.first/st.n:1);errAdd(p,st.wrong.slice(0,3).map(x=>({better:x.type==="mc"||x.type==="gap"?x.q.replace(/_{3,}/,x.type==="mc"?x.opts[x.a]:x.a[0]):Array.isArray(x.a)?x.a[0]:x.a,why:x.why||""})));touchStreak(p);const pts=reward(p,4+st.first);keep();result(st,pts,grammar)}})};
+ body().querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>drill(list[+b.dataset.d]));const n=$("tuNow");if(n)n.onclick=()=>drill(now)}
+function result(st,pts,again){h(`<div class="card tu-center"><div class="tu-done">✓</div><p class="tu-score"><b>${st.first} / ${st.n}</b> ${esc(t("score"))}</p>${pts?`<p class="tu-pts">${esc((typeof gainTxt==="function"?gainTxt(pts):"+"+pts)+" "+t("earned"))}</p>`:""}<div class="row"><button class="btn primary" id="tuGo">${esc(t("home"))}</button>${again?`<button class="btn ghost" id="tuAg">${esc(t("again"))}</button>`:""}</div></div>`);
+ const F=getFace();if(F)F.react("praise");sayLine("good");$("tuGo").onclick=()=>go("home");const a=$("tuAg");if(a)a.onclick=again}
+
+/* ================= words: spaced repetition ================= */
+function review(){const p=P();TU.screen="words";$("tuRoot").dataset.screen="words";bar(t("review"));const due=srsDue(p).slice(0,12);
+ if(due.length<1){h(`<div class="card tu-center"><h2 class="tu-h2">${esc(t("review"))}</h2><p>${esc(p.srs.length?t("noDue"):t("gramEmpty"))}</p><button class="btn primary" id="tuGo">${esc(t("home"))}</button></div>`);$("tuGo").onclick=()=>go("home");return}
+ // young words are recognised, older ones are written from memory
+ const items=due.map(x=>{const ds=shuf(p.srs.filter(y=>y!==x&&norm(y.t)!==norm(x.t))).slice(0,2).map(y=>y.t);return (x.box||1)<=2&&ds.length>=2?{type:"mc",head:fill(t("howSay"),{l:cap(LN[p.from][p.to])}),q:x.n,native:true,opts:[x.t,...ds],a:0,sayT:x.t,sk:"vocab",srs:x}:{type:"translate",head:fill(t("howSay"),{l:cap(LN[p.from][p.to])}),n:x.n,a:[x.t,x.t.replace(/^(der|die|das|le|la|les|l'|un|une|o|a|os|as|um|uma|the|to|a|an)\s+/i,"")],nojudge:true,sk:"vocab",srs:x}});
+ TU.support=false;runItems(items,{title:t("review"),requeue:false,onDone:st=>{skillAdd(p,"vocab",st.n?st.first/st.n:1);touchStreak(p);const pts=reward(p,Math.min(10,st.first));keep();result(st,pts)}})}
+
+window.__TU_MODES={lesson,freeTalk,freeWrite,grammar,review};
+window.TUTOR={open(){shell();const F=getFace();if(F){F.pause(false);F.resize()}if(!TU.started){TU.started=1;const st=store();TU.P=null;go("who")}},
+ leave(){stopSay();stopListen();const F=getFace();if(F)F.pause(true)},_:C};
+})();

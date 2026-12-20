@@ -1,0 +1,170 @@
+(function(){
+"use strict";
+if(window.TUTOR)return;
+const C=window.__TU_CORE,D=window.__TU_DATA;
+const {TU,store,keep,P,t,va,unitTitle,mk,esc,pick,shuf,sleep,BASE,norm,words,matchAny,align,fold,faceLoad,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,micDenied,hasKey,ask,prepare,placePrompt,fixPlace,judgePrompt,SK,skillV,setLevel,srsDue,srsMark,$}=C;
+const {LANGS,LN,VARIANTS,LEVELS,UI,UNITS,KEYS}=D;
+const body=()=>$("tuBody");
+const h=html=>{const b=body();b.innerHTML=html;try{const m=document.querySelector("main");if(m)m.scrollTop=0;window.scrollTo(0,0)}catch(e){}};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const own=l=>cap(LN[l][l]);                       // a language in its own words
+const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>o[k]!==undefined?o[k]:m);
+const IC={back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+ play:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+ mic:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+ stop:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+ snd:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+ mute:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
+ pen:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+ talk:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+ write:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>',
+ gram:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4"/></svg>',
+ cards:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="12" height="14" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/></svg>'};
+
+/* ================= frame: Lena on top, the work below ================= */
+function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" id="tuRoot"><div class="tu-top"><button class="tu-ic" id="tuBack" aria-label="Zurück">${IC.back}</button><div class="tu-ttl" id="tuTtl"></div><button class="tu-ic tu-spd" id="tuSpd" hidden></button><button class="tu-ic" id="tuSnd" hidden></button></div>
+ <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}lena.jpg" alt="" onerror="this.remove()"><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-sub" id="tuSub" hidden></div></div>
+ <div class="tu-prog" id="tuProg" hidden></div><div class="tu-body" id="tuBody"></div></div>`;
+ $("tuBack").onclick=back;
+ $("tuSnd").onclick=()=>{const p=P();if(!p)return;p.mute=!p.mute;if(p.mute)stopSay();keep();bar()};
+ $("tuSpd").onclick=()=>{const p=P();if(!p)return;p.slow=p.slow===false;keep();bar()};
+ // while the learner types, Lena makes room for the keyboard
+ const r=$("tuRoot");r.addEventListener("focusin",e=>{if(e.target.matches("input[type=text],input:not([type]),textarea"))r.classList.add("typing")});r.addEventListener("focusout",()=>setTimeout(()=>{if(!r.contains(document.activeElement)||!document.activeElement.matches("input,textarea"))r.classList.remove("typing")},120));
+ faceLoad()}
+function bar(title){const p=P();if(title!==undefined)TU.title=title;$("tuTtl").textContent=TU.title||"";const s=$("tuSnd"),v=$("tuSpd");s.hidden=v.hidden=!p;if(!p)return;
+ s.innerHTML=p.mute?IC.mute:IC.snd;s.classList.toggle("off",!!p.mute);s.title=p.mute?t("unmute"):t("mute");v.textContent=p.slow===false?"1×":"½×";v.title=t("speed")+": "+(p.slow===false?t("normal"):t("slow"))}
+function prog(steps,i){const el=$("tuProg");if(!steps){el.hidden=true;return}el.hidden=false;el.innerHTML=steps.map((s,k)=>`<i class="${k<i?"done":k===i?"on":""}"></i>`).join("")}
+function go(screen,arg){stopSay();stopListen();TU.screen=screen;$("tuRoot").dataset.screen=screen;if(screen!=="lesson")prog(null);setSub("");({who:vWho,setup:vSetup,place:vPlace,home:vHome})[screen](arg)}
+function back(){const s=TU.screen;if(s==="who"){stopSay();try{showView("spielen")}catch(e){}return}
+ if(s==="setup")return go(TU.edit&&TU.edit._from==="home"?"home":"who");if(s==="home")return go("who");
+ if(s==="lesson"){if(!confirm(t("quitQ")))return;TU.les=null}
+ TU.talk=null;go(P()&&P().setup?"home":"who")}
+
+/* ================= who is learning ================= */
+const hue=s=>{let x=0;for(const c of String(s))x=(x*31+c.charCodeAt(0))%360;return x};
+function vWho(){TU.P=null;TU.edit=null;const st=store();bar(UI.de.tutor);
+ h(`<div><h1 class="tu-h1">${esc(UI.de.who)}</h1><p class="muted">${esc(UI.de.whoSub)}</p></div>
+ <div class="tu-who">${st.profiles.map(p=>`<button class="card tu-p" data-id="${p.id}"><span class="tu-av" style="background:hsl(${hue(p.name)} 55% 46%)">${esc((p.name||"?").charAt(0).toUpperCase())}</span><span class="tu-pn"><b>${esc(p.name||"…")}</b><small>${p.setup?`${esc(cap(LN[p.from][p.from]))} → ${esc(cap(LN[p.from][p.to]))} · ${p.level}${p.streak>1?` · ${p.streak} ${esc(UI[p.from].streak)}`:""}`:esc(UI.de.setupT)}</small></span></button>`).join("")}
+ <button class="card tu-p tu-add" id="tuAdd"><span class="tu-av">+</span><span class="tu-pn"><b>${esc(UI.de.addP)}</b></span></button></div>`);
+ body().querySelectorAll(".tu-p[data-id]").forEach(b=>b.onclick=()=>{const p=st.profiles.find(x=>x.id===b.dataset.id);if(!p.setup){TU.edit=Object.assign({},p,{_id:p.id});return go("setup")}pickP(p)});
+ $("tuAdd").onclick=()=>{TU.edit=Object.assign(mk("",false),{_new:true});go("setup")};
+ if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say(UI.de.welcome1,"de")},600)}}
+function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home")}
+
+/* ================= profile ================= */
+function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(L.setupT);
+ const chips=(k,opts,cur,dis)=>`<div class="tu-chips" data-k="${k}">${opts.map(([v,l])=>`<button class="tu-chip${String(v)===String(cur)?" on":""}" data-v="${esc(v)}"${dis?" disabled":""}>${esc(l)}</button>`).join("")}</div>`;
+ const lvSel=e._lv!==undefined?e._lv:(e.lv0&&e.level==="A1"?0:LEVELS.indexOf(e.level)+1),vs=VARIANTS[e.to];
+ h(`<div class="card tu-form"><label class="f">${esc(L.name)} <input id="tuName" value="${esc(e.name)}" maxlength="24" autocomplete="off"></label>
+ <div><p class="eyebrow">${esc(L.iSpeak)}</p>${chips("from",LANGS.map(l=>[l,own(l)]),e.from,locked)}</div>
+ <div><p class="eyebrow">${esc(L.iLearn)}</p>${chips("to",LANGS.filter(l=>l!==e.from).map(l=>[l,cap(LN[e.from][l])]),e.to,locked)}${locked?`<p class="muted tu-s">${esc(L.otherLang)}</p>`:""}</div>
+ <div><p class="eyebrow">${esc(L.variant)}</p>${chips("va",vs,e.va||vs[0][0])}</div>
+ <div><p class="eyebrow">${esc(L.myLevel)}</p><div class="tu-lv" data-k="_lv">${L.lv.map((x,i)=>`<button class="opt${i===lvSel?" on":""}" data-v="${i}"><b>${esc(L.lvTag[i])}</b> ${esc(x)}</button>`).join("")}</div></div>
+ <label class="tu-check"><input type="checkbox" id="tuKid"${e.kid?" checked":""}><span><b>${esc(L.kid)}</b><small>${esc(L.kidSub)}</small></span></label>
+ <div><p class="eyebrow">${esc(L.why)}</p>${chips("why",L.whyOpts.map(x=>[x,x]),e.why)}</div>
+ <label class="f">${esc(L.interests)} <input id="tuInt" value="${esc(e.interests)}" maxlength="80" placeholder="${esc(L.interestsPh)}" autocomplete="off"></label>
+ <div><p class="eyebrow">${esc(L.perDay)}</p>${chips("mins",[5,10,15,20].map(n=>[n,n+" "+L.min]),e.mins)}</div>
+ <div class="row"><button class="btn primary" id="tuSave">${esc(L.save)}</button><button class="btn ghost" id="tuCancel">${esc(L.cancel)}</button></div>
+ ${e._new?"":`<button class="btn small ghost tu-del" id="tuDel">${esc(L.del)}</button>`}</div>`);
+ const grab=()=>{e.name=$("tuName").value.trim();e.interests=$("tuInt").value.trim();e.kid=$("tuKid").checked};
+ body().querySelectorAll("[data-k] button").forEach(b=>b.onclick=()=>{grab();const k=b.parentNode.dataset.k;let v=b.dataset.v;if(k==="mins"||k==="_lv")v=+v;if(k==="why"&&e.why===v)v="";e[k]=v;
+  if(k==="from"&&e.to===e.from)e.to=LANGS.find(l=>l!==e.from&&l!=="de")||"de";if(k==="from"||k==="to")e.va="";vSetup()});
+ $("tuCancel").onclick=back;
+ $("tuSave").onclick=()=>{grab();if(!e.name){$("tuName").focus();return}const st=store();let p=st.profiles.find(x=>x.id===(e._id||e.id));const isNew=!p||!p.setup;if(!p){p=mk(e.name,e.kid);st.profiles.push(p)}
+  const lv=e._lv!==undefined?e._lv:lvSel,newLv=lv<=1?"A1":LEVELS[lv-1],pair=p.from+p.to;
+  Object.assign(p,{name:e.name,kid:e.kid,from:e.from,to:e.to,va:e.va||VARIANTS[e.to][0][0],why:e.why,interests:e.interests,mins:e.mins,setup:true});
+  if(isNew||pair!==p.from+p.to){setLevel(p,newLv);p.lv0=lv===0;p.unit=0}else if(e._lv!==undefined&&(newLv!==p.level||(lv===0)!==!!p.lv0)){setLevel(p,newLv);p.lv0=lv===0}
+  TU.edit=null;TU.P=p;st.cur=p.id;keep();if(isNew&&lv>0&&hasKey())go("place");else{if(isNew)p.placed=true;go("home")}};
+ const d=$("tuDel");if(d)d.onclick=()=>{const run=()=>{if(!confirm(L.delQ))return;const st=store();st.profiles=st.profiles.filter(x=>x.id!==e._id);if(st.cur===e._id)st.cur=null;TU.P=null;TU.edit=null;keep();go("who")};run()}}
+
+/* ================= placement: where does the course start? ================= */
+function vPlace(){const p=P();bar(t("placeT"));
+ h(`<div class="card tu-center"><h2 class="tu-h2">${esc(t("placeT"))}</h2><p>${esc(t("placeSub"))}</p><div class="row"><button class="btn primary" id="tuGo">${esc(t("placeStart"))}</button><button class="btn ghost" id="tuNo">${esc(t("placeSkip"))}</button></div></div>`);
+ say(fill(UI[p.from].welcome1,{})+" "+UI[p.from].welcome2,p.from);
+ $("tuNo").onclick=()=>{p.placed=true;keep();go("home")};
+ $("tuGo").onclick=async()=>{stopSay();wait(t("placePrep"));let by=null;try{by=fixPlace(await ask(placePrompt(p),{maxTokens:3000}))}catch(e){}
+  if(TU.screen!=="place")return;if(!by){p.placed=true;keep();return go("home")}
+  // level by level, three questions each; the first level where fewer than two are right is where the course starts
+  let li=0;const round=()=>{if(li>=LEVELS.length)return done(LEVELS.length-1,true);const lv=LEVELS[li];runItems(by[lv].slice(0,3).map(x=>Object.assign({dk:true,sk:"grammar"},x)),{silent:true,requeue:false,title:t("placeT"),onDone:st=>{if(st.first>=2){li++;round()}else done(li,false)}})};
+  const done=(i,top)=>{setLevel(p,LEVELS[i]);p.lv0=false;p.placed=true;if(top)p.dial=1;keep();setSub("");
+   h(`<div class="card tu-center"><p class="eyebrow">${esc(t("placeDone"))}</p><div class="tu-lvbig">${p.level}</div><p>${esc(t("placeWhy"))}</p><button class="btn primary" id="tuGo2">${esc(t("go"))}</button></div>`);const F=getFace();if(F)F.react("praise");$("tuGo2").onclick=()=>go("home")};
+  round()}}
+function wait(msg,sub){h(`<div class="card tu-center tu-wait"><div class="tu-spin"></div><p><b>${esc(msg)}</b></p>${sub?`<p class="muted">${esc(sub)}</p>`:""}</div>`);C.faceState("thinking")}
+
+/* ================= overview ================= */
+function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;bar(`${p.name} · ${cap(LN[p.from][p.to])} ${p.level}`);
+ const u=Math.min(7,p.unit),title=unitTitle(p,p.level,u);
+ h(`<div class="card tu-today"><p class="eyebrow">${esc(t("today"))} · ${esc(fill(t("lessonOf"),{a:u+1,b:8}))} · ${p.level}</p><h2 class="tu-h2">${esc(title)}</h2>
+  <div class="tu-path">${UNITS[p.level].map((x,i)=>`<i class="${i<p.unit?"done":i===u?"on":""}"></i>`).join("")}</div>
+  <p class="muted tu-s">${esc(t("allSkills"))} ${esc(fill(t("minLeft"),{n:p.mins}))}</p>
+  <div id="tuLs"></div></div>
+ <div class="tu-modes"><button class="card tu-m" id="tuMS">${IC.talk}<b>${esc(t("mSpeak"))}</b></button><button class="card tu-m" id="tuMW">${IC.write}<b>${esc(t("mWrite"))}</b></button><button class="card tu-m" id="tuMG">${IC.gram}<b>${esc(t("mGram"))}</b></button><button class="card tu-m" id="tuMV">${IC.cards}<b>${esc(t("mWords"))}</b>${due?`<span class="tu-badge">${due}</span>`:""}</button></div>
+ <div class="card tu-skills"><p class="eyebrow">${esc(t("profile"))}</p><div class="tu-lvrow">${LEVELS.map((l,i)=>`<span class="${i<li?"done":i===li?"on":""}">${l}</span>`).join("")}</div>
+  ${SK.map((k,i)=>{const v=skillV(p,k);return`<div class="tu-sk"><span>${esc(t("skN")[i])}</span><div class="tu-bar"><i style="width:${v===null?0:Math.round(v*100)}%"></i></div><small>${v===null?esc(t("open")):Math.round(v*100)+" %"}</small></div>`}).join("")}
+  <p class="muted tu-s">${p.lessons} ${esc(t("lessons"))} · ${p.srs.length} ${esc(t("words"))}${p.streak>1?` · ${p.streak} ${esc(t("streak"))}`:""}</p></div>
+ <div class="row tu-links"><button class="btn small ghost" id="tuSw">${esc(t("switchP"))}</button><button class="btn small ghost" id="tuEd">${esc(t("edit"))}</button></div>`);
+ $("tuSw").onclick=()=>go("who");$("tuEd").onclick=()=>{TU.edit=Object.assign({},p,{_id:p.id,_from:"home"});go("setup")};
+ const U=window.__TU_MODES;$("tuMS").onclick=()=>U.freeTalk();$("tuMW").onclick=()=>U.freeWrite();$("tuMG").onclick=()=>U.grammar();$("tuMV").onclick=()=>U.review();
+ lessonBox();
+ if(TU.greeted[p.id]!==C.dayKey()){TU.greeted[p.id]=C.dayKey();sayLine("greet")}}
+// the lesson button: ready, being prepared, or what is missing
+function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
+ if(!hasKey()){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
+ const ready=()=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t("startLesson"))}</button>`;$("tuStart").onclick=()=>U.lesson(p.next.les)};
+ if(p.next&&p.next.les&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
+ el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b>${esc(t("prep"))}</b><small>${esc(t("prepSub"))}</small></div></div>`;
+ prepare(p).then(ready,e=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&(e.code==="no_key"||e.code==="bad_key")?t("needKey"):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
+
+/* ================= exercises: one answer per task, checked at once, explained, and asked again later if it was wrong ================= */
+const qHtml=q=>esc(q).replace(/_{3,}/g,'<span class="tu-gap"></span>');
+function field(o){o=o||{};const p=P(),ks=(KEYS[p.to]||[]).filter(k=>!(p.to==="de"&&va(p)==="ch"&&k==="ß")),at=`id="tuIn" lang="${p.to}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="${esc(o.ph||t("typeHere"))}"`;
+ return `<div class="tu-field">${o.area?`<textarea ${at} rows="${o.rows||4}">${esc(o.value||"")}</textarea>`:`<input type="text" ${at} value="${esc(o.value||"")}">`}${ks.length?`<div class="tu-keys">${ks.map(k=>`<button type="button" tabindex="-1">${k}</button>`).join("")}</div>`:""}</div>`}
+function fieldWire(onEnter){const el=$("tuIn");if(!el)return el;body().querySelectorAll(".tu-keys button").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const a=el.selectionStart??el.value.length,z=el.selectionEnd??a;el.value=el.value.slice(0,a)+b.textContent+el.value.slice(z);el.focus();try{el.setSelectionRange(a+1,a+1)}catch(e){}el.dispatchEvent(new Event("input"))}});
+ if(onEnter&&el.tagName==="INPUT")el.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();onEnter()}};return el}
+// the expected sentence with every word marked as heard/written or not
+function marked(expected,hit){let k=0;return expected.split(/\s+/).map(tok=>{const n=words(tok).length;if(!n)return esc(tok);const ok=hit.slice(k,k+n).every(Boolean);k+=n;return`<span class="${ok?"w-ok":"w-no"}">${esc(tok)}</span>`}).join(" ")}
+function runItems(items,o){o=o||{};const p=P(),Q=items.map(x=>Object.assign({},x,{_try:0})),total=Q.length,st={n:total,first:0,by:{},wrong:[]};let cur=null,streak=0,miss=0,idx=0,live=true;
+ const head=()=>`<div class="tu-count">${o.title?`<b>${esc(o.title)}</b>`:"<b></b>"}<span>${Math.min(idx,total)} / ${total}</span></div>`;
+ const alive=()=>live&&body().contains(document.getElementById("tuItem"));
+ function next(){stopSay();stopListen();if(!live)return;cur=Q.shift();if(!cur){live=false;setSub("");return o.onDone(st)}if(cur._try===0)idx++;setSub("");draw()}
+ function result(ok,info){info=info||{};if(!alive())return;const first=cur._try===0;cur._try++;const k=cur.sk||o.sk||"grammar";
+  if(first){const b=st.by[k]||(st.by[k]=[0,0]);b[1]++;if(ok){b[0]++;st.first++}else st.wrong.push(cur)}
+  if(cur.srs)srsMark(cur.srs,ok&&first);
+  if(ok){streak++;miss=0;if(streak>=4)TU.support=false}else{streak=0;miss++;if(miss>=2&&!TU.support&&!o.silent){TU.support=true;info.sup=true}if(o.requeue!==false&&cur._try<2)Q.push(cur)}
+  body().querySelectorAll("#tuItem input,#tuItem textarea,#tuItem button").forEach(e=>e.disabled=true);
+  if(o.silent)return setTimeout(next,260);
+  const F=getFace();if(F)F.react(ok?"praise":"oops");
+  const fb=document.createElement("div");fb.className="tu-fb "+(ok?"ok":"no");
+  fb.innerHTML=`<b>${esc(ok?pick(t("right")):t("almost"))}</b>${info.note?`<p>${esc(info.note)}</p>`:""}${info.html||""}${!ok&&info.sol?`<p>${esc(t("solution"))}: <strong lang="${p.to}">${esc(info.sol)}</strong></p>`:""}${cur.why?`<p class="tu-why">${esc(cur.why)}</p>`:""}${info.sup?`<p class="tu-why">${esc(t("supportOn"))}</p>`:""}<button class="btn primary" id="tuNext">${esc(t("next"))}</button>`;
+  body().appendChild(fb);try{fb.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}$("tuNext").onclick=next;
+  if(info.say&&!p.mute)say(info.say,p.to,{sub:false});else if(ok&&!p.mute&&Math.random()<.3)sayLine("good")}
+ function draw(){const x=cur,ty=x.type,card=inner=>h(head()+`<div class="card tu-q" id="tuItem">${inner}</div>`);
+  if(ty==="mc"){const ord=x._o||(x._o=shuf(x.opts.map((_,i)=>i)));
+   card(`${x.head?`<p class="eyebrow">${esc(x.head)}</p>`:""}<p class="tu-qt"${x.native?"":` lang="${p.to}"`}>${qHtml(x.q)}</p><div class="tu-opts">${ord.map(i=>`<button class="opt" data-i="${i}">${esc(x.opts[i])}</button>`).join("")}${x.dk?`<button class="opt tu-dk" data-i="-1">${esc(t("dontKnow"))}</button>`:""}</div>`);
+   body().querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i,ok=i===x.a;if(!o.silent)body().querySelectorAll(".opt").forEach(y=>{if(+y.dataset.i===x.a)y.classList.add("good");else if(y===b)y.classList.add("bad")});else b.classList.add("on");
+    result(ok,{say:x.sayT!==undefined?x.sayT:(!x.native&&/_{3}/.test(x.q)?x.q.replace(/_{3,}/,x.opts[x.a]):"")})});if(x.auto&&!p.mute)say(x.auto,p.to,{sub:false});return}
+  if(ty==="gap"){card(`<p class="tu-qt" lang="${p.to}">${qHtml(x.q)}</p>${x.hint?`<p class="tu-hintl" id="tuHl"${TU.support?"":" hidden"}>${esc(t("hint"))}: ${esc(x.hint)}</p>`:""}${field()}<div class="row">${x.hint&&!TU.support?`<button class="btn small ghost" id="tuHb">${esc(t("hint"))}</button>`:""}<button class="btn primary" id="tuCheck">${esc(t("check"))}</button></div>`);
+   const chk=()=>{const v=$("tuIn").value.trim();if(!v)return $("tuIn").focus();const r=matchAny(v,x.a);result(!!r,{sol:x.a[0],note:r==="accent"?t("accNote")+": "+x.a[0]:"",say:x.q.replace(/_{3,}/,x.a[0])})};
+   fieldWire(chk);$("tuCheck").onclick=chk;const hb=$("tuHb");if(hb)hb.onclick=()=>{$("tuHl").hidden=false;hb.remove()};return}
+  if(ty==="order"){let pool=shuf(x.w.map((w,i)=>({w,i})));if(pool.map(y=>y.w).join(" ")===x.w.join(" "))pool.reverse();const sel=[];
+   const paint=()=>{card(`<p class="eyebrow">${esc(t("tapWords"))}</p>${x.n?`<p class="muted">${esc(x.n)}</p>`:""}<div class="tu-line" lang="${p.to}">${sel.map((y,i)=>`<button class="tu-chip on" data-s="${i}">${esc(y.w)}</button>`).join("")||"&nbsp;"}</div><div class="tu-pool" lang="${p.to}">${pool.map((y,i)=>`<button class="tu-chip" data-p="${i}">${esc(y.w)}</button>`).join("")}</div><div class="row"><button class="btn primary" id="tuCheck"${pool.length?" disabled":""}>${esc(t("check"))}</button></div>`);
+    body().querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{sel.push(pool.splice(+b.dataset.p,1)[0]);paint()});body().querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{pool.push(sel.splice(+b.dataset.s,1)[0]);paint()});
+    $("tuCheck").onclick=()=>result(norm(sel.map(y=>y.w).join(" "))===norm(x.a),{sol:x.a,say:x.a})};paint();return}
+  if(ty==="fix"){card(`<p class="eyebrow">${esc(t("fixT"))}</p><p class="tu-qt tu-wrong" lang="${p.to}">${esc(x.q)}</p>${field({value:x.q})}<div class="row"><button class="btn primary" id="tuCheck">${esc(t("check"))}</button></div>`);
+   const chk=()=>{const v=$("tuIn").value.trim();if(!v)return;const r=matchAny(v,x.a);result(!!r,{sol:x.a[0],note:r==="accent"?t("accNote")+": "+x.a[0]:"",say:x.a[0]})};fieldWire(chk);$("tuCheck").onclick=chk;return}
+  if(ty==="translate"){card(`<p class="eyebrow">${esc(x.head||t("translate")+" "+cap(LN[p.from][p.to]))}</p><p class="tu-qt">${esc(x.n)}</p>${field()}<p class="muted tu-s" id="tuSt"></p><div class="row">${micOK()?`<button class="tu-mic small" id="tuMicA" aria-label="${esc(t("say"))}">${IC.mic}</button>`:""}<button class="btn primary" id="tuCheck">${esc(t("check"))}</button></div>`);
+   const el=fieldWire(()=>chk()),mb=$("tuMicA");let on=false;
+   if(mb)mb.onclick=async()=>{if(on)return stopListen();on=true;mb.classList.add("on");$("tuSt").textContent=t("speakNow");const r=await listen({code:codeOf(p.to),phrases:x.a.flatMap(words),onText:s=>{el.value=s},quietMs:1800,maxMs:15000});on=false;if(!alive())return;mb.classList.remove("on");$("tuSt").textContent=r.err==="denied"?t("micDenied"):"";if(r.text)el.value=r.text};
+   const chk=async()=>{const v=el.value.trim();if(!v)return el.focus();stopListen();const r=matchAny(v,x.a);if(r)return result(true,{note:r==="accent"?t("accNote")+": "+x.a[0]:"",say:x.a[0]});
+    if(x.nojudge||!hasKey())return result(false,{sol:x.a[0],say:x.a[0]});$("tuCheck").disabled=true;$("tuSt").textContent=t("judgeWait");C.faceState("thinking");let j=null;try{j=await ask(judgePrompt(p,x,v),{modelTier:"quick",maxTokens:300})}catch(e){}C.faceState("idle");if(!alive())return;
+    if(!j||typeof j.ok!=="boolean")return result(align(x.a[0],v).ratio>=.9&&words(v).length<=words(x.a[0]).length+1,{sol:x.a[0],say:x.a[0]});$("tuSt").textContent="";
+    result(j.ok,{sol:j.better||x.a[0],note:j.ok?"":(j.why||""),say:j.ok?v:(j.better||x.a[0])})};$("tuCheck").onclick=chk;return}
+  if(ty==="dict"){let left=3;card(`<p class="eyebrow">${esc(t("dictT"))}</p><div class="row"><button class="btn" id="tuPl">${IC.play} ${esc(t("play"))}</button><small class="muted" id="tuLeft"></small></div>${field()}<div class="row"><button class="btn primary" id="tuCheck">${esc(t("check"))}</button></div>`);
+   const play=()=>{if(left<=0)return;left--;$("tuLeft").textContent=left?fill(t("dictLeft"),{n:left}):"";if(!left)$("tuPl").disabled=true;say(x.t,p.to,{sub:false})};$("tuPl").onclick=play;
+   const chk=()=>{const v=$("tuIn").value.trim();if(!v)return $("tuIn").focus();const A=align(x.t,v),extra=words(v).length-words(x.t).length,ok=A.ratio===1&&extra<=0,acc=ok&&fold(norm(v))===fold(norm(x.t))&&norm(v)!==norm(x.t);
+    result(ok,{html:`<p class="tu-cmp" lang="${p.to}">${marked(x.t,A.hit)}</p>`,note:acc?t("accNote"):"",say:x.t})};fieldWire(chk);$("tuCheck").onclick=chk;setTimeout(()=>{if(alive()&&left===3)play()},350);return}
+  next()}
+ next();return{stop:()=>{live=false}}}
+
+window.__TU_UI={shell,bar,prog,go,back,h,body,wait,runItems,field,fieldWire,marked,qHtml,fill,cap,IC,lessonBox};
+})();

@@ -1,0 +1,26 @@
+// the tutor's adaptation rules: dial, repeating a goal, moving up and down a level, points ceiling
+const {chromium}=require("playwright");
+(async()=>{const b=await chromium.launch({args:["--disable-dev-shm-usage"]});let pass=0,fail=0;const T=(n,ok,x)=>{ok?pass++:fail++;console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""))};
+const p=await b.newPage();p.on("pageerror",e=>console.log("PAGEERR",e.message));await p.route("**/ohr/**",r=>r.abort());await p.route("**/voice/**",r=>r.abort());await p.route("**/*.glb",r=>r.abort());
+await p.addInitScript(()=>{if(!localStorage.getItem("lernquest.v1"))localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:0,deck:[]}))});
+await p.goto(process.argv[2]||"http://localhost:8770/index.html");await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");await p.evaluate(()=>LIVE.fail("x"));
+await p.locator("#tuHome").click();await p.waitForFunction("window.TUTOR&&document.getElementById('tuStage')");
+const r=await p.evaluate(()=>{const C=TUTOR._,mk=(lv,kid)=>Object.assign(C.mk("T",kid),{level:lv,setup:true}),out={};
+ let a=mk("A1");out.up=[.95,.95,.95].map((x,i)=>{if(i===1)a.est.push("A2","A2");const r=C.afterLesson(a,x);return[a.dial,r.offer||"-",a.unit].join("/")});
+ a=mk("A2");out.down=[.4,.4,.4].map(x=>{const r=C.afterLesson(a,x);return[a.dial,r.offer||"-",r.repeat?"rep":"next"].join("/")});
+ a=mk("A1");const r1=C.afterLesson(a,.5),u1=a.unit,r2=C.afterLesson(a,.5);out.repeat=[!!r1.repeat,u1,!!r2.repeat,a.unit];
+ a=mk("A1");a.unit=7;const r3=C.afterLesson(a,.8);out.levelUp=[r3.levelUp,a.level,a.unit];
+ a=mk("B2");a.unit=7;C.afterLesson(a,.9);out.top=[a.level,a.unit];
+ a=mk("A1",true);const c0=S.coins;let got=0;for(let i=0;i<10;i++)got+=C.reward(a,30);out.kid=[got,S.coins-c0];a=mk("A1",false);out.adult=C.reward(a,30);
+ a=mk("A1");C.srsAdd(a,[{t:"le chat",n:"die Katze"},{t:"le chat",n:"die Katze"},{t:"bonjour",n:"guten Tag"}]);const due0=C.srsDue(a).length;a.srs.forEach(x=>x.due=0);const due1=C.srsDue(a).length;C.srsMark(a.srs[0],true);C.srsMark(a.srs[1],false);out.srs=[a.srs.length,due0,due1,a.srs[0].box,a.srs[1].box,C.srsDue(a).length];
+ out.match=[C.matchAny("Je suis de Zoug",["Je suis de Zoug."]),C.matchAny("ca va",["ça va"]),C.matchAny("je es",["je suis"]),C.align("Tu viens d'où ?","tu viens d'ou").ratio,C.align("Je suis de Lausanne.","je suis lausanne").hit.join("")];
+ a=mk("A2");a.sk={grammar:{v:.5,n:3},vocab:{v:.9,n:3}};a.dial=-1;C.TU.P=a;return out});
+T("three easy lessons: harder each time, then the offer to move up",r.up.join(" ")==="1/-/1 2/-/2 2/up/3",r.up.join(" "));
+T("three hard lessons: easier each time, then the offer to step back",r.down[0].startsWith("-1/-")&&r.down[1].startsWith("-2/-")&&r.down[2].startsWith("-2/down"),r.down.join(" "));
+T("a missed goal is practised once more, then the course moves on",JSON.stringify(r.repeat)==="[true,0,false,1]",JSON.stringify(r.repeat));
+T("after lesson 8 the next level starts",JSON.stringify(r.levelUp)==='["A2","A2",0]',JSON.stringify(r.levelUp));
+T("B2 stays B2",JSON.stringify(r.top)==='["B2",7]',JSON.stringify(r.top));
+T("points: child capped at 120 a day, adult none",r.kid[0]===120&&r.kid[1]===120&&r.adult===0,JSON.stringify([r.kid,r.adult]));
+T("words: no duplicates, due later, right moves up, wrong comes back soon",JSON.stringify(r.srs)==="[2,0,2,2,1,0]",JSON.stringify(r.srs));
+T("answers: punctuation ignored, accents noted, wrong is wrong; heard words aligned",r.match[0]==="ok"&&r.match[1]==="accent"&&r.match[2]===""&&r.match[3]===1&&r.match[4]==="truetruefalsetrue",JSON.stringify(r.match));
+console.log(`\n${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();
