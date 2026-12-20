@@ -105,6 +105,8 @@ async function synthRaw(text, lang, voice, speed, steps) {
   for (let s = 0; s < steps; s++) {
     const r = await S.vector_estimator.run({ noisy_latent: new ort.Tensor("float32", x, [1, ld, T]), text_emb: te.text_emb, style_ttl: st.ttl, text_mask: textMask, latent_mask: lmask, total_step: tot, current_step: new ort.Tensor("float32", Float32Array.from([s]), [1]) });
     x = Float32Array.from(await (r.denoised_latent.getData ? r.denoised_latent.getData() : r.denoised_latent.data)); post({ type: "tick" });
+    // a sentence made ahead: between two steps the worker reads its messages, and steps aside when one is needed right now
+    if (cur && cur.back) { await breath(); if (stopCur) throw STOP }
   }
   const v = await S.vocoder.run({ latent: new ort.Tensor("float32", x, [1, ld, T]) });
   let a = await (v.wav_tts.getData ? v.wav_tts.getData() : v.wav_tts.data); a = a.subarray(0, Math.min(a.length, wavLen + Math.floor(sr * .05)));
@@ -119,7 +121,11 @@ async function synthRaw(text, lang, voice, speed, steps) {
   return { audio: out, sr };
 }
 // one job at a time; things asked for now go before warm-ups
+// "back" jobs are sentences made ahead for the language course: the page keeps them (message "made"), the worker does not,
+// and they give way at once to a sentence that has to be spoken now.
+const breath = () => new Promise(r => setTimeout(r, 0)), STOP = { stop: true }; let stopCur = false;
 const queue = []; let busy = false, seq = 0, cur = null; const done = new Map(); let doneBytes = 0;
+const made = (j, r) => { const a = r.audio.slice(); self.postMessage({ type: "made", text: j.text, lang: j.lang, voice: j.voice, speed: j.speed, audio: a, sr: r.sr }, [a.buffer]) };
 const keyOf = j => `${j.lang}|${j.voice}|${j.speed}|${j.text}`;
 function remember(k, r) { done.set(k, r); doneBytes += r.audio.length * 4; while (doneBytes > 80e6 && done.size) { const f = done.keys().next().value; doneBytes -= done.get(f).audio.length * 4; done.delete(f) } }
 async function pump() {
@@ -129,14 +135,15 @@ async function pump() {
     await new Promise(r => setTimeout(r, 0));
     if (!queue.length) break;
     queue.sort((a, b) => (b.prio - a.prio) || (a.seq - b.seq));
-    const j = queue.shift(), k = keyOf(j); cur = j;
+    const j = queue.shift(), k = keyOf(j); cur = j; stopCur = false;
     try {
       let r = done.get(k);
-      if (!r) { if (!S) await load((stage, g, t) => post({ type: "progress", stage, got: g, total: t })); r = await synth(j.text, j.lang, j.voice, j.speed); remember(k, r) }
+      if (!r) { if (!S) await load((stage, g, t) => post({ type: "progress", stage, got: g, total: t })); r = await synth(j.text, j.lang, j.voice, j.speed); if (!j.back) remember(k, r) }
       for (const id of j.ids) post({ type: "audio", id, audio: r.audio, sr: r.sr });
+      if (j.back) made(j, r);
       post({ type: "tick", steps: stepsNow });
-    } catch (e) { for (const id of j.ids) post({ type: "error", id, message: String(e && e.message || e) }) }
-    cur = null;
+    } catch (e) { if (e === STOP) queue.push(j); else for (const id of j.ids) post({ type: "error", id, message: String(e && e.message || e) }) }
+    cur = null; stopCur = false;
   }
   busy = false;
 }
@@ -145,13 +152,15 @@ self.onmessage = ev => {
   if (m.type === "synth" || m.type === "warm") {
     const speed = Math.round((m.speed || 1) * 100) / 100, prio = m.type === "synth" ? 2 : (m.prio || 0), voice = m.voice || "F1";
     for (const it of (m.items || [{ text: m.text, id: m.id }])) {
-      const j = { text: String(it.text || "").trim(), lang: m.lang, voice, speed, prio, seq: seq++, ids: it.id == null ? [] : [it.id] };
+      const j = { text: String(it.text || "").trim(), lang: m.lang, voice, speed, prio, seq: seq++, ids: it.id == null ? [] : [it.id], back: !!m.back };
       if (!j.text) { if (it.id != null) post({ type: "audio", id: it.id, audio: new Float32Array(0), sr: 44100 }); continue }
       const k = keyOf(j), hit = done.get(k);
-      if (hit) { for (const id of j.ids) post({ type: "audio", id, audio: hit.audio, sr: hit.sr }); continue }
+      if (hit) { for (const id of j.ids) post({ type: "audio", id, audio: hit.audio, sr: hit.sr }); if (j.back) made(j, hit); continue }
       // the sentence that is being computed right now (e.g. as a warm-up): just wait for it, do not queue it again
-      if (cur && keyOf(cur) === k) { cur.ids.push(...j.ids); continue }
-      const q = queue.find(x => keyOf(x) === k); if (q) { q.prio = Math.max(q.prio, prio); q.ids.push(...j.ids); continue }
+      if (cur && keyOf(cur) === k) { cur.ids.push(...j.ids); cur.prio = Math.max(cur.prio, prio); continue }
+      // needed now, while a sentence is only being made ahead: that one steps aside and is taken up again afterwards
+      if (cur && cur.back && !cur.ids.length && prio >= 2) stopCur = true;
+      const q = queue.find(x => keyOf(x) === k); if (q) { q.prio = Math.max(q.prio, prio); q.ids.push(...j.ids); q.back = q.back || j.back; continue }
       queue.push(j);
     }
     pump();

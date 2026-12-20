@@ -637,7 +637,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;bor
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261220-1623";
+const APPV="20261220-2012";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -2683,11 +2683,13 @@ const LIVE=(()=>{const ok=STANDALONE&&typeof Worker!=="undefined"&&typeof WebAss
   lastErr=why==="timeout"?"keine Antwort vom Stimm-Modul":why;failed=true;pend.forEach(p=>p.rej(new Error(why)));pend.clear();
   try{localStorage.setItem("pl-st3-fail2",String((+localStorage.getItem("pl-st3-fail2")||0)+1))}catch(e){}liveProgress({stage:"failed"});toast("Die PokeLearn-Stimme läuft auf diesem Gerät nicht – die Gerätestimme liest vor.")};
  const watch=()=>{if(dog)return;dog=setInterval(()=>{if(!pend.size){clearInterval(dog);dog=0;return}if(Date.now()-lastMsg>(loadedOnce?25000:gotAny?45000:25000))die("timeout")},2000)};
- function worker(){if(w||failed||!ok)return w;try{w=new Worker("voice/st3.js",{type:"module"});
+ // STV: raise it whenever voice/st3.js changes, so that the page and its voice worker always belong to the same version
+ const STV="2";function worker(){if(w||failed||!ok)return w;try{w=new Worker("voice/st3.js?v="+STV,{type:"module"});
    try{if(localStorage.getItem("pl-st3-nogpu"))w.postMessage({type:"nogpu"})}catch(e){}
    w.onmessage=e=>{const m=e.data||{};lastMsg=Date.now();gotAny=true;
     if(m.type==="info"){if(m.engine==="webgpu"||m.engine==="wasm")engine=m.engine;if(m.engine==="webgpu-failed"){try{localStorage.setItem("pl-st3-nogpu","1")}catch(x){}}return}
     if(m.type==="tick")return;if(m.type==="dbg"){window.__stdbg=m;return}
+    if(m.type==="made"){loadedOnce=true;try{if(madeCb)madeCb(m)}catch(x){}return}
     if(m.type==="audio"){loadedOnce=true;try{localStorage.removeItem("pl-st3-fail2")}catch(x){}}
     if(m.type==="audio"||m.type==="error"){const p=pend.get(m.id);if(!p)return;pend.delete(m.id);if(m.type==="audio"){const a=m.audio;a.sr=m.sr;p.res(a)}else p.rej(new Error(m.message||"error"))}else if(m.type==="progress")liveProgress(m)};
    w.onerror=e=>{const msg="Stimm-Modul startet nicht"+(e&&e.message?": "+e.message:"");if(pend.size){die(msg);return}try{w.terminate()}catch(x){}w=null;lastErr=msg;failed=true;liveProgress({stage:"failed"})}}catch(e){failed=true;w=null}return w}
@@ -2695,10 +2697,13 @@ const LIVE=(()=>{const ok=STANDALONE&&typeof Worker!=="undefined"&&typeof WebAss
  const wanted=lang=>ok&&!failed&&voxMode(lang).kind==="live";
  function synth(text,lang,speed,voice){const W=worker();if(!W)return Promise.reject(new Error(lastErr||"noworker"));return new Promise((res,rej)=>{const i=++id;if(!pend.size)lastMsg=Date.now();const msg={type:"synth",id:i,text,lang,voice:voice||gender(lang),speed};pend.set(i,{res,rej,msg});watch();W.postMessage(msg)})}
  function warm(items,lang,speed,prio,voice){const W=worker();if(!W||!items.length)return;W.postMessage({type:"warm",items:items.map(t=>({text:t})),lang,voice:voice||gender(lang),speed:stSpeed(speed),prio:prio||0})}
+ // make(): sentences made ahead for the language course. They are computed when nothing is needed right now, at the given speed
+ // as it is, and handed to onMade() – the course keeps them. No answer is awaited, so a sleeping phone is not taken for a fault.
+ let madeCb=null;function make(items,lang,speed,voice,prio){const W=worker();if(!W||!items.length)return;W.postMessage({type:"warm",back:true,items:items.map(t=>({text:t})),lang,voice:voice||gender(lang),speed,prio:prio||0})}
  // load the model early (when the dictation page opens), so the first sentence comes quickly
  function dbg(){if(w)w.postMessage({type:"dbg"})}
  function preload(){if(!ok||failed)return;const W=worker();if(W)W.postMessage({type:"load"})}
- return{ok:()=>ok&&!failed,can:()=>ok,failed:()=>failed,err:()=>lastErr,stage:()=>stage,engine:()=>engine,setStage:x=>{stage=x},wanted,gender,synth,warm,preload,dbg,fail:(why)=>{failed=true;if(why)lastErr=why},reset:()=>{failed=false;lastErr="";restarts=0;try{localStorage.removeItem("pl-st3-fail2")}catch(e){}}}})();
+ return{ok:()=>ok&&!failed,can:()=>ok,failed:()=>failed,err:()=>lastErr,stage:()=>stage,engine:()=>engine,setStage:x=>{stage=x},wanted,gender,synth,warm,make,onMade:f=>{madeCb=f},preload,dbg,fail:(why)=>{failed=true;if(why)lastErr=why},reset:()=>{failed=false;lastErr="";restarts=0;try{localStorage.removeItem("pl-st3-fail2")}catch(e){}}}})();
 function liveProgress(m){const el=document.getElementById("liveSt");let txt="";
  LIVE.setStage(m.stage==="model"&&m.total?`lädt ${Math.round(m.got/m.total*100)} %`:m.stage==="ready"?"bereit":m.stage==="failed"?"Fehler":m.stage||"");
  if(m.stage==="model"||m.stage==="espeak"){const pct=m.total?Math.round(m.got/m.total*100):0;txt=`PokeLearn-Stimme wird geladen … ${pct} % (einmalig ca. 100 MB für alle Sprachen, bleibt danach auf dem Gerät)`}
@@ -3222,7 +3227,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="9";
+const TUV="10";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Einen Moment …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Der Sprachkurs konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachen lernen».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}

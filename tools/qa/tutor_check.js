@@ -68,9 +68,15 @@ T("the lesson was not written again – only the check was repeated",(await call
 /* ---------- 3: a lesson that was prepared before this check existed ---------- */
 const old={title:"Alt",goal:"dich vorstellen.",dialogue:{scene:"x",lines:[{who:"A",t:"Salut !",n:"Hallo!"},{who:"B",t:"Bonjour.",n:"Guten Tag."},{who:"A",t:"Ça va ?",n:"Wie geht's?"}]},check:[{type:"mc",q:"Wer grüsst?",opts:["A","C"],a:0}],vocab:[{t:"salut",n:"hallo",ex:""},{t:"bonjour",n:"guten Tag",ex:""},{t:"ça va",n:"wie geht's",ex:""}],
  grammar:{title:"x",explain:"x",pattern:[["a","b"]],examples:[],tip:""},exercises:[{type:"mc",q:"Je ___.",opts:["suis","es"],a:0,why:""},{type:"gap",q:"Tu ___.",a:["es"],hint:"",why:""},{type:"translate",n:"Hallo!",a:["Salut !"],why:""}],write:{task:"x",model:"x"},shadow:[{t:"Salut !",n:"Hallo!"}],roleplay:{scene:"x",goals:["a"],phrases:[],opener:"Salut ?"}};
-p=await open([course("k1","Nico","de","fr",{next:{key:"de>fr:A1:0:0",les:old,at:1}})]);
+// (hs: 2 – a learner who writes sentences without help, which is what lessons were written for until then)
+p=await open([course("k1","Nico","de","fr",{hs:2,next:{key:"de>fr:A1:0:0",les:old,at:1}})]);
 await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuStart",{timeout:20000});L=await les(p);
 T("an older, unchecked lesson is checked before it is offered",L.title==="Alt"&&!!L.chk&&(await calls(p,"You are the second teacher"))===1&&(await calls(p,"writing one lesson"))===0,JSON.stringify(L.chk));await p.context().close();
+// the same lesson waiting for someone at the very start of the language: it was written for free writing and with more new
+// words than a beginner can hold – a new one is written (a lesson that was already begun is kept, see tutor_resume.js)
+p=await open([course("k1","Nico","de","fr",{next:{key:"de>fr:A1:0:0",les:Object.assign({},old,{chk:{n:0,at:1}}),at:1}})]);
+await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuStart",{timeout:20000});L=await les(p);
+T("a waiting lesson that was not written for a beginner's help is written anew for the start of a language",L.title!=="Alt"&&L.hs===0&&(await calls(p,"writing one lesson"))===1&&/START OF THE LANGUAGE/.test(await p.evaluate(()=>sample.log.find(x=>x.p.includes("writing one lesson")).p)),JSON.stringify([L.title,L.hs]));await p.context().close();
 
 /* ---------- 4: grammar practice – checked, and a second look at answers that are not on the list ---------- */
 p=await open([course("k1","Nico","de","fr",{lessons:1})],()=>{const j0=sample.json;sample.json=async(pr,o)=>{const r=await j0(pr,o);if(pr.includes("fresh grammar exercises"))return{exercises:[{type:"gap",q:"Je ___ de Zoug.",a:["suis"],hint:"sein",why:"je suis"},{type:"order",a:"Aujourd'hui je vais à l'école.",alt:["Je vais à l'école aujourd'hui."],n:"Heute gehe ich in die Schule."},{type:"fix",q:"Tu suis Léa ?",a:["Tu es Léa ?"],why:"tu es"},{type:"gap",q:"Tu ___ Noah ?",a:["es"],hint:"sein",why:"tu es"}]};return r};

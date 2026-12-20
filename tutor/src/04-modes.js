@@ -10,20 +10,21 @@ const tl=()=>` lang="${P().to}"`;
 
 /* ================= a lesson: listen → understand → words → grammar → practise → write → repeat aloud → speak ================= */
 // everything Lena will say in a lesson is computed ahead, in the order it is needed (it starts while the learner is still on the overview)
-function warmLesson(L){const p=P();if(!p||!L)return;warm([t("goal")+" "+L.goal],p.from,1.3);warm(L.dialogue.lines.map(x=>x.t),p.to,1.2);warm([(L.grammar.title?L.grammar.title+". ":"")+L.grammar.explain],p.from,1);warm(L.grammar.examples.map(x=>x.t),p.to,1);warm(L.shadow.map(x=>x.t),p.to,.9);warm([L.roleplay.opener],p.to,.9);warm(L.vocab.map(x=>x.t),p.to,.8)}
+// everything the tutor will say in the lesson is made ahead, in the order of the lesson (see lessonSay in 02-core.js)
+const warmLesson=(L,step)=>{try{return C.warmLesson(L,P(),step?{step}:null)}catch(e){return 0}};
 const errOf=x=>({better:x.type==="mc"||x.type==="gap"?x.q.replace(/_{3,}/,x.type==="mc"?x.opts[x.a]:x.a[0]):Array.isArray(x.a)?x.a[0]:x.a,why:x.why||""}),errKeep=x=>x.type!=="dict"&&!x.native&&!x.srs;
 function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").dataset.screen="lesson";TU.support=p.dial<=-2;
  const steps=["intro"];if(srsDue(p).length>=3)steps.push("warm");steps.push("listen","check","words","grammar","practice","write","shadow");if(hasKey())steps.push("talk");steps.push("end");
- const LS=TU.les={L,steps,i:-1,first:0,n:0,by:{},errs:[],talk:null,write:null,shadow:null,sub:null};
+ const LS=TU.les={L,steps,i:-1,first:0,n:0,by:{},w:{n:0,ok:0,own:0},errs:[],talk:null,write:null,shadow:null,sub:null};
  // after a break the lesson goes on where it stopped: the step, the answers so far, and how many tasks of the step were done
- const pos=resume&&p.next&&p.next.pos;if(pos&&Array.isArray(pos.steps)&&pos.i>0&&pos.i<pos.steps.length-1){Object.assign(LS,{steps:pos.steps,i:pos.i-1,first:pos.first||0,n:pos.n||0,by:pos.by||{},errs:pos.errs||[],talk:pos.talk||null,write:pos.write||null,shadow:pos.shadow===undefined?null:pos.shadow,sub:pos.sub||null,keepSub:true})}else if(p.next)delete p.next.pos;
- const savePos=()=>{if(TU.les!==LS||!p.next||p.next.les!==L)return;p.next.pos={steps:LS.steps,i:LS.i,first:LS.first,n:LS.n,by:LS.by,errs:LS.errs,talk:LS.talk,write:LS.write,shadow:LS.shadow,sub:LS.sub};keep()};
- const run=(list,o)=>{const sub=LS.sub&&LS.sub.step===LS.i&&LS.sub.st?LS.sub:null;return runItems(list,Object.assign({},o,{skip:sub?sub.k:0,pre:sub?sub.st:null,onItem:(k,st)=>{LS.sub={step:LS.i,k,st:{first:st.first,by:st.by,errs:[...st.errs0,...st.wrong.filter(errKeep).map(errOf)]}};savePos()}}))};
- // everything Lena will say is prepared ahead, in the order it is needed
- warmLesson(L);
+ const pos=resume&&p.next&&p.next.pos;if(pos&&Array.isArray(pos.steps)&&pos.i>0&&pos.i<pos.steps.length-1){Object.assign(LS,{steps:pos.steps,i:pos.i-1,first:pos.first||0,n:pos.n||0,by:pos.by||{},w:Object.assign({n:0,ok:0,own:0},pos.w),errs:pos.errs||[],talk:pos.talk||null,write:pos.write||null,shadow:pos.shadow===undefined?null:pos.shadow,sub:pos.sub||null,keepSub:true})}else if(p.next)delete p.next.pos;
+ const savePos=()=>{if(TU.les!==LS||!p.next||p.next.les!==L)return;p.next.pos={steps:LS.steps,i:LS.i,first:LS.first,n:LS.n,by:LS.by,w:LS.w,errs:LS.errs,talk:LS.talk,write:LS.write,shadow:LS.shadow,sub:LS.sub};keep()};
+ const run=(list,o)=>{const sub=LS.sub&&LS.sub.step===LS.i&&LS.sub.st?LS.sub:null;return runItems(list,Object.assign({},o,{skip:sub?sub.k:0,pre:sub?sub.st:null,onItem:(k,st)=>{LS.sub={step:LS.i,k,st:{first:st.first,by:st.by,w:st.w,errs:[...st.errs0,...st.wrong.filter(errKeep).map(errOf)]}};savePos()}}))};
  const on=name=>TU.les===LS&&LS.steps[LS.i]===name&&TU.screen==="lesson";
- const tally=st=>{LS.first+=st.first;LS.n+=st.n;for(const k in st.by){const b=LS.by[k]||(LS.by[k]=[0,0]);b[0]+=st.by[k][0];b[1]+=st.by[k][1]}LS.errs.push(...(st.errs0||[]),...st.wrong.filter(errKeep).map(errOf));LS.sub=null};
- const next=()=>{if(TU.les!==LS)return;stopSay();stopListen();LS.i++;if(LS.keepSub)LS.keepSub=false;else LS.sub=null;const s=LS.steps[LS.i];if(s!=="end")savePos();prog(LS.steps,LS.i);setSub("");bar(L.title||t("today"));STEP[s]()};
+ const tally=st=>{LS.first+=st.first;LS.n+=st.n;for(const k in st.by){const b=LS.by[k]||(LS.by[k]=[0,0]);b[0]+=st.by[k][0];b[1]+=st.by[k][1]}if(st.w)for(const k in LS.w)LS.w[k]+=st.w[k]||0;LS.errs.push(...(st.errs0||[]),...st.wrong.filter(errKeep).map(errOf));LS.sub=null};
+ const next=()=>{if(TU.les!==LS)return;stopSay();stopListen();LS.i++;if(LS.keepSub)LS.keepSub=false;else LS.sub=null;const s=LS.steps[LS.i];if(s!=="end")savePos();prog(LS.steps,LS.i);setSub("");bar(L.title||t("today"));
+  warmLesson(L,s);                                    // what this step and the following ones need is made first
+  STEP[s]()};
  const STEP={
   intro(){h(`<div class="card tu-center"><p class="eyebrow">${esc(fill(t("lessonOf"),{a:Math.min(8,p.unit+1),b:8}))} · ${p.level}</p><h2 class="tu-h2">${esc(L.title||unitTitle(p,p.level,Math.min(7,p.unit)))}</h2><p class="tu-goal"><span>${esc(t("goal"))}</span> ${esc(L.goal)}</p><button class="btn primary" id="tuGo">${esc(t("go"))}</button></div>`);
    $("tuGo").onclick=next;say(t("goal")+" "+L.goal,p.from)},
@@ -45,8 +46,11 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
   grammar(){const g=L.grammar;h(count(t("stepGrammar"))+gramCard(g)+`<button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);gramWire(g);$("tuGo").onclick=next;
    (async()=>{let r=await say((g.title?g.title+". ":"")+g.explain,p.from);for(const x of g.examples){if(r!=="ok"||!on("grammar"))return;r=await say(x.t,p.to,{tr:x.n})}})()},
   practice(){sayLine("practice");run(L.exercises.map(x=>Object.assign({sk:x.type==="translate"?"write":"grammar"},x)),{title:t("stepPractice"),onDone:st=>{tally(st);next()}})},
-  write(){const max=lvI()<=0?7:11,cand=L.dialogue.lines.map(x=>x.t).filter(s=>{const n=words(s).length;return n>=3&&n<=max}),dict=shuf(cand).slice(0,p.mins<=10?1:2).map(s=>({type:"dict",t:s,sk:"write"}));
-   const task=()=>{if(!on("write"))return;if(p.mins<=5||!L.write.task||!hasKey())return next();writeView({task:L.write.task,model:L.write.model,title:t("stepWrite"),skip:true,onDone:r=>{LS.write=r;next()}})};
+  // writing: a sentence from hearing, then a small text of one's own. At the start of a language the sentence is short and
+  // built from word cards, and the lesson's chunks lie ready as building blocks for the text (helpStage in 02-core.js)
+  write(){const hs=C.helpStage(p),fits=max=>L.dialogue.lines.map(x=>x.t).filter(s=>{const n=words(s).length;return n>=3&&n<=max});let cand=hs===0?fits(5):[];if(!cand.length)cand=fits(lvI()<=0?7:11);
+   const dict=shuf(cand).slice(0,p.mins<=10?1:2).map(s=>({type:"dict",t:s,sk:"write"}));
+   const task=()=>{if(!on("write"))return;if(p.mins<=5||!L.write.task||!hasKey())return next();writeView({task:L.write.task,model:L.write.model,title:t("stepWrite"),skip:true,blocks:hs<=1?L.vocab.map(x=>x.t):null,open:hs===0,onDone:r=>{LS.write=r;next()}})};
    if(LS.sub&&LS.sub.step===LS.i&&LS.sub.dictDone)return task();
    if(dict.length)run(dict,{title:t("stepWrite"),requeue:false,onDone:st=>{tally(st);LS.sub={step:LS.i,dictDone:true};savePos();task()}});else task()},
   shadow(){const items=L.shadow.slice(0,p.mins<=5?2:3);let i=0,sum=0,tried=0;const fin=()=>{LS.shadow=tried?sum/tried:null;next()};
@@ -67,6 +71,7 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
    if(LS.shadow!==null)skillAdd(p,"speak",LS.shadow);if(LS.talk)skillAdd(p,"speak",LS.talk.cope,1.3);
    errAdd(p,LS.errs.slice(0,4));
    srsAdd(p,L.vocab);const g=L.grammar;if(g.title){p.gr=p.gr.filter(x=>!(x.lv===lv0&&x.u===u0));p.gr.push({lv:lv0,u:u0,title:g.title,explain:g.explain,pattern:g.pattern,examples:g.examples,tip:g.tip,rule:GRAM[p.to][lv0][u0]});if(p.gr.length>40)p.gr.shift()}
+   C.helpAfter(p,LS.w);                                // more or less help with writing sentences next time
    const res=afterLesson(p,acc);touchStreak(p);p.lessons++;p.next=null;const pts=reward(p,10+LS.first*2+(LS.talk?5:0)+(LS.write?5:0));TU.les=null;TU.support=false;keep();if(hasKey())prepare(p).catch(()=>{});
    const msg=res.levelUp?fill(t("levelUp"),{lv:res.levelUp}):res.repeat?t("repeat"):res.move==="harder"?t("harder"):res.move==="easier"?t("easier"):"";
    const to=res.offer==="up"?LEVELS[LEVELS.indexOf(p.level)+1]:res.offer==="down"?LEVELS[LEVELS.indexOf(p.level)-1]:"";
@@ -89,10 +94,14 @@ function gramCard(g,plain){return `<div class="card tu-gr">${plain?"":`<h2 class
 function gramWire(g,root){(root||body()).querySelectorAll(".tu-ex").forEach(el=>el.onclick=()=>say(g.examples[+el.dataset.i].t,P().to,{sub:false}))}
 
 /* ================= writing: a short text that Lena corrects and explains ================= */
-function writeView(o){const p=P(),need=Math.max(3,Math.round(WLEN[p.level][0]*.6));if(!TU.les)bar(t("mWrite"));
- h(count(o.title||t("mWrite"))+`<div class="card tu-q" id="tuItem"><p class="tu-qt">${esc(o.task)}</p><p class="eyebrow">${esc(t("wlen")[lvI()])}</p>${o.err?`<p class="tu-warn">${esc(o.err)}</p>`:""}${field({area:true,rows:5,ph:t("writePh"),value:o.value||""})}<div class="row tu-wrap"><small class="muted" id="tuWc"></small><button class="btn primary" id="tuCheck">${esc(t("check"))}</button>${o.skip?`<button class="btn ghost" id="tuSk">${esc(t("skip"))}</button>`:""}</div></div>`);
+// o.blocks: chunks of the lesson that can be tapped into the text (shown at once with o.open, otherwise on request)
+function writeView(o){const p=P(),bl=[...new Set((o.blocks||[]).map(b=>String(b||"").trim()).filter(Boolean))].slice(0,10),need=Math.max(3,Math.round(WLEN[p.level][0]*.6));if(!TU.les)bar(t("mWrite"));
+ h(count(o.title||t("mWrite"))+`<div class="card tu-q" id="tuItem"><p class="tu-qt">${esc(o.task)}</p><p class="eyebrow">${esc(t("wlen")[lvI()])}</p>${o.err?`<p class="tu-warn">${esc(o.err)}</p>`:""}${field({area:true,rows:5,ph:t("writePh"),value:o.value||""})}${bl.length?`<div id="tuBl"${o.open?"":" hidden"}><p class="muted tu-s">${esc(t("blocksT"))}</p><div class="tu-pool" lang="${p.to}">${bl.map(b=>`<button class="tu-chip">${esc(b)}</button>`).join("")}</div></div>`:""}<div class="row tu-wrap"><small class="muted" id="tuWc"></small><button class="btn primary" id="tuCheck">${esc(t("check"))}</button>${bl.length&&!o.open?`<button class="btn small ghost" id="tuBb">${esc(t("blocksShow"))}</button>`:""}${o.skip?`<button class="btn ghost" id="tuSk">${esc(t("skip"))}</button>`:""}</div></div>`);
  let warned=false;const el=fieldWire(),cnt=()=>{const n=words(el.value).length,short=n<need;$("tuWc").textContent=tn("nWords",n)+(short?" · "+fill(t("writeMin"),{n:need}):"");$("tuWc").classList.toggle("tu-warnc",warned&&short);return n};el.oninput=cnt;cnt();
  const sk=$("tuSk");if(sk)sk.onclick=()=>o.onDone(null);
+ // a building block is added to the text; one that ends in «…» waits for the learner to finish it
+ const bb=$("tuBb");if(bb)bb.onclick=()=>{o.open=true;$("tuBl").hidden=false;bb.remove()};
+ if(bl.length)$("tuBl").querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{const raw=b.textContent,open=/(…|\.\.\.)\s*$/.test(raw),w=raw.replace(/\s*(…|\.\.\.)\s*$/,""),v=el.value.replace(/\s+$/,"");el.value=(v?v+" ":"")+w+" ";cnt();if(open){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}});
  $("tuCheck").onclick=async()=>{const text=el.value.trim();if(cnt()<need){warned=true;cnt();return el.focus()}
   const scr=TU.screen;wait(t("writeCheck"));let j=null;try{j=await ask(writePrompt(p,o.task+" ("+WLEN[p.level][1]+")",text),{maxTokens:1800})}catch(e){}
   if(TU.screen!==scr||!body().querySelector(".tu-wait"))return;faceState("idle");
@@ -141,7 +150,7 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
   if(["hard","ok","easy"].includes(j.cope))k.cope.push(j.cope);k.hint=String(j.hint||"");if(k.hint)warm([k.hint],p.to,.5);
   const over=!!j.done||k.turns>k.max;await lena(String(j.reply),String(j.tr||""));if(!mine())return;k.busy=false;if(over)return finish();if(k.voice&&micOK())hear()}
  async function hear(){if(k.busy||k.done||!mb)return;if(hearing)return stopListen();hearing=true;mb.classList.add("on");st.textContent=t("speakNow");
-  const r=await listen({code:codeOf(p.to),phrases:[...k.phrases.flatMap(x=>words(x.t)),...words(k.hint)],onText:s=>{st.textContent=s},quietMs:p.kid||lvI()<=1?2300:1900,finalMs:p.kid||lvI()<=1?1200:900,maxMs:40000});hearing=false;if(!mine()||!$("tuMsgs"))return;mb.classList.remove("on");
+  const r=await listen({code:codeOf(p.to),phrases:[...k.phrases.flatMap(x=>words(x.t)),...words(k.hint)],onText:s=>{st.textContent=s},quietMs:p.kid||lvI()<=1?2800:2200,finalMs:p.kid||lvI()<=1?2000:1400,maxMs:45000});hearing=false;if(!mine()||!$("tuMsgs"))return;mb.classList.remove("on");
   if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){st.textContent=t(r.err==="denied"?"micDenied":"noMic");mb.remove();return}st.textContent="";if(r.text)turn(r.text,true);else st.textContent=t("tapMic")}
  const send=()=>{stopListen();turn(inp.value,false)};$("tuSend").onclick=send;if(mb)mb.onclick=hear;
  $("tuHelp").onclick=()=>{if(k.busy||!k.hint)return;const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(lbl("hintIs"))} <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
