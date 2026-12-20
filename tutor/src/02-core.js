@@ -42,7 +42,7 @@ function align(expected,heard){const E=words(expected).map(fold),H=words(heard).
 /* ================= Lena's face ================= */
 let FACE=null,FMOD=null,faceP=null;
 function faceLoad(){if(faceP)return faceP;const cv=$("tuCanvas");if(!cv)return Promise.resolve(null);
- faceP=(async()=>{try{const m=await import(BASE+"face.js?v=2");const f=new m.TutorFace(cv);await f.load(BASE+"lena.glb");FACE=f;FMOD=m;const st=$("tuStage");if(st)st.classList.add("live");return f}catch(e){FACE=null;return null}})();
+ faceP=(async()=>{try{const m=await import(BASE+"face.js?v=2");const f=new m.TutorFace(cv);await f.load(BASE+"lena.glb");FACE=f;FMOD=m;const st=$("tuStage");if(st)st.classList.add("live");try{new ResizeObserver(()=>{if(FACE)FACE.resize()}).observe(cv)}catch(e){}return f}catch(e){FACE=null;return null}})();
  return faceP}
 function faceState(s){if(FACE)FACE.setState(s);const el=$("tuStage");if(el)el.dataset.state=s}
 window.addEventListener("resize",()=>{if(FACE)FACE.resize()});
