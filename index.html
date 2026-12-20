@@ -2039,7 +2039,7 @@ function redeem(w){const v=document.getElementById("elternView");
     v.querySelector("#backW").onclick=()=>showView("wunsch");celebrate("Verdient!",`${w.title} gehört bald dir.`)}}
 let unlocked=false;
 // ---- Neue Version? version.txt nennt die aktuelle Fassung; weicht sie ab und läuft gerade nichts, lädt die Seite neu ----
-const APPV="20261220-0900";
+const APPV="20261220-0935";
 (function(){if(!STANDALONE)return;const idle=()=>!R&&!(typeof DKS!=="undefined"&&DKS&&!["ready","submit","result"].includes(DKS.phase))&&!(typeof LS!=="undefined"&&LS&&LS.phase==="reading")&&!(window.TUTOR&&TUTOR._&&(TUTOR._.TU.les||TUTOR._.TU.talk))&&!document.getElementById("famOv")&&!/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||"");
  async function check(){try{const r=await fetch("version.txt?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(!v||v===APPV||v.length>40||!idle())return;let tried="";try{tried=sessionStorage.getItem("pl-upd")||""}catch(e){}if(tried===v)return;try{sessionStorage.setItem("pl-upd",v)}catch(e){}location.reload()}catch(e){}}
  setTimeout(check,5000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check()});setInterval(()=>{if(document.visibilityState==="visible")check()},600000)})();
@@ -3146,7 +3146,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="5";
+const TUV="6";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Lena kommt gleich …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Die Sprachtutorin konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachtutorin».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}
