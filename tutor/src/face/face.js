@@ -2,7 +2,7 @@
 // The mouth shapes (visemes) come from the text that is spoken; their timing and strength follow the real sound:
 // the lips close in pauses, open wider on loud vowels and meet on p/b/m. Blinking, small eye and head movements,
 // breathing and a friendly resting face make her look alive while she listens.
-import { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, PMREMGenerator, SRGBColorSpace, ACESFilmicToneMapping, Vector3, DoubleSide, Quaternion, Euler } from 'three';
+import { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, PMREMGenerator, SRGBColorSpace, NoColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, Vector3, DoubleSide, Quaternion, Euler, TextureLoader, CanvasTexture, Color } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { visemesOf, VOWELS } from './visemes.js';
@@ -46,6 +46,7 @@ export function lipTrack(text, lang, pcm, sr) {
   return { ev, env: A.env, ref: A.ref, thr: A.thr, dur: A.dur, segs };
 }
 
+const TWIST = 0.16, LID = 0.1, opts_noShadow = o => !!(o && o.noShadow);
 export class TutorFace {
   constructor(canvas, opts = {}) {
     this.canvas = canvas; this.opts = opts; this.ready = false; this.disposed = false; this.paused = false;
@@ -59,11 +60,12 @@ export class TutorFace {
   }
   async load(url, onProgress) {
     const r = this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    r.outputColorSpace = SRGBColorSpace; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 0.98; r.setClearColor(0x000000, 0);
+    r.outputColorSpace = SRGBColorSpace; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.setClearColor(0x000000, 0);
+    r.shadowMap.enabled = !opts_noShadow(this.opts); r.shadowMap.type = PCFSoftShadowMap;
     const scene = this.scene = new Scene();
-    const pm = new PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5; pm.dispose();
-    scene.add(new HemisphereLight(0xfff3e6, 0x9a8d84, 0.5));
-    const key = new DirectionalLight(0xffeedd, 2.3); key.position.set(-0.9, 0.8, 1.5); scene.add(key);       // warm window light from the left
+    const pm = new PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.62; pm.dispose();
+    scene.add(new HemisphereLight(0xfff1e2, 0x8d8078, 0.42));
+    const key = this.key = new DirectionalLight(0xffeedd, 2.35); key.position.set(-0.9, 0.8, 1.5); scene.add(key);       // warm window light from the left
     const fill = new DirectionalLight(0xdde8ff, 0.55); fill.position.set(1.5, 0.2, 1.1); scene.add(fill);   // soft cool fill
     const rim = new DirectionalLight(0xffffff, 1.5); rim.position.set(0.8, 1.3, -1.5); scene.add(rim);      // light on hair and shoulders
     this.camera = new PerspectiveCamera(20, 1, 0.1, 20);
@@ -73,24 +75,46 @@ export class TutorFace {
     root.traverse(o => {
       if (o.isBone) this.bones[o.name.replace(/^Bip01[ _]?/, '').replace(/[ _]/g, '')] = o;
       if (o.isMesh) {
-        o.frustumCulled = false; if (o.morphTargetDictionary) this.meshes.push(o);
+        o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.morphTargetDictionary) this.meshes.push(o);
         const m = o.material; if (!m) return;
-        if (/hair/i.test(m.name)) { m.transparent = true; m.alphaTest = 0.1; m.side = DoubleSide; m.roughness = 0.48; m.depthWrite = true; o.renderOrder = 2 }
-        else { m.roughness = /head/i.test(m.name) ? 0.56 : 0.82; m.metalness = 0; if (m.normalScale) m.normalScale.set(0.85, 0.85) }
+        if (/hair/i.test(m.name)) { m.transparent = true; m.alphaTest = 0.1; m.side = DoubleSide; m.roughness = 0.6; m.envMapIntensity = 0.7; m.depthWrite = true; o.renderOrder = 2 }
+        else { if (/head/i.test(m.name)) this.skin = m; m.roughness = /head/i.test(m.name) ? 0.56 : 0.86; m.metalness = 0; if (m.normalScale) m.normalScale.set(0.9, 0.9) }
         m.needsUpdate = true;
       }
     });
+    await this._skin(url);
     const B = this.bones; this.rest = {}; for (const k in B) this.rest[k] = B[k].quaternion.clone();
     // relaxed shoulders: the model comes with the arms stretched out
     if (B.LUpperArm) B.LUpperArm.rotateY(0.82); if (B.RUpperArm) B.RUpperArm.rotateY(-0.82);
-    for (const k of ['LUpperArm', 'RUpperArm']) if (B[k]) this.rest[k] = B[k].quaternion.clone();
+    // nobody sits perfectly square to the camera: the shoulders are turned a little, the head comes back to the learner
+    if (B.Spine1) B.Spine1.rotateX(TWIST);
+    for (const k of ['LUpperArm', 'RUpperArm', 'Spine1']) if (B[k]) this.rest[k] = B[k].quaternion.clone();
     root.updateMatrixWorld(true);
     this.headPos = new Vector3(); (B.Head || root).getWorldPosition(this.headPos);
     const hp = this.headPos; this.target = new Vector3(hp.x, hp.y + 0.04, hp.z + 0.03);
     this.camera.position.set(hp.x + 0.015, hp.y + 0.06, hp.z + 1.2); this.camera.lookAt(this.target);
+    // the window light throws soft shadows: under the chin, beside the nose, from the hair
+    const dir = new Vector3(-0.72, 0.78, 1.5).normalize(); key.position.copy(hp).addScaledVector(dir, 2.2); key.target.position.copy(hp); scene.add(key.target);
+    key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const sc = key.shadow.camera; sc.left = -0.42; sc.right = 0.42; sc.top = 0.42; sc.bottom = -0.42; sc.near = 1; sc.far = 4; sc.updateProjectionMatrix(); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.01; key.shadow.radius = 3;
     this.ready = true; this.resize(); this.last = performance.now();
     if (!this.opts.noLoop) { const loop = now => { if (this.disposed) return; this.raf = requestAnimationFrame(loop); if (!this.paused) this.frame(now) }; this.raf = requestAnimationFrame(loop) }
     return this;
+  }
+  // skin and eyes: how shiny each spot is comes from the artist's map (lips and nose catch the light, the eyes are wet);
+  // a little warm light inside the skin softens the shadows the way real skin does; the lids shade the top of the eyes
+  async _skin(url) {
+    const m = this.skin; if (!m) return;
+    try {
+      const rt = await new TextureLoader().loadAsync(url.replace(/[^/]+$/, 'lena_rough.jpg'));
+      rt.flipY = false; rt.colorSpace = NoColorSpace; if (m.map) { rt.wrapS = m.map.wrapS; rt.wrapT = m.map.wrapT } m.roughnessMap = rt; m.roughness = 1;
+    } catch (e) { }
+    try {
+      const img = m.map.image, W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+      const x = 0.195 * W, y = 0.86 * H, w = 0.135 * W, h = 0.135 * H, g = c.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, 'rgba(58,40,40,0.58)'); g.addColorStop(0.42, 'rgba(58,40,40,0.3)'); g.addColorStop(1, 'rgba(58,40,40,0.2)'); c.fillStyle = g; c.fillRect(x, y, w, h);
+      const tx = new CanvasTexture(cv); tx.flipY = false; tx.colorSpace = SRGBColorSpace; tx.wrapS = m.map.wrapS; tx.wrapT = m.map.wrapT; tx.anisotropy = 4; m.map = tx;
+    } catch (e) { }
+    m.emissiveMap = m.map; m.emissive = new Color(0.52, 0.2, 0.13); m.emissiveIntensity = 0.11; m.needsUpdate = true;
   }
   resize() {
     if (!this.renderer) return; const el = this.canvas, w = el.clientWidth || 300, h = el.clientHeight || 300;
@@ -164,10 +188,11 @@ export class TutorFace {
     const sm = this.smile * (1 - this.vis.O * 0.6 - this.vis.U * 0.7 - this.vis.PP * 0.4);
     w.MouthSmileLeft = w.MouthSmileRight = clamp(sm, 0, 1);
     w.CheekSquintLeft = w.CheekSquintRight = clamp(this.smile * 0.55 + this.joy * 0.2, 0, 1);
-    w.EyeSquintLeft = w.EyeSquintRight = clamp(this.smile * 0.25 + this.joy * 0.25, 0, 0.6);
+    w.EyeSquintLeft = w.EyeSquintRight = clamp(0.1 + this.smile * 0.25 + this.joy * 0.25, 0, 0.6);
     w.BrowInnerUp = clamp(this.brow, 0, 1); w.BrowOuterUpLeft = w.BrowOuterUpRight = clamp(this.brow * 0.7, 0, 1);
     w.BrowDownLeft = w.BrowDownRight = clamp(-this.brow, 0, 1) * 0.6;
-    w.EyeBlinkLeft = w.EyeBlinkRight = clamp(bl + clamp(-gy, 0, 1) * 0.25, 0, 1);
+    // relaxed lids: real eyes are never wide open at rest
+    w.EyeBlinkLeft = w.EyeBlinkRight = clamp(LID + bl * (1 - LID) + clamp(-gy, 0, 1) * 0.25, 0, 1);
     w.EyeWideLeft = w.EyeWideRight = clamp(this.brow * 0.3, 0, 0.4) * (1 - bl);
     // ---- head and body: never perfectly still; livelier while speaking; a tilt while listening ----
     const live = speaking ? 1.5 : this.state === 'listening' ? 0.8 : 1;
@@ -177,7 +202,7 @@ export class TutorFace {
     const B = this.bones, q = new Quaternion();
     const turn = (name, x, y, z) => { const b = B[name]; if (!b) return; q.setFromEuler(new Euler(x, y, z, 'XYZ')); b.quaternion.copy(this.rest[name]).multiply(q) };
     // this rig: the bone's local Z nods (down = +), X turns left/right, Y tilts
-    turn('Head', H.y * 0.65, H.z * 0.65, H.x * 0.65); turn('Neck', H.y * 0.35, H.z * 0.35, H.x * 0.35);
+    turn('Head', H.y * 0.65 - TWIST * 0.62, H.z * 0.65 + 0.028, H.x * 0.65); turn('Neck', H.y * 0.35 - TWIST * 0.3, H.z * 0.35 + 0.012, H.x * 0.35);
     const br = Math.sin(t * 1.55) * 0.5 + 0.5; turn('Spine2', 0, 0, -br * 0.006 - (speaking ? this.energy * 0.004 : 0));
     this._apply(dt); this.renderer.render(this.scene, this.camera);
   }
