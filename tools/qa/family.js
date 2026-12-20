@@ -20,9 +20,11 @@ const nico=day=>{if(localStorage.getItem("pl-family")||localStorage.getItem("ler
   tutor:{v:1,cur:null,profiles:[{id:"a",name:"Nico",kid:true,setup:true,from:"de",to:"fr",level:"A1",lessons:4},{id:"b",name:"Mama",kid:true,setup:true,from:"de",to:"pt",level:"A2",lessons:2}]}}))};
 // ===== one device =====
 let p=await device(`(${nico.toString()})("${day}")`);await p.open();let s=await p.st();
-T("the data that was there becomes the first profile, without asking",s.cur==="Nico"&&s.coins===500&&s.key==="lernquest.v1"&&await p.locator("#famOv").count()===0,JSON.stringify(s));
+T("the data that was there becomes the first profile",s.cur==="Nico"&&s.coins===500&&s.key==="lernquest.v1",JSON.stringify(s));
+const first=await p.locator("#famOv").innerText().catch(()=>"");T("after the update the device asks once who is using it, and offers the name from the language course",/Wer bist du/.test(first)&&first.includes("bisher")&&first.includes("Nico")&&await p.locator('.famrow[data-cand]',{hasText:"Mama"}).count()===1,first.replace(/\n+/g," | ").slice(0,160));
+await p.locator(".famrow[data-id]",{hasText:"Nico"}).click();T("tapping the own profile closes the question",await p.locator("#famOv").count()===0);await p.open();T("it does not ask again on the next open",await p.locator("#famOv").count()===0&&(await p.st()).cur==="Nico");
 T("profile button in the header",(await p.locator("#famBtn").innerText())==="N");
-await p.locator("#famBtn").click();await p.locator("#famNew").click();await p.fill("#famName","Mama");await p.locator('[data-r="eltern"]').click();await p.fill("#famP","4321");await p.fill("#famEP","0000");await p.locator("#famMake").click();
+await p.locator("#famBtn").click();await p.locator('.famrow[data-cand]',{hasText:"Mama"}).click();T("the form comes with the name filled in",(await p.inputValue("#famName"))==="Mama");await p.locator('[data-r="eltern"]').click();await p.fill("#famP","4321");await p.fill("#famEP","0000");await p.locator("#famMake").click();
 T("a parent profile needs the parents' PIN",await p.locator("#famErr").isVisible()&&(await p.locator("#famErr").innerText()).includes("Eltern-PIN"));
 await p.fill("#famEP","1234");await p.re(()=>p.locator("#famMake").click());s=await p.st();
 T("new profile starts with its own empty stand",s.cur==="Mama"&&s.name==="Mama"&&s.coins===0&&s.key!=="lernquest.v1",JSON.stringify(s));
@@ -39,7 +41,7 @@ T("a wrong profile PIN is refused",await p.locator("#famErr").isVisible()&&(awai
 await p.fill("#famPin","4321");await p.re(()=>p.locator("#famOk").click());T("the right PIN opens the profile",(await p.st()).cur==="Mama");
 // ===== two devices with the family's store =====
 G.files={};G.writes=[];
-const d1=await device(`(${nico.toString()})("${day}");localStorage.setItem("pl-sync",JSON.stringify({token:"t",gist:"g1",user:"familie"}))`);G.files["pokelearn-state.json"]=JSON.stringify({name:"Nico",coins:500,pin:"1234",history:{[day]:{c:7,w:1}},correctTotal:70,wrongTotal:30,streak:3,lastDay:day,updatedAt:1000,wishes:[],progress:{},cards:{},deck:[]});
+const d1=await device(`(${nico.toString()})("${day}");localStorage.setItem("pl-family-asked","1");localStorage.setItem("pl-sync",JSON.stringify({token:"t",gist:"g1",user:"familie"}))`);G.files["pokelearn-state.json"]=JSON.stringify({name:"Nico",coins:500,pin:"1234",history:{[day]:{c:7,w:1}},correctTotal:70,wrongTotal:30,streak:3,lastDay:day,updatedAt:1000,wishes:[],progress:{},cards:{},deck:[]});
 await d1.open();await d1.locator("#famBtn").click();await d1.locator("#famNew").click();await d1.fill("#famName","Papa");await d1.locator('[data-r="eltern"]').click();await d1.fill("#famEP","1234");await d1.re(()=>d1.locator("#famMake").click());
 await d1.evaluate(async()=>{S.coins=42;save();await SYNC.push();await new Promise(r=>setTimeout(r,300));await SYNC.push()});
 const fam=JSON.parse(G.files["pokelearn-family.json"]||"{}"),papa=(fam.profiles||[]).find(x=>x.name==="Papa");

@@ -2,7 +2,7 @@
 const {chromium}=require("playwright");
 (async()=>{const b=await chromium.launch({args:["--disable-dev-shm-usage"]});let pass=0,fail=0;const T=(n,ok,x)=>{ok?pass++:fail++;console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""))};
 const p=await b.newPage();p.on("pageerror",e=>console.log("PAGEERR",e.message));await p.route("**/ohr/**",r=>r.abort());await p.route("**/voice/**",r=>r.abort());await p.route("**/*.glb",r=>r.abort());
-await p.addInitScript(()=>{if(!localStorage.getItem("lernquest.v1"))localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:0,deck:[]}))});
+await p.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");if(!localStorage.getItem("lernquest.v1"))localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:0,deck:[]}))});
 await p.goto(process.argv[2]||"http://localhost:8770/index.html");await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");await p.evaluate(()=>LIVE.fail("x"));
 await p.locator("#tuHome").click();await p.waitForFunction("window.TUTOR&&document.getElementById('tuStage')");
 const r=await p.evaluate(()=>{const C=TUTOR._,mk=(lv,kid)=>Object.assign(C.mk("T",kid),{level:lv,setup:true}),out={};
