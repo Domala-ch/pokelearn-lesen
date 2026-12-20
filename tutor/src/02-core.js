@@ -53,7 +53,7 @@ const viewOn=()=>{const v=$("v-tutor");return !!(v&&v.classList.contains("on"))}
 const VOICE="F3",PAD=.12;
 let sayTok=0,curCtl=null;
 const liveOK=()=>{try{return typeof LIVE!=="undefined"&&LIVE.ok()}catch(e){return false}};
-function speed(p){p=p||P()||{};const i=Math.max(0,LEVELS.indexOf(p.level)),sup=TU.support?.04:0;const v=p.slow===false?(i<=0?.92:1):(i<=0?.82:i===1?.88:.95);return Math.max(.8,Math.round((v-sup)*100)/100)}
+function speed(p){p=p||P()||{};const i=Math.max(0,LEVELS.indexOf(p.level));return p.slow===false?(i<=0?.92:1):(i<=0?.82:i===1?.88:.95)}
 function setSub(text,tr){const el=$("tuSub");if(!el)return;if(!text){el.hidden=true;el.innerHTML="";return}el.hidden=false;el.innerHTML=`<span>${esc(text)}</span>${tr?`<small>${esc(tr)}</small>`:""}`}
 function stopSay(){sayTok++;try{if(curCtl&&curCtl.stop)curCtl.stop()}catch(e){}curCtl=null;try{if(typeof PEL!=="undefined"&&PEL&&!PEL.paused)PEL.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(FACE)FACE.stopSpeaking();faceState("idle")}
 const splitSay=text=>{const out=[];String(text).replace(/\s+/g," ").trim().split(/(?<=[.!?…])\s+/).forEach(s=>{if(!s)return;if(out.length&&(out[out.length-1].length<28||s.length<14))out[out.length-1]+=" "+s;else out.push(s)});return out.length?out:[String(text)]};
@@ -64,26 +64,42 @@ function devVoice(lang,code){try{const vs=speechSynthesis.getVoices().filter(v=>
   return vs.find(v=>v.lang.toLowerCase()===c&&fem.test(v.name))||vs.find(v=>fem.test(v.name))||vs.find(v=>v.lang.toLowerCase()===c)||vs[0]}catch(e){return null}}
 function devSpeak(text,lang,code,rate){return new Promise(res=>{try{if(!("speechSynthesis" in window))return res("none");const u=new SpeechSynthesisUtterance(text);const v=devVoice(lang,code);if(v)u.voice=v;u.lang=v?v.lang:code;u.rate=rate;let done=false;const fin=r=>{if(done)return;done=true;clearTimeout(to);res(r)};u.onend=()=>fin("ok");u.onerror=()=>fin("err");const to=setTimeout(()=>fin("ok"),window.__TU_FAST?30:text.length*120/rate+4000);speechSynthesis.speak(u)}catch(e){res("err")}})}
 const codeOf=(lang,p)=>{p=p||P()||{};const m=SRCODE[lang]||{};return m[lang===p.to?va(p):Object.keys(m)[0]]||Object.values(m)[0]||lang};
-// prepare sentences ahead so Lena answers without a pause
-function warm(texts,lang,prio){try{if(liveOK()&&texts&&texts.length&&!(P()||{}).mute)LIVE.warm(texts.filter(Boolean).flatMap(splitSay),lang,speed(),prio||1,VOICE)}catch(e){}}
+/* ---- a natural flow of speech ----
+   The voice is computed on the device and needs about as long as the sentence lasts. So that she does not stop to "think"
+   between sentences: (1) everything that can be known ahead is computed ahead, (2) a long sentence is cut at a comma into
+   pieces of similar length, so the next piece is ready while the current one is heard, (3) pieces that are ready are joined
+   and played in one go, (4) the sound shaping is done ahead too, and (5) the waiting dots only show after half a second. */
+function flow(text){const out=[];for(const s of splitSay(text)){if(s.length>46){const m=[...s.matchAll(/[,;:–—]\s+/g)].map(x=>x.index+x[0].length).filter(k=>k>=14&&s.length-k>=14);
+   if(m.length){const mid=s.length/2,k=m.reduce((a,b)=>Math.abs(b-mid)<Math.abs(a-mid)?b:a);out.push(s.slice(0,k).trim(),s.slice(k).trim());continue}}out.push(s)}return out}
+const READY=new Map();
+function prep(text,lang){const sp=speed(),k=lang+"|"+sp+"|"+text;let e=READY.get(k);if(e)return e;e={done:false,a:null};
+ e.pr=LIVE.synth(text,lang,sp,VOICE).then(async a=>{if(!a||!a.length){READY.delete(k);return null}const sr=a.sr||24000;let fx=a;try{fx=await voiceFx(a,sr)}catch(x){}e.a={raw:a,fx,sr};e.done=true;return e.a},()=>{READY.delete(k);return null});
+ READY.set(k,e);if(READY.size>24)READY.delete(READY.keys().next().value);return e}
+// prepare sentences ahead so Lena answers without a pause; with now=true they are made ready to play at once
+function warm(texts,lang,prio,now){try{if(!liveOK()||!texts||(P()||{}).mute)return;const L=texts.filter(Boolean).flatMap(flow);if(!L.length)return;if(now)L.forEach(s=>prep(s,lang));else LIVE.warm(L,lang,speed(),prio||1,VOICE)}catch(e){}}
+function warmLines(){const p=P();if(!p)return;const useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from,L=[];for(const k of ["listen","check","words","grammar","practice","shadow","talk","good","almost","bye","back"]){const v=SAY[lang][k];(Array.isArray(v)?v:[v]).forEach(x=>L.push(String(x).replace("{n}",p.name)))}warm(L,lang,.4)}
 // while the voice model loads the first time, show how far it is
 let vloadT=0;function voiceWatch(){if(vloadT)return;vloadT=setInterval(()=>{const el=$("tuVload");if(!el||!viewOn()){clearInterval(vloadT);vloadT=0;return}let st="";try{st=LIVE.stage()||""}catch(e){}const on=/lädt|compile|espeak/.test(st);el.hidden=!on;if(on)el.textContent=t("loadingVoice")+(/\d/.test(st)?" "+st.replace(/[^\d %]/g,"").trim():"")},700)}
-// say(text, lang, {tr, sub:false}) – resolves when she has finished ("ok") or was interrupted ("stopped")
+// say(text, lang, {tr, sub:false, next}) – resolves when she has finished ("ok") or was interrupted ("stopped")
 async function say(text,lang,o){o=o||{};text=String(text||"").trim();if(!text)return"ok";const tok=++sayTok,p=P()||{},code=codeOf(lang,p);
  if(o.sub!==false)setSub(text,o.tr);
  if(p.mute){faceState("idle");await sleep(window.__TU_FAST?10:Math.min(6000,900+text.length*45));return tok===sayTok?"ok":"stopped"}
  try{acUnlock()}catch(e){}
- const parts=splitSay(text),sp=speed(p);
- if(liveOK()){faceState("thinking");voiceWatch();const jobs=parts.map(s=>LIVE.synth(s,lang,sp,VOICE).catch(()=>null));
-  for(let i=0;i<parts.length;i++){const a=await Promise.race([jobs[i],sleep(i?20000:12000).then(()=>"late")]);if(tok!==sayTok)return"stopped";
-   // the voice is not ready in time (first download, slow phone): the device voice takes over for this sentence
-   if(a==="late"||((!a||!a.length)&&!liveOK()))return sayDev(parts.slice(i).join(" "),lang,code,sp,tok);
-   if(!a||!a.length)continue;
-   if(o.sub!==false&&!o.tr&&parts.length>1)setSub(parts[i]);
-   const sr=a.sr||24000,ctl={};curCtl=ctl;
-   if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(parts[i],lang,a,sr),()=>ctl.clock?ctl.clock():-1)}catch(e){}}faceState("speaking");
-   const r=await playPCM(a,sr,{pad:PAD,ctl});if(tok!==sayTok||r==="interrupted")return"stopped"}
-  if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
+ const sp=speed(p);
+ if(liveOK()){voiceWatch();const parts=flow(text),E=parts.map(s=>prep(s,lang));if(o.next)try{flow(String(o.next)).forEach(s=>prep(s,lang))}catch(e){}
+  let i=0,started=false;const dots=setTimeout(()=>{if(tok===sayTok&&!started)faceState("thinking")},500);
+  while(i<parts.length){const a=await Promise.race([E[i].pr,sleep(i?20000:12000).then(()=>"late")]);if(tok!==sayTok){clearTimeout(dots);return"stopped"}
+   // the voice is not ready in time (first download, slow phone): the device voice takes over
+   if(a==="late"||(!a&&!liveOK())){clearTimeout(dots);return sayDev(parts.slice(i).join(" "),lang,code,sp,tok)}
+   if(!a){i++;continue}
+   let j=i+1;while(j<parts.length&&E[j].done)j++;                       // everything that is ready is heard without a gap
+   const seg=E.slice(i,j).map(e=>e.a),sr=seg[0].sr,gap=Math.round(sr*.17),txt=parts.slice(i,j).join(" ");
+   const cat=k=>{if(seg.length===1)return seg[0][k];const out=new Float32Array(seg.reduce((n,x)=>n+x[k].length,0)+gap*(seg.length-1));let at=0;for(const x of seg){out.set(x[k],at);at+=x[k].length+gap}return out};
+   const raw=cat("raw"),fx=cat("fx"),ctl={};curCtl=ctl;clearTimeout(dots);started=true;
+   if(o.sub!==false&&!o.tr&&parts.length>1)setSub(txt);
+   if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(txt,lang,raw,sr),()=>ctl.clock?ctl.clock():-1)}catch(e){}}faceState("speaking");
+   const r=await playPCM(fx,sr,{pad:i?.03:PAD,fx:false,ctl});if(tok!==sayTok||r==="interrupted")return"stopped";i=j}
+  clearTimeout(dots);if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
  return sayDev(text,lang,code,sp,tok)}
 async function sayDev(text,lang,code,sp,tok){const f=fakePcm(text,sp),t0=performance.now();if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(text,lang,f.a,f.sr),()=>(performance.now()-t0)/1000-.15)}catch(e){}}faceState("speaking");
  await devSpeak(text,lang,code,sp);if(tok!==sayTok)return"stopped";if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
@@ -102,17 +118,18 @@ function stopListen(){if(REC)REC.stop()}
 function listen(o){o=o||{};return new Promise(res=>{if(!micOK())return res({text:"",err:srBlocked?"denied":"nomic"});stopSay();let r;try{r=new SRC()}catch(e){srBlocked=true;return res({text:"",err:"nomic"})}
  r.lang=o.code;r.continuous=true;r.interimResults=true;try{r.maxAlternatives=3}catch(e){}
  if(!noPhrases&&window.SpeechRecognitionPhrase&&"phrases" in r&&o.phrases&&o.phrases.length){try{const seen=new Set(),ph=[];o.phrases.forEach(w=>{const k=w.toLowerCase();if(w.length>=3&&!seen.has(k)&&ph.length<80){seen.add(k);ph.push(new SpeechRecognitionPhrase(w,3))}});r.phrases=ph}catch(e){noPhrases=true}}
- const fin=[];let inter="",done=false,last=0,timer=0,restarts=0;const t0=Date.now(),maxMs=o.maxMs||30000,quiet=o.quietMs||2000;
+ const fin=[];let inter="",done=false,last=0,lastFinal=0,timer=0,restarts=0;const t0=Date.now(),maxMs=o.maxMs||30000,quiet=o.quietMs||2000,fq=o.finalMs||Math.min(quiet,1000);
+ const over=n=>!!text()&&((last&&n-last>quiet)||(lastFinal&&!inter&&n-lastFinal>fq));
  const text=()=>(fin.join(" ")+" "+inter).replace(/\s+/g," ").trim();
  // of several guesses take the one closest to what is expected (repeating a sentence); otherwise the recogniser's first
  const best=alts=>{if(!o.expect||alts.length<2)return alts[0].transcript;let bi=0,bs=-1;for(let a=0;a<alts.length;a++){const s=align(o.expect,alts[a].transcript).ratio+(a===0?.001:0);if(s>bs){bs=s;bi=a}}return alts[bi].transcript};
  const finish=err=>{if(done)return;done=true;clearInterval(timer);REC=null;try{r.onend=null;r.onresult=null;r.onerror=null;r.stop()}catch(e){}faceState("idle");res({text:text(),err:err||""})};
- r.onresult=e=>{inter="";for(let i=e.resultIndex;i<e.results.length;i++){const tr=best(e.results[i]);if(e.results[i].isFinal)fin.push(tr.trim());else inter+=tr}last=Date.now();if(o.onText)try{o.onText(text())}catch(x){}};
+ r.onresult=e=>{inter="";for(let i=e.resultIndex;i<e.results.length;i++){const tr=best(e.results[i]);if(e.results[i].isFinal){fin.push(tr.trim());lastFinal=Date.now()}else inter+=tr}last=Date.now();if(o.onText)try{o.onText(text())}catch(x){}};
  r.onerror=e=>{const c=e.error;if(c==="phrases-not-supported"&&!noPhrases){noPhrases=true;return}
   if(c==="not-allowed"||c==="service-not-allowed"){srBlocked=true;finish("denied")}else if(c==="language-not-supported")finish("lang");else if(c==="audio-capture")finish("nomic")};
  // phones end the recognition after every short pause: keep listening until the learner has really been quiet (thinking pauses are normal)
- r.onend=()=>{if(done)return;if(inter){fin.push(inter.trim());inter=""}const n=Date.now();if(text()&&last&&n-last>=quiet)return finish();if(n-t0<maxMs&&restarts++<8){try{r.start()}catch(e){finish(text()?"":"nomic")}}else finish()};
- timer=setInterval(()=>{const n=Date.now();if(last&&n-last>quiet&&text())finish();else if(n-t0>maxMs)finish()},200);
+ r.onend=()=>{if(done)return;if(inter){fin.push(inter.trim());inter=""}const n=Date.now();if(over(n))return finish();if(n-t0<maxMs&&restarts++<8){try{r.start()}catch(e){finish(text()?"":"nomic")}}else finish()};
+ timer=setInterval(()=>{const n=Date.now();if(over(n)||n-t0>maxMs)finish()},120);
  REC={stop:()=>finish()};faceState("listening");try{r.start()}catch(e){finish("nomic")}})}
 
 /* ================= adapting to the learner =================
@@ -257,6 +274,6 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
 window.__TU_CORE={TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
- faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
+ faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
  placePrompt,fixPlace,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();

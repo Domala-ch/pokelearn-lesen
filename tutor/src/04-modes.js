@@ -9,6 +9,8 @@ const count=(title,right)=>`<div class="tu-count"><b>${esc(title)}</b><span>${ri
 const tl=()=>` lang="${P().to}"`;
 
 /* ================= a lesson: listen → understand → words → grammar → practise → write → repeat aloud → speak ================= */
+// everything Lena will say in a lesson is computed ahead, in the order it is needed (it starts while the learner is still on the overview)
+function warmLesson(L){const p=P();if(!p||!L)return;warm([t("goal")+" "+L.goal],p.from,1.3);warm(L.dialogue.lines.map(x=>x.t),p.to,1.2);warm([(L.grammar.title?L.grammar.title+". ":"")+L.grammar.explain],p.from,1);warm(L.grammar.examples.map(x=>x.t),p.to,1);warm(L.shadow.map(x=>x.t),p.to,.9);warm([L.roleplay.opener],p.to,.9);warm(L.vocab.map(x=>x.t),p.to,.8)}
 const errOf=x=>({better:x.type==="mc"||x.type==="gap"?x.q.replace(/_{3,}/,x.type==="mc"?x.opts[x.a]:x.a[0]):Array.isArray(x.a)?x.a[0]:x.a,why:x.why||""}),errKeep=x=>x.type!=="dict"&&!x.native&&!x.srs;
 function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").dataset.screen="lesson";TU.support=p.dial<=-2;
  const steps=["intro"];if(srsDue(p).length>=3)steps.push("warm");steps.push("listen","check","words","grammar","practice","write","shadow");if(hasKey())steps.push("talk");steps.push("end");
@@ -18,7 +20,7 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
  const savePos=()=>{if(TU.les!==LS||!p.next||p.next.les!==L)return;p.next.pos={steps:LS.steps,i:LS.i,first:LS.first,n:LS.n,by:LS.by,errs:LS.errs,talk:LS.talk,write:LS.write,shadow:LS.shadow,sub:LS.sub};keep()};
  const run=(list,o)=>{const sub=LS.sub&&LS.sub.step===LS.i&&LS.sub.st?LS.sub:null;return runItems(list,Object.assign({},o,{skip:sub?sub.k:0,pre:sub?sub.st:null,onItem:(k,st)=>{LS.sub={step:LS.i,k,st:{first:st.first,by:st.by,errs:[...st.errs0,...st.wrong.filter(errKeep).map(errOf)]}};savePos()}}))};
  // everything Lena will say is prepared ahead, in the order it is needed
- warm(L.dialogue.lines.map(x=>x.t),p.to,1.2);warm(L.vocab.map(x=>x.t),p.to,1);warm([L.grammar.title+". "+L.grammar.explain],p.from,.9);warm(L.grammar.examples.map(x=>x.t),p.to,.9);warm(L.shadow.map(x=>x.t),p.to,.8);warm([L.roleplay.opener],p.to,.8);
+ warmLesson(L);
  const on=name=>TU.les===LS&&LS.steps[LS.i]===name&&TU.screen==="lesson";
  const tally=st=>{LS.first+=st.first;LS.n+=st.n;for(const k in st.by){const b=LS.by[k]||(LS.by[k]=[0,0]);b[0]+=st.by[k][0];b[1]+=st.by[k][1]}LS.errs.push(...(st.errs0||[]),...st.wrong.filter(errKeep).map(errOf));LS.sub=null};
  const next=()=>{if(TU.les!==LS)return;stopSay();stopListen();LS.i++;if(LS.keepSub)LS.keepSub=false;else LS.sub=null;const s=LS.steps[LS.i];if(s!=="end")savePos();prog(LS.steps,LS.i);setSub("");bar(L.title||t("today"));STEP[s]()};
@@ -33,8 +35,8 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
     $("tuPl").onclick=playAll;$("tuGo").onclick=next;const a=$("tuSh"),b=$("tuTr");if(a)a.onclick=()=>{shown=true;paint()};if(b)b.onclick=()=>{tr=!tr;paint()};
     body().querySelectorAll(".tu-ln").forEach(el=>el.onclick=()=>{run++;mark(+el.dataset.i);say(lines[+el.dataset.i].t,p.to,{sub:false}).then(()=>mark(-1))})};
    const mark=i=>body().querySelectorAll(".tu-ln").forEach((el,k)=>{el.classList.toggle("on",k===i);if(k===i)try{el.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}});
-   const playAll=async()=>{const my=++run;for(let i=0;i<lines.length;i++){if(my!==run||!on("listen"))return;mark(i);const r=await say(lines[i].t,p.to,{sub:false});if(r==="stopped"||my!==run)return;await sleep(window.__TU_FAST?5:280)}if(on("listen"))mark(-1)};
-   paint();sayLine("listen").then(r=>{if(r==="ok"&&on("listen"))playAll()})},
+   const playAll=async()=>{const my=++run;warm(lines.slice(0,2).map(x=>x.t),p.to,2,true);for(let i=0;i<lines.length;i++){if(my!==run||!on("listen"))return;mark(i);const r=await say(lines[i].t,p.to,{sub:false,next:lines[i+1]&&lines[i+1].t});if(r==="stopped"||my!==run)return;await sleep(window.__TU_FAST?5:200)}if(on("listen"))mark(-1)};
+   paint();warm(lines.slice(0,2).map(x=>x.t),p.to,2,true);sayLine("listen").then(r=>{if(r==="ok"&&on("listen"))playAll()})},
   check(){sayLine("check");run(L.check.slice(0,p.mins<=5?1:2).map(x=>Object.assign({},x,{native:true,sk:"listen"})),{title:t("stepCheck"),requeue:false,onDone:st=>{tally(st);next()}})},
   words(){h(count(t("stepWords"))+`<p class="muted tu-s">${esc(t("tapHear"))}</p><div class="tu-voc">${L.vocab.map((x,i)=>`<button class="tu-v" data-i="${i}"><b${tl()}>${esc(x.t)}</b><span>${esc(x.n)}</span>${x.ex?`<small${tl()}>${esc(x.ex)}</small>`:""}</button>`).join("")}</div><button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);
    body().querySelectorAll(".tu-v").forEach(el=>el.onclick=()=>{const x=L.vocab[+el.dataset.i];say(x.t,p.to,{sub:false}).then(r=>{if(r==="ok"&&x.ex&&on("words"))say(x.ex,p.to,{sub:false})})});sayLine("words");
@@ -52,7 +54,7 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
     h(count(t("stepShadow"),`${i+1} / ${items.length}`)+`<div class="card tu-q"><p class="eyebrow">${esc(t("shadowT"))}</p><p class="tu-qt tu-big" id="tuSh"${tl()}>${esc(x.t)}</p><p class="muted">${esc(x.n)}</p><p class="tu-s" id="tuSt">${esc(micOK()?t("tapMic"):t("noMic"))}</p><div class="tu-microw"><button class="btn ghost" id="tuRe">${IC.play}</button>${micOK()?`<button class="tu-mic" id="tuMic" aria-label="${esc(t("say"))}">${IC.mic}</button>`:""}<button class="btn" id="tuGo">${esc(t("next"))}</button></div></div>`);
     const st=$("tuSt"),mb=$("tuMic");$("tuRe").onclick=()=>{stopListen();say(x.t,p.to,{sub:false})};$("tuGo").onclick=()=>{if(tries){sum+=best;tried++}i++;one()};
     if(mb)mb.onclick=async()=>{if(busy)return stopListen();busy=true;mb.classList.add("on");st.textContent=t("speakNow");
-     const r=await listen({code:codeOf(p.to),expect:x.t,phrases:words(x.t),quietMs:1500,maxMs:12000,onText:s=>{st.textContent=s}});busy=false;if(!on("shadow")||!$("tuSh"))return;mb.classList.remove("on");
+     const r=await listen({code:codeOf(p.to),expect:x.t,phrases:words(x.t),quietMs:1400,finalMs:500,maxMs:12000,onText:s=>{st.textContent=s}});busy=false;if(!on("shadow")||!$("tuSh"))return;mb.classList.remove("on");
      if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){st.textContent=t(r.err==="denied"?"micDenied":"noMic");mb.remove();return}
      if(!r.text){st.textContent=t("tapMic");return}tries++;const A=align(x.t,r.text);best=Math.max(best,A.ratio);$("tuSh").innerHTML=marked(x.t,A.hit);
      const lvl=A.ratio>=.85?"goodPron":A.ratio>=.6?"okPron":"weakPron";st.textContent=`${t("heard")}: «${r.text}» – ${t(lvl)}`;const F=getFace();if(F)F.react(A.ratio>=.85?"praise":"nod");
@@ -123,15 +125,19 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
  const add=(who,text,tr)=>{const el=document.createElement("div");el.className="tu-b "+who;el.innerHTML=`<span${tl()}>${esc(text)}</span>${tr?`<em${lvI()<=1?"":" hidden"}>${esc(tr)}</em>`:""}`;if(who==="t")el.onclick=()=>{const e=el.querySelector("em");if(e)e.hidden=false;if(!k.busy&&!hearing)say(text,p.to,{sub:false})};msgs.appendChild(el);down();return el};
  const lena=async(text,tr)=>{k.hist.push({who:"t",text});add("t",text,tr);await say(text,p.to,{tr:lvI()<=1?tr:""})};
  body().querySelectorAll(".tu-phr .tu-chip").forEach(b=>b.onclick=()=>{if(!k.busy&&!hearing)say(k.phrases[+b.dataset.i].t,p.to,{tr:k.phrases[+b.dataset.i].n})});
- async function reply(){let j=null;faceState("thinking");st.textContent=t("thinking");for(let a=0;a<2&&!j;a++){try{j=await ask(turnPrompt(p,k),{modelTier:"quick",maxTokens:500});if(!j||!j.reply)j=null}catch(e){if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}if(mine())st.textContent="";return j}
- async function turn(text,spoken){text=String(text||"").trim();if(k.busy||k.done||!text)return;k.busy=true;k.voice=!!spoken;k.turns++;k.hist.push({who:"u",text});const mineEl=add("u",text);$("tuHint").hidden=true;inp.value="";
+ async function reply(){let j=null;const dots=setTimeout(()=>{if(mine()&&k.busy){faceState("thinking");st.textContent=t("thinking")}},600);
+  for(let a=0;a<2&&!j;a++){try{let early=false;
+    const r=await sample(turnPrompt(p,k),{modelTier:"quick",maxTokens:500,onText:({text})=>{if(early)return;const m=/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text||"");if(!m)return;early=true;try{warm([JSON.parse('"'+m[1]+'"')],p.to,2,true)}catch(e){}}});
+    const tx=String(r&&r.text||""),x=tx.indexOf("{"),y=tx.lastIndexOf("}");j=x>=0&&y>x?JSON.parse(tx.slice(x,y+1)):null;if(!j||!j.reply)j=null}catch(e){if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}
+  clearTimeout(dots);if(mine())st.textContent="";return j}
+ async function turn(text,spoken){text=String(text||"").trim();if(k.busy||k.done||!text)return;k.busy=true;k.voice=!!spoken;k.turns++;k.hist.push({who:"u",text});const mineEl=add("u",text);$("tuHint").hidden=true;inp.value="";{const F=getFace();if(F)F.react("nod")}
   const j=await reply();if(!mine())return;
   if(!j){k.hist.pop();k.turns--;mineEl.remove();inp.value=text;faceState("idle");st.textContent=t("errLoad");k.busy=false;return}
   if(j.fix&&j.fix.better&&norm(j.fix.better)!==norm(text)){k.fixes.push({said:text,better:j.fix.better,why:j.fix.why||""});const f=document.createElement("div");f.className="tu-fix";f.innerHTML=`<b>${esc(t("better"))}:</b> <span${tl()}>${esc(j.fix.better)}</span>${j.fix.why?`<small>${esc(j.fix.why)}</small>`:""}`;mineEl.appendChild(f);down()}
   if(["hard","ok","easy"].includes(j.cope))k.cope.push(j.cope);k.hint=String(j.hint||"");if(k.hint)warm([k.hint],p.to,.5);
   const over=!!j.done||k.turns>k.max;await lena(String(j.reply),String(j.tr||""));if(!mine())return;k.busy=false;if(over)return finish();if(k.voice&&micOK())hear()}
  async function hear(){if(k.busy||k.done||!mb)return;if(hearing)return stopListen();hearing=true;mb.classList.add("on");st.textContent=t("speakNow");
-  const r=await listen({code:codeOf(p.to),phrases:[...k.phrases.flatMap(x=>words(x.t)),...words(k.hint)],onText:s=>{st.textContent=s},quietMs:p.kid||lvI()<=1?2400:2000,maxMs:40000});hearing=false;if(!mine()||!$("tuMsgs"))return;mb.classList.remove("on");
+  const r=await listen({code:codeOf(p.to),phrases:[...k.phrases.flatMap(x=>words(x.t)),...words(k.hint)],onText:s=>{st.textContent=s},quietMs:p.kid||lvI()<=1?2300:1900,finalMs:p.kid||lvI()<=1?1200:900,maxMs:40000});hearing=false;if(!mine()||!$("tuMsgs"))return;mb.classList.remove("on");
   if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){st.textContent=t(r.err==="denied"?"micDenied":"noMic");mb.remove();return}st.textContent="";if(r.text)turn(r.text,true);else st.textContent=t("tapMic")}
  const send=()=>{stopListen();turn(inp.value,false)};$("tuSend").onclick=send;if(mb)mb.onclick=hear;
  $("tuHelp").onclick=()=>{if(k.busy||!k.hint)return;const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(t("hintIs"))}: <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
@@ -172,7 +178,7 @@ function review(){const p=P();TU.screen="words";$("tuRoot").dataset.screen="word
  const items=due.map(x=>{const ds=shuf(p.srs.filter(y=>y!==x&&norm(y.t)!==norm(x.t))).slice(0,2).map(y=>y.t);return (x.box||1)<=2&&ds.length>=2?{type:"mc",head:fill(t("howSay"),{l:cap(LN[p.from][p.to])}),q:x.n,native:true,opts:[x.t,...ds],a:0,sayT:x.t,sk:"vocab",srs:x}:{type:"translate",head:fill(t("howSay"),{l:cap(LN[p.from][p.to])}),n:x.n,a:[x.t,x.t.replace(/^(der|die|das|le|la|les|l'|un|une|o|a|os|as|um|uma|the|to|a|an)\s+/i,"")],nojudge:true,sk:"vocab",srs:x}});
  TU.support=false;runItems(items,{title:t("review"),requeue:false,onDone:st=>{skillAdd(p,"vocab",st.n?st.first/st.n:1);touchStreak(p);const pts=reward(p,Math.min(10,st.first));keep();result(st,pts)}})}
 
-window.__TU_MODES={lesson,freeTalk,freeWrite,grammar,review,pause,stopLesson};
+window.__TU_MODES={lesson,freeTalk,freeWrite,grammar,review,pause,stopLesson,warmLesson};
 window.TUTOR={open(){shell();const F=getFace();if(F){F.pause(false);F.resize()}if(!TU.started){TU.started=1;const st=store();TU.P=null;go("who")}},
  leave(){stopSay();stopListen();const F=getFace();if(F)F.pause(true)},_:C};
 })();

@@ -50,7 +50,7 @@ function vWho(){TU.P=null;TU.edit=null;const st=store();bar(UI.de.tutor);
  body().querySelectorAll(".tu-p[data-id]").forEach(b=>b.onclick=()=>{const p=st.profiles.find(x=>x.id===b.dataset.id);if(!p.setup){TU.edit=Object.assign({},p,{_id:p.id});return go("setup")}pickP(p)});
  $("tuAdd").onclick=()=>{TU.edit=Object.assign(mk("",false),{_new:true});go("setup")};
  if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say(UI.de.welcome1,"de")},600)}}
-function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home")}
+function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");try{C.warmLines()}catch(e){}}
 
 /* ================= profile ================= */
 function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(L.setupT);
@@ -111,7 +111,7 @@ function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;bar
 // the lesson button: ready, being prepared, or what is missing
 function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
  if(!hasKey()){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
- const ready=()=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;const pos=p.next.pos;$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} · <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
+ const ready=()=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;const pos=p.next.pos;try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les)}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} · <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
  if(p.next&&p.next.les&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b>${esc(t("prep"))}</b><small>${esc(t("prepSub"))}</small></div></div>`;
  prepare(p).then(ready,e=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&(e.code==="no_key"||e.code==="bad_key")?t("needKey"):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
