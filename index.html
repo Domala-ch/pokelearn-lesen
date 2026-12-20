@@ -318,6 +318,14 @@ textarea{resize:vertical;font-size:17px;line-height:1.5}
 /* Lesen (LeseStar) */
 .lshome{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px 18px;border-radius:var(--r);background:linear-gradient(120deg,var(--accent),#e34a6f);color:#fff;box-shadow:var(--shadow)}
 .lshome b{font-family:var(--display);font-size:20px;font-weight:600;display:block}.lshome small{opacity:.92;font-size:13px;display:block}
+.famchip{flex:none;width:36px;height:36px;border-radius:50%;color:#fff;font-family:var(--display);font-weight:600;font-size:16px;display:grid;place-items:center;background:var(--muted)}
+@media(max-width:430px){.hud{gap:6px}.famchip{width:30px;height:30px;font-size:14px}}
+.famov{position:fixed;inset:0;z-index:200;background:var(--bg);overflow:auto;display:grid;place-items:start center;padding:max(24px,env(safe-area-inset-top,0px)) 16px 24px}
+.famcard{width:100%;max-width:460px;display:grid;gap:12px;margin-top:4vh}.famlist{display:grid;gap:8px}
+.famrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}.famrow b{display:block;font-size:17px}.famrow small{color:var(--muted);font-size:13px}
+.famav{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:var(--display);font-weight:600;font-size:20px;background:var(--muted)}.famadd{border-style:dashed}.famadd .famav{background:var(--surface-2);color:var(--ink)}
+.faminp{width:100%;font:inherit;font-size:18px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}.famask{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}.famask input{width:20px;height:20px}
+.fambar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 16px;background:var(--gold);color:var(--gold-ink);font-size:14px}
 .tuhome{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px 18px;border-radius:var(--r);background:linear-gradient(120deg,var(--indigo),#7a4fd0);color:#fff;box-shadow:var(--shadow)}
 .tuhome b{font-family:var(--display);font-size:20px;font-weight:600;display:block}.tuhome small{opacity:.92;font-size:13px;display:block}
 .lsstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
@@ -493,6 +501,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;bor
 <header>
   <div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M6 24 16 4l10 20H6z" fill="var(--teal)"/><path d="M11 24l5-9 5 9z" fill="#fff" opacity=".9"/><circle cx="24" cy="8" r="4" fill="var(--gold)"/></svg>PokeLearn</div>
   <div class="hud">
+    <button class="famchip" id="famBtn" hidden aria-label="Profil wechseln"></button>
     <span class="streak" id="streak" title="Tage in Folge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2s1 4 4 7c2 2 3 4 3 7a7 7 0 0 1-14 0c0-3 2-5 2-5s0 3 2 3c1 0 1-2 1-4 0-3 2-8 2-8z"/></svg><span id="streakN" class="num">0</span></span>
     <span class="coin" aria-label="Erspartes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--gold-ink)" opacity=".2"/><circle cx="12" cy="12" r="8" fill="none" stroke="var(--gold-ink)" stroke-width="2"/><path d="M9 8h6M12 8v8M9 16h6" stroke="var(--gold-ink)" stroke-width="2" stroke-linecap="round"/></svg><span id="coins" class="num">0</span></span>
     <div class="ring" title="Tagesziel" role="button" tabindex="0" onclick="ringInfo()"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--surface-2)" stroke-width="5"/><circle id="ringArc" cx="18" cy="18" r="15" fill="none" stroke="var(--teal)" stroke-width="5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="94.2"/></svg><span id="ringTxt" class="num">0</span></div>
@@ -1038,7 +1047,39 @@ function cardEl(card,cls=""){
 }
 
 /* ========== STATE ========== */
-const KEY="lernquest.v1";
+// ---- Familie: jede Person hat ihr eigenes Profil (eigener Stand, eigene Punkte, eigener Sprachkurs); Eltern sehen die Kinder ----
+// The profile list lives on the device and, with the sync switched on, in the family's private store (one file per profile).
+// The data that was in the app before profiles existed is the first profile («first») and keeps its old place.
+const FAM=(()=>{const K="pl-family",FFILE="pokelearn-family.json";let reg=null,dirty=false,remote={};
+ try{reg=JSON.parse(localStorage.getItem(K)||"null")}catch(e){}try{remote=JSON.parse(localStorage.getItem(K+"-sum")||"{}")||{}}catch(e){}
+ const store=()=>{try{localStorage.setItem(K,JSON.stringify(reg))}catch(e){}};
+ const keyOf=p=>p&&!p.first?"lernquest.v1."+p.id:"lernquest.v1",fileOf=p=>p&&!p.first?"pokelearn-state-"+p.id+".json":"pokelearn-state.json";
+ if(!reg||!Array.isArray(reg.profiles)){reg={v:1,cur:null,ask:false,profiles:[]};let st=null;try{st=JSON.parse(localStorage.getItem("lernquest.v1")||"null")}catch(e){}
+  if(st&&typeof st==="object"){reg.profiles.push({id:"p1",first:true,name:st.name&&st.name!=="Spieler"?st.name:"",role:"kind",pin:"",at:1});reg.cur="p1"}store()}
+ const list=()=>reg.profiles.filter(p=>!p.gone),cur=()=>list().find(p=>p.id===reg.cur)||null,pinHash=(id,pin)=>pin?hashStr("pl|"+id+"|"+pin):"";
+ const touch=p=>{p.at=Date.now();dirty=true;store();try{SYNC.changed()}catch(e){}};
+ // the short overview of one profile's stand, as the parents see it
+ function summary(st){if(!st||typeof st!=="object")return null;const h=st.history||{};let week=0;for(let i=0;i<7;i++)week+=(h[new Date(Date.now()-i*864e5).toISOString().slice(0,10)]||{}).c||0;
+  return{coins:st.coins||0,rate:st.rate||100,currency:st.currency||"CHF",streak:st.streak||0,lastDay:st.lastDay||"",ok:st.correctTotal||0,bad:st.wrongTotal||0,today:(h[new Date().toISOString().slice(0,10)]||{}).c||0,week,
+   tutor:(((st.tutor||{}).profiles)||[]).filter(x=>x&&x.setup).map(x=>({to:x.to,lv:x.level,n:x.lessons||0})),at:st.updatedAt||0}}
+ function sumOf(p){let loc=null;try{loc=p.id===reg.cur?summary(S):summary(JSON.parse(localStorage.getItem(keyOf(p))||"null"))}catch(e){}const r=remote[p.id]||null;return loc&&r?(loc.at>=r.at?loc:r):(loc||r)}
+ // what the family's store holds: the list of profiles (the newer entry wins) and every profile's latest stand
+ function fromGist(files){let ch=false;const ff=files[FFILE];let rp=[];if(ff&&ff.content&&!ff.truncated){try{rp=(JSON.parse(ff.content).profiles||[]).filter(x=>x&&x.id)}catch(e){}}
+  for(const r of rp){const l=reg.profiles.find(p=>p.id===r.id);if(!l){reg.profiles.push(r);ch=true}else if((r.at||0)>(l.at||0)){Object.assign(l,r);ch=true}}
+  if(reg.profiles.some(l=>!rp.some(r=>r.id===l.id&&(r.at||0)>=(l.at||0)))){dirty=true;setTimeout(()=>{try{SYNC.changed()}catch(e){}},0)}
+  for(const q of reg.profiles){const f=files[fileOf(q)];if(f&&f.content&&!f.truncated){try{const x=summary(JSON.parse(f.content));if(x)remote[q.id]=x}catch(e){}}}
+  try{localStorage.setItem(K+"-sum",JSON.stringify(remote))}catch(e){}if(ch){store();try{famChanged()}catch(e){}}}
+ function add(name,role,pin){const id=Math.random().toString(36).slice(2,8),q={id,name,role,pin:"",at:Date.now()};q.pin=pinHash(id,pin);reg.profiles.push(q);dirty=true;store();
+  const st=Object.assign(defaultState(),{name,updatedAt:Date.now()});
+  // a language course kept under this person's name in the profile that is open right now moves to its owner
+  try{const L=S.tutor&&S.tutor.profiles,mine=L?L.filter(x=>String(x.name||"").trim().toLowerCase()===name.trim().toLowerCase()):[];
+   if(mine.length){mine.forEach(x=>{x.kid=role!=="eltern"});S.tutor.profiles=L.filter(x=>!mine.includes(x));if(mine.some(x=>x.id===S.tutor.cur))S.tutor.cur=null;st.tutor={v:1,cur:null,profiles:JSON.parse(JSON.stringify(mine))};save()}}catch(e){}
+  try{localStorage.setItem(keyOf(q),JSON.stringify(st))}catch(e){}return q}
+ function go(id,parent){reg.cur=id;store();try{if(parent)sessionStorage.setItem("pl-fam-parent",parent);else sessionStorage.removeItem("pl-fam-parent")}catch(e){}try{SYNC.push()}catch(e){}setTimeout(()=>location.reload(),150)}
+ return{FFILE,reg:()=>reg,list,cur,key:()=>keyOf(cur()),file:()=>fileOf(cur()),role:()=>(cur()||{}).role||"kind",sumOf,fromGist,add,go,
+  pinOk:(q,pin)=>!q.pin||q.pin===pinHash(q.id,pin),setPin:(q,pin)=>{q.pin=pinHash(q.id,pin);touch(q)},remove:q=>{q.gone=true;touch(q)},setAsk:v=>{reg.ask=!!v;store()},
+  name:n=>{const c=cur();if(c&&n&&n!=="Spieler"&&c.name!==n){c.name=n;touch(c)}},dirty:()=>dirty,json:()=>JSON.stringify({v:1,profiles:reg.profiles}),pushed:()=>{dirty=false}}})();
+let KEY=STANDALONE?FAM.key():"lernquest.v1";
 const today=()=>new Date().toISOString().slice(0,10);
 // ---- Geld statt Taler: intern Punkte, angezeigt in der Landeswährung (S.rate Punkte = 1 Franken/Euro …) ----
 const CUR={CHF:{name:"Franken",fmt:v=>"Fr. "+v.toFixed(2),sub:"Rp.",land:"Schweiz"},EUR:{name:"Euro",fmt:v=>v.toFixed(2).replace(".",",")+" €",sub:"Cent",land:"Deutschland / Österreich"},USD:{name:"Dollar",fmt:v=>"$"+v.toFixed(2),sub:"¢",land:"USA"},GBP:{name:"Pfund",fmt:v=>"£"+v.toFixed(2),sub:"p",land:"Grossbritannien"}};
@@ -1054,11 +1095,12 @@ function migrate(s){if((s.deckV||0)<2){(s.deck||[]).forEach(d=>{const f=String(d
   else if(/^[\d\s+\-−·×:=()².,'%]+$/.test(f)||/(Fläche|Umfang|Volumen|Bruch|Prozent|Dreisatz|Massstab|Primzahl|Teiler|Rechteck|Quadrat|Dezimal|Winkel|cm²|dm³)/i.test(f+" "+b))d.subj="ma"});s.deckV=2}
  if(!s.focus&&s.grade===6){s.focus={"dd2":true,"lp6fr_dd2g":true,"lp6de_d6adjektive":true,"lp6de_d6pronomen":true}}if(!s.grade){s.grade=6;if(s.sessions||(s.deck||[]).length)s.gradeSet=true}if(!s.region||s.region==="zh")s.region="ost";if((s.moneyV||0)<3){const old=s.rate||100,R=s.moneyV===2?100:old;   // v3: 100 points = 1 franc (5x more than v2), saved francs stay the same
   s.coins=Math.round((s.coins||0)*R/old);(s.wishes||[]).forEach(w=>{w.cost=Math.round((w.chf||(w.cost||0)/old)*R)});(s.done||[]).forEach(d=>{if(d.cost&&d.chf==null)d.chf=+(d.cost/old).toFixed(2)});s.rate=R;s.moneyV=3;s.currency=s.currency||"CHF"}(s.wishes||[]).forEach(w=>{if(w.card||w.prod)w.ok=true;if(w.chf>0)w.cost=Math.round(w.chf*(s.rate||100))});if(!s.pin||s.pin==="0000")s.pin="1234";if(s.wish&&s.wish.title&&!s.wishes.length){s.wishes.push({id:"w0",title:s.wish.title,cost:s.wish.cost,url:"",img:"",ok:true});s.goal="w0"}if(s.wish&&s.wish.done)s.done=s.done.concat(s.wish.done);delete s.wish;return s}
-try{const raw=localStorage.getItem(KEY);if(raw)S=migrate(Object.assign(defaultState(),JSON.parse(raw)))}catch(e){}
+let FRESH=false;   // this profile has no stand on this device yet: with the sync on, its stand is fetched before anything is sent
+try{const raw=localStorage.getItem(KEY);if(raw)S=migrate(Object.assign(defaultState(),JSON.parse(raw)));else FRESH=true;if(STANDALONE){const fp=FAM.cur();if(fp&&fp.name&&(!S.name||S.name==="Spieler"))S.name=fp.name}}catch(e){}
 let stateSub=null,db=null,dbRef=null,sample=null,assets=null,saveT=null,canImg=false,imgMax=1,stateReady=false;
 function gradeKnown(){return !!(S.gradeSet||S.sessions||(S.deck||[]).length)}
 function gradeSheetSync(){const el=document.getElementById("gradeSheet");if(el&&el.dataset.first&&gradeKnown())el.remove()}
-function save(){S.updatedAt=Date.now();try{if(STANDALONE)vjSchedule()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+function save(){S.updatedAt=Date.now();try{if(STANDALONE)FAM.name(S.name)}catch(e){}try{if(STANDALONE)vjSchedule()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   if(dbRef){clearTimeout(saveT);saveT=setTimeout(()=>dbRef.set(JSON.parse(JSON.stringify(S))).catch(()=>{}),1200)}
   if(STANDALONE)SYNC.changed();
   renderHud()}
@@ -1066,7 +1108,7 @@ async function initCaps(){
   try{const d=await claude.use("db");if(d){db=d;dbRef=db.doc("state/main");const snap=await dbRef.get();
     if(snap.exists){const r=snap.data();if((r.updatedAt||0)>(S.updatedAt||0)){S=migrate(Object.assign(defaultState(),JSON.parse(JSON.stringify(r))));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}renderAll()}}
     else dbRef.set(JSON.parse(JSON.stringify(S))).catch(()=>{})}}catch(e){}
-  stateReady=true;gradeSheetSync();if(!gradeKnown()&&document.getElementById("home").style.display!=="none")renderHome();
+  stateReady=true;try{if(STANDALONE)famInit()}catch(e){}gradeSheetSync();if(!gradeKnown()&&document.getElementById("home").style.display!=="none")renderHome();
   priceListen();cardPhotoBackfill();if(STANDALONE&&SYNC.on()){SYNC.start();SYNC.pull(true)}if(STANDALONE){setupFromLink();if(plKey())setTimeout(()=>{claude.sample.test().then(ok=>{window.__plKeyOk=ok?Date.now():0},e=>{window.__plKeyOk=0})},4000)}
   // keep every open copy of the app in sync: a newer saved state (another device, or a correction) is taken over right away
   try{if(dbRef&&!stateSub)stateSub=dbRef.onSnapshot(snap=>{if(!snap.exists)return;const r=snap.data();if((r.updatedAt||0)>(S.updatedAt||0)){S=migrate(Object.assign(defaultState(),JSON.parse(JSON.stringify(r))));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}renderHud();gradeSheetSync();
@@ -1080,7 +1122,7 @@ async function initCaps(){
 
 
 // ---- Abgleich zwischen Geräten (Website): the saved state lives in a private Gist of the parents' GitHub account ----
-const SYNC=(()=>{const K="pl-sync",FILE="pokelearn-state.json",SFILE="pokelearn-settings.json",EFILE="pokelearn-settings.enc";
+const SYNC=(()=>{const K="pl-sync",FILE=FAM.file(),SFILE="pokelearn-settings.json",EFILE="pokelearn-settings.enc";
  // the Claude key never goes to GitHub in readable form: GitHub scans gists for API keys and Anthropic then revokes them at once
  const b64e=u=>btoa(String.fromCharCode(...u)),b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const aesKey=async tok=>crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode("pokelearn|"+tok)),"AES-GCM",false,["encrypt","decrypt"]);
@@ -1096,12 +1138,12 @@ const SYNC=(()=>{const K="pl-sync",FILE="pokelearn-state.json",SFILE="pokelearn-
  const err=(code,msg)=>{const e=new Error(msg||code);e.code=code;return e};
  function apply(remote){S=migrate(Object.assign(defaultState(),remote));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}lastPushed=S.updatedAt||0;
   try{renderHud();if(typeof gradeSheetSync==="function")gradeSheetSync();const home=document.getElementById("home");if(home&&home.style.display!=="none")renderHome();if(document.getElementById("v-wunsch")?.classList.contains("on"))renderWish(curWish);if(document.getElementById("v-eltern")?.classList.contains("on")&&unlocked)renderEltern()}catch(e){}}
- let forceTake=false;
+ let forceTake=false,needTake=FRESH;
  function takeRemote(remote){if(!remote||typeof remote!=="object")return;if(forceTake&&("coins" in remote)){forceTake=false;deferred=null;apply(remote);return}if((remote.updatedAt||0)<=(S.updatedAt||0)){deferred=null;return}
   if(busy()){deferred=remote;return}deferred=null;apply(remote);toast("Fortschritt vom anderen Gerät übernommen.")}
  async function readGist(tok,id,force){const r=await fetch("https://api.github.com/gists/"+id,{headers:{...hdr(tok),...(etag&&!force?{"If-None-Match":etag}:{})}});
   if(r.status===304)return{same:true};if(r.status===401)throw err("bad_token","Token ungültig oder abgelaufen");if(r.status===404)throw err("gone","Abgleich-Speicher nicht gefunden");if(!r.ok)throw err("http","GitHub "+r.status);
-  etag=r.headers.get("etag")||"";const g=await r.json();const ef=g.files&&g.files[EFILE];legacy=!!(g.files&&g.files[SFILE]);
+  etag=r.headers.get("etag")||"";const g=await r.json();try{FAM.fromGist(g.files||{})}catch(e){}const ef=g.files&&g.files[EFILE];legacy=!!(g.files&&g.files[SFILE]);
   if(ef&&ef.content){const raw=await decKey(tok,ef.content);let k=raw,at=0;try{const o=JSON.parse(raw);if(o&&o.k){k=o.k;at=+o.at||0}}catch(e){}
    if(k&&/^sk-ant-/.test(k)){if(k===plKey())keySent=k;else if(!plKey()||at>plKeyAt()){plKeySet(k,at||Date.now());keySent=k;const h=document.getElementById("heftKeyHint");if(h)h.remove()}}}
   const f=g.files&&g.files[FILE];if(!f)return{data:null};let txt=f.content;
@@ -1110,17 +1152,17 @@ const SYNC=(()=>{const K="pl-sync",FILE="pokelearn-state.json",SFILE="pokelearn-
  async function connect(token,opt){token=String(token||"").trim();forceTake=!!(opt&&opt.take);if(!token)throw err("no_token","Token fehlt");
   const u=await fetch("https://api.github.com/user",{headers:hdr(token)}).catch(()=>{throw err("network","Keine Verbindung zu GitHub")});
   if(u.status===401)throw err("bad_token","Dieses Token wird von GitHub nicht angenommen");if(!u.ok)throw err("http","GitHub "+u.status);const user=await u.json();
-  let gist=null;for(let page=1;page<=3&&!gist;page++){const r=await fetch(`https://api.github.com/gists?per_page=100&page=${page}`,{headers:hdr(token)});if(r.status===403||r.status===404)throw err("scope","Das Token darf keine Gists lesen – beim Erstellen «gist» ankreuzen");if(!r.ok)break;const L=await r.json();gist=L.find(g=>g.files&&g.files[FILE])||null;if(L.length<100)break}
+  let gist=null;for(let page=1;page<=3&&!gist;page++){const r=await fetch(`https://api.github.com/gists?per_page=100&page=${page}`,{headers:hdr(token)});if(r.status===403||r.status===404)throw err("scope","Das Token darf keine Gists lesen – beim Erstellen «gist» ankreuzen");if(!r.ok)break;const L=await r.json();gist=L.find(g=>g.files&&Object.keys(g.files).some(n=>/^pokelearn-(state|family)/.test(n)))||null;if(L.length<100)break}
   if(!gist){const r=await fetch("https://api.github.com/gists",{method:"POST",headers:hdr(token),body:JSON.stringify({description:"PokeLearn – Fortschritt (automatischer Abgleich zwischen Geräten)",public:false,files:{[FILE]:{content:JSON.stringify(S)}}})});
    if(r.status===403||r.status===404)throw err("scope","Das Token darf keine Gists anlegen – beim Erstellen «gist» ankreuzen");if(!r.ok)throw err("http","GitHub "+r.status);gist=await r.json();lastPushed=S.updatedAt||0}
   saveCfg({token,gist:gist.id,user:user.login});etag="";setSt("sync");await pull(true);forceTake=false;start();return gist.id}
- async function pull(force){if(!cfg)return;if(pulling)return pulling;pulling=(async()=>{try{const r=await readGist(cfg.token,cfg.gist,force);if(!r.same)takeRemote(r.data);setSt("ok")}catch(e){setSt("err",e.message)}finally{pulling=null}})();return pulling}
- async function push(){if(!cfg||pushing||((!S.updatedAt||S.updatedAt===lastPushed)&&(!plKey()||plKey()===keySent)))return;pushing=true;const at=S.updatedAt;
+ async function pull(force){if(!cfg)return;if(pulling)return pulling;pulling=(async()=>{try{const r=await readGist(cfg.token,cfg.gist,force);if(!r.same){if(needTake&&r.data)forceTake=true;takeRemote(r.data);needTake=false}setSt("ok")}catch(e){setSt("err",e.message)}finally{pulling=null}})();return pulling}
+ async function push(){if(!cfg||pushing||needTake||((!S.updatedAt||S.updatedAt===lastPushed)&&(!plKey()||plKey()===keySent)&&!FAM.dirty()))return;pushing=true;const at=S.updatedAt;let famSent=false;
   try{// never overwrite newer progress from another device: look first (cheap when unchanged), then write
    try{const r=await readGist(cfg.token,cfg.gist,false);if(!r.same&&r.data&&(r.data.updatedAt||0)>at){takeRemote(r.data);return}}catch(e){if(e.code==="bad_token"||e.code==="gone"){setSt("err",e.message);return}}
-   const files={[FILE]:{content:JSON.stringify(S)}};if(plKey()&&plKey()!==keySent){files[EFILE]={content:await encKey(cfg.token,JSON.stringify({k:plKey(),at:plKeyAt()||Date.now()}))};keySent=plKey()}if(legacy){files[SFILE]=null;legacy=false}
+   const files={[FILE]:{content:JSON.stringify(S)}};if(FAM.dirty()){files[FAM.FFILE]={content:FAM.json()};famSent=true}if(plKey()&&plKey()!==keySent){files[EFILE]={content:await encKey(cfg.token,JSON.stringify({k:plKey(),at:plKeyAt()||Date.now()}))};keySent=plKey()}if(legacy){files[SFILE]=null;legacy=false}
    const r=await fetch("https://api.github.com/gists/"+cfg.gist,{method:"PATCH",headers:hdr(cfg.token),body:JSON.stringify({files})});
-   if(r.ok){lastPushed=at;etag=r.headers.get("etag")||"";setSt("ok")}else setSt("err",r.status===401?"Token ungültig oder abgelaufen":"GitHub "+r.status)}
+   if(r.ok){lastPushed=at;if(famSent)FAM.pushed();etag=r.headers.get("etag")||"";setSt("ok")}else setSt("err",r.status===401?"Token ungültig oder abgelaufen":"GitHub "+r.status)}
   catch(e){setSt("err","offline")}finally{pushing=false;if(S.updatedAt!==lastPushed)changed()}}
  let pushing=false;
  function changed(){if(!cfg)return;clearTimeout(pushT);pushT=setTimeout(push,15000)}
@@ -1958,6 +2000,42 @@ function redeem(w){const v=document.getElementById("elternView");
     v.innerHTML=`<div class="card" style="display:grid;gap:12px;text-align:center"><p class="eyebrow">Freigegeben</p><h2 style="font-size:24px">${esc(w.title)} ist verdient!</h2><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Im Shop öffnen ↗</a><button class="btn ghost" id="backW">Zur Wunschliste</button></div>`;
     v.querySelector("#backW").onclick=()=>showView("wunsch");celebrate("Verdient!",`${w.title} gehört bald dir.`)}}
 let unlocked=false;
+// ---- Familie: wer ist angemeldet, Profil wechseln, neues Profil, Übersicht für die Eltern ----
+const famHue=n=>{let x=0;for(const c of String(n||""))x=(x*31+c.charCodeAt(0))%360;return x};
+function famInit(){const b=document.getElementById("famBtn"),c=FAM.cur();if(b){b.hidden=false;b.textContent=c&&c.name?c.name[0].toUpperCase():"?";b.style.background=`hsl(${famHue(c&&c.name)} 55% 46%)`;b.title=c&&c.name?c.name:"Profil";b.onclick=()=>famOpen(false)}
+ let par="";try{par=sessionStorage.getItem("pl-fam-parent")||""}catch(e){}
+ if(par&&c&&par!==c.id){unlocked=true;const pp=FAM.list().find(p=>p.id===par),bar=document.createElement("div");bar.className="fambar";bar.innerHTML=`<span>Elternansicht: Profil von <b>${esc(c.name||"?")}</b></span><button class="btn small" id="famBack">Zurück${pp&&pp.name?" zu "+esc(pp.name):""}</button>`;
+  document.querySelector("header").after(bar);bar.querySelector("#famBack").onclick=()=>FAM.go(par);showView("eltern")}
+ else if(!c||FAM.reg().ask)famOpen(true)}
+function famChanged(){const o=document.getElementById("famOv"),nm=o&&o.querySelector("#famName");if(o&&(o.dataset.view==="list"||(o.dataset.view==="new"&&nm&&!nm.value)))famOpen(o.dataset.must==="1");if(document.getElementById("v-eltern")?.classList.contains("on")&&unlocked)renderEltern()}
+function famOpen(must,start){let ov=document.getElementById("famOv");if(!ov){ov=document.createElement("div");ov.id="famOv";ov.className="famov";document.body.appendChild(ov)}ov.dataset.must=must?"1":"";
+ const cur=FAM.cur(),close=()=>ov.remove(),view=(name,html)=>{ov.dataset.view=name;ov.innerHTML=`<div class="card famcard">${html}</div>`};
+ const list=()=>{const L=FAM.list();view("list",`<p class="eyebrow">PokeLearn</p><h1 style="font-size:26px">Wer bist du?</h1><p class="muted">Jede Person hat ihr eigenes Profil – mit eigenem Stand, eigenen Punkten und eigenem Sprachkurs.</p>
+   <div class="famlist">${L.map(p=>`<button class="famrow" data-id="${p.id}"><span class="famav" style="background:hsl(${famHue(p.name)} 55% 46%)">${esc((p.name||"?")[0].toUpperCase())}</span><span><b>${esc(p.name||"Ohne Namen")}</b><small>${p.role==="eltern"?"Elternteil":"Kind"}${p.pin?" · mit PIN":""}${cur&&p.id===cur.id?" · angemeldet":""}</small></span></button>`).join("")}
+   <button class="famrow famadd" id="famNew"><span class="famav">+</span><span><b>Neues Profil</b><small>für mich anlegen</small></span></button></div>
+   ${SYNC.on()?"":`<p class="muted" style="font-size:13px">Gibt es dein Profil schon auf einem anderen Gerät? Dann öffne PokeLearn hier zuerst mit dem Einrichtungs-Link der Familie (dort unter Eltern › Abgleich). Danach erscheint dein Profil in dieser Liste.</p>`}
+   <label class="famask"><input type="checkbox" id="famAsk"${FAM.reg().ask?" checked":""}> Auf diesem Gerät bei jedem Öffnen fragen</label>${must?"":`<button class="btn ghost" id="famClose">Schliessen</button>`}`);
+  ov.querySelectorAll(".famrow[data-id]").forEach(b=>b.onclick=()=>{const p=FAM.list().find(x=>x.id===b.dataset.id);if(cur&&p.id===cur.id&&!must)return close();if(p.pin)pin(p);else if(cur&&p.id===cur.id)close();else FAM.go(p.id)});
+  ov.querySelector("#famNew").onclick=fresh;ov.querySelector("#famAsk").onchange=e=>FAM.setAsk(e.target.checked);const c=ov.querySelector("#famClose");if(c)c.onclick=close};
+ const pin=p=>{view("pin",`<h2 style="font-size:22px">Hallo ${esc(p.name||"")}</h2><p class="muted">Gib deine PIN ein.</p><input class="faminp" id="famPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><p class="pill bad" id="famErr" hidden>Diese PIN stimmt nicht.</p><div class="row"><button class="btn primary" id="famOk">Weiter</button><button class="btn ghost" id="famBackL">Zurück</button></div>`);
+  const i=ov.querySelector("#famPin"),ok=()=>{if(FAM.pinOk(p,i.value.trim())){if(cur&&p.id===cur.id)close();else FAM.go(p.id)}else{ov.querySelector("#famErr").hidden=false;i.value="";i.focus()}};i.focus();i.onkeydown=e=>{if(e.key==="Enter")ok()};ov.querySelector("#famOk").onclick=ok;ov.querySelector("#famBackL").onclick=list};
+ const fresh=()=>{let role="kind";const needsParentPin=FAM.list().length>0;
+  const draw=()=>{const nm=(ov.querySelector("#famName")||{}).value||"",pn=(ov.querySelector("#famP")||{}).value||"";view("new",`<h2 style="font-size:22px">Neues Profil</h2><label class="f">Name <input class="faminp" id="famName" maxlength="20" autocomplete="off" value="${esc(nm)}"></label>
+   <p class="eyebrow" style="margin:0">Ich bin</p><div class="row"><button class="btn${role==="kind"?" teal":" ghost"}" data-r="kind">Kind</button><button class="btn${role==="eltern"?" teal":" ghost"}" data-r="eltern">Elternteil</button></div>
+   <label class="f">PIN für mein Profil (4 Ziffern, freiwillig) <input class="faminp" id="famP" type="password" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(pn)}"></label>
+   ${role==="eltern"&&needsParentPin?`<label class="f">Eltern-PIN (wie im Elternbereich) <input class="faminp" id="famEP" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>`:""}
+   <p class="muted" style="font-size:13px">${role==="eltern"?"Als Elternteil siehst du im Elternbereich den Stand der Kinder.":"Du sammelst deine eigenen Punkte und Karten."}</p><p class="pill bad" id="famErr" hidden></p>
+   <div class="row"><button class="btn primary" id="famMake">Profil anlegen</button><button class="btn ghost" id="famBackL">Zurück</button></div>`);
+   ov.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{role=b.dataset.r;draw()});ov.querySelector("#famBackL").onclick=FAM.list().length?list:()=>{};
+   ov.querySelector("#famMake").onclick=()=>{const name=ov.querySelector("#famName").value.trim(),p4=ov.querySelector("#famP").value.trim(),er=ov.querySelector("#famErr"),bad=t=>{er.textContent=t;er.hidden=false};
+    if(!name)return bad("Bitte gib deinen Namen ein.");if(p4&&!/^\d{4}$/.test(p4))return bad("Die PIN hat genau 4 Ziffern.");if(FAM.list().some(x=>(x.name||"").toLowerCase()===name.toLowerCase()))return bad("Diesen Namen gibt es schon.");
+    if(role==="eltern"&&needsParentPin&&(ov.querySelector("#famEP").value.trim()!==String(S.pin||"1234")))return bad("Die Eltern-PIN stimmt nicht.");
+    const q=FAM.add(name,role,p4);FAM.go(q.id)}};draw();const n=ov.querySelector("#famName");if(n)n.focus()};
+ if(start==="new"||(!FAM.list().length))fresh();else list()}
+function famCard(){const cur=FAM.cur(),L=FAM.list().filter(p=>!cur||p.id!==cur.id),fmt=x=>(CUR[x.currency]||CUR.CHF).fmt((x.coins||0)/(x.rate||100)),LN={de:"Deutsch",fr:"Französisch",en:"Englisch",pt:"Portugiesisch"};
+ const row=p=>{const x=FAM.sumOf(p);return`<div class="item"><div class="t"><b>${esc(p.name||"Ohne Namen")}</b> <span class="muted" style="font-weight:400">· ${p.role==="eltern"?"Elternteil":"Kind"}</span>${x?`<small>Erspartes ${fmt(x)} · Serie ${x.streak} Tage · heute ${x.today} richtig · 7 Tage ${x.week} richtig · Trefferquote ${x.ok+x.bad?Math.round(x.ok/(x.ok+x.bad)*100):0} %</small>${x.tutor.length?`<small>Sprachkurs: ${x.tutor.map(t=>`${LN[t.to]||t.to} ${t.lv} (${t.n} Lektionen)`).join(", ")}</small>`:""}<small class="muted">Zuletzt gelernt: ${x.lastDay||"noch nie"}</small>`:`<small class="muted">Von diesem Profil liegt auf diesem Gerät noch kein Stand vor. Mit dem Abgleich (unten) erscheint er hier.</small>`}</div><button class="btn small teal" data-famview="${p.id}">Ansehen</button></div>`};
+ return`<div class="card"><p class="eyebrow">Familie</p>${L.length?`<div class="list" style="margin-top:8px">${L.map(row).join("")}</div><p class="muted" style="font-size:13px;margin-top:8px">«Ansehen» öffnet den Elternbereich dieses Profils mit allen Einzelheiten.</p>`:`<p class="muted">Noch keine weiteren Profile. Jedes Familienmitglied legt beim Öffnen der App sein eigenes Profil an – auf demselben Gerät über den runden Knopf oben, auf einem anderen Gerät nach dem Einrichten des Abgleichs.</p>`}<button class="btn small" data-famnew="1" style="margin-top:8px">Profil hinzufügen</button></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-famview]");if(b){const c=FAM.cur();return FAM.go(b.dataset.famview,c?c.id:"")}if(e.target.closest&&e.target.closest("[data-famnew]"))famOpen(false,"new")});
 function pinGate(cb){const v=document.getElementById("elternView");let e="";
   v.innerHTML=`<div class="card" style="display:grid;gap:8px;text-align:center"><p class="eyebrow">Elternbereich</p><h2 style="font-size:20px">PIN eingeben</h2><p class="muted" style="font-size:13px">Die PIN kann unter Einstellungen geändert werden.</p><div class="dots" id="dots"><i></i><i></i><i></i><i></i></div><div class="pinpad" id="pad">${[1,2,3,4,5,6,7,8,9,"⌫",0,"OK"].map(k=>`<button data-k="${k}">${k}</button>`).join("")}</div></div>`;
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-eltern"));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.view==="eltern"));document.querySelector("main").scrollTop=0;const dots=v.querySelectorAll("#dots i");
@@ -1973,7 +2051,7 @@ function renderEltern(){if(!unlocked)return pinGate(renderEltern);const v=docume
   const days=[...Array(14)].map((_,i)=>{const d=new Date(Date.now()-(13-i)*864e5).toISOString().slice(0,10);return{d,...(S.history[d]||{c:0,w:0})}});const mx=Math.max(1,...days.map(x=>x.c));
   const weak=Object.entries(S.progress).filter(([id,p])=>p.w>=2&&p.box<3&&!/^(de|ma):[^:]+$/.test(id)).sort((a,b)=>(b[1].w-b[1].c)-(a[1].w-a[1].c)).slice(0,8).map(([id])=>questionFor(id)).filter(Boolean);
   const subjStats=["de","fr","en","heft"].map(k=>{const ids=topicsFor(k).flatMap(t=>t.ids);return{k,m:masteryPct(ids),n:ids.length}});
-  v.innerHTML=`<div><p class="eyebrow">Elternbereich</p><h1 style="font-size:28px">${esc(S.name)} im Überblick</h1></div>
+  v.innerHTML=`<div><p class="eyebrow">Elternbereich</p><h1 style="font-size:28px">${esc(S.name)} im Überblick</h1></div>${STANDALONE?famCard():""}
   <div class="card row" style="justify-content:space-between;gap:10px"><div><p class="eyebrow">Klasse</p><b style="font-size:18px">${gradeOf()}. Klasse · ${zyklusOf(gradeOf())}</b><br><small class="muted">${(REGIONS[S.region]||REGIONS.ost).name}. Fächer: ${gradeSubjects().map(k=>SUBJ[k].name).join(", ")}.</small></div><button class="btn small teal" data-gradeopen>Ändern</button></div>
   <div class="grid3 stats"><div class="card stat"><b class="num">${S.correctTotal}</b><span class="muted">richtige Antworten</span></div><div class="card stat"><b class="num">${S.correctTotal+S.wrongTotal?Math.round(S.correctTotal/(S.correctTotal+S.wrongTotal)*100):0} %</b><span class="muted">Trefferquote</span></div><div class="card stat"><b class="num">${S.sessions}</b><span class="muted">Runden</span></div></div>
   <div class="card"><p class="eyebrow">Richtige Antworten · letzte 14 Tage</p><div class="bars" style="margin-top:8px">${days.map(x=>`<i style="height:${x.c/mx*100}%" title="${x.d}: ${x.c} richtig, ${x.w} falsch"></i>`).join("")}</div><div class="row muted" style="font-size:12px;justify-content:space-between"><span>${days[0].d.slice(5)}</span><span>heute</span></div></div>

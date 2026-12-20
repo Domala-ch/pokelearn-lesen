@@ -15,7 +15,7 @@ const BASE=new URL("tutor/",document.baseURI).href;
 const TU={screen:"who",P:null,les:null,talk:null,rev:null,edit:null,gen:{},greeted:{},busy:false};
 function mk(name,kid){return{id:uid(),name:name||"",kid:!!kid,from:"de",to:kid?"fr":"en",va:"",level:"A1",lv0:true,setup:false,placed:false,why:"",interests:"",mins:kid?10:15,unit:0,units:{},srs:[],errs:[],gr:[],sk:{},dial:0,rec:[],est:[],streak:0,last:"",lessons:0,next:null,slow:true,mute:false,day:{k:"",pts:0}}}
 function fixP(p){const d=mk();for(const k in d)if(p[k]===undefined)p[k]=d[k];return p}
-function store(){if(!S.tutor||!Array.isArray(S.tutor.profiles)){const has=S.name&&S.name!=="Spieler";S.tutor={v:1,cur:null,profiles:has?[mk(S.name,true)]:[]}}S.tutor.profiles.forEach(fixP);return S.tutor}
+function store(){if(!S.tutor||!Array.isArray(S.tutor.profiles)){const has=S.name&&S.name!=="Spieler";S.tutor={v:1,cur:null,profiles:has?[mk(S.name,!(typeof FAM!=="undefined"&&FAM.role()==="eltern"))]:[]}}S.tutor.profiles.forEach(fixP);return S.tutor}
 const keep=()=>{try{save()}catch(e){}};
 const P=()=>TU.P;
 const t=k=>{const p=TU.edit||TU.P,l=UI[(p&&p.from)||"de"]||UI.de;return l[k]!==undefined?l[k]:UI.de[k]};
