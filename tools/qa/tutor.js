@@ -13,9 +13,9 @@ const txt=sel=>p.locator(sel).innerText();const click=sel=>p.locator(sel).first(
 T("home button visible",await p.locator("#tuHome").isVisible());
 await click("#tuHome");await p.waitForSelector("#tuStage",{timeout:20000});
 await p.waitForFunction("document.getElementById('tuStage').classList.contains('live')",null,{timeout:60000}).then(()=>T("3D face loaded",true),()=>T("3D face loaded",false));
-await shot("01-who");T("child profile from the app's name",(await txt("#tuBody")).includes("Nico"));
-// --- a new adult profile: Portuguese speaker learning German, with placement ---
-await click("#tuAdd");await p.fill("#tuName","Ana");await click('[data-k="from"] [data-v="pt"]');
+await p.waitForSelector("#tuSave");await shot("01-first-course");T("without a course the language choice opens at once, for the signed-in child",await p.evaluate(()=>{const n=document.getElementById("tuName");return n.value==="Nico"&&n.offsetParent===null&&document.getElementById("tuKid").checked}));
+// --- an adult's course: Portuguese speaker learning German, with placement ---
+await p.uncheck("#tuKid");await click('[data-k="from"] [data-v="pt"]');
 T("form switches to Portuguese",/quero aprender/i.test(await txt("#tuBody")));
 await click('[data-k="to"] [data-v="de"]');await click('[data-k="_lv"] [data-v="2"]');await shot("02-setup-pt");await click("#tuSave");
 await p.waitForSelector("#tuGo");T("placement offered",(await txt("#tuBody")).includes("teste"));await shot("03-place");await click("#tuGo");
@@ -28,8 +28,9 @@ await p.waitForSelector(".tu-lvbig");T("placed at B1",(await txt(".tu-lvbig"))==
 await click("#tuGo2");await p.waitForSelector("#tuStart",{timeout:15000});T("overview in Portuguese with lesson ready",(await txt("#tuBody")).includes("Começar a lição"));await shot("05-home-pt");
 const lp=await p.evaluate(()=>sample.log.filter(x=>x.p.includes("writing one lesson")).pop().p);
 T("lesson prompt: German for a Portuguese speaker at B1",/expert German teacher/.test(lp)&&/native language Portuguese/.test(lp)&&/CEFR level B1/.test(lp)&&/ADAPTATION/.test(lp));
-// --- the child's profile: German → French, beginner ---
-await click("#tuSw");await p.waitForSelector(".tu-p[data-id]");await click(".tu-p[data-id]");await p.waitForSelector("#tuSave");await click('[data-k="_lv"] [data-v="0"]');await click("#tuSave");
+// --- a second course, a child's one: German → French, beginner ---
+await click("#tuSw");await p.waitForSelector(".tu-p[data-id]");T("the list asks what to learn and offers the course by its language",/O que queres aprender hoje\?/.test(await txt("#tuBody"))&&/Alemão/.test(await txt(".tu-p[data-id]")),await txt("#tuBody"));await shot("05b-what");
+await click("#tuAdd");await p.waitForSelector("#tuSave");await click('[data-k="from"] [data-v="de"]');await click('[data-k="to"] [data-v="fr"]');await click('[data-k="_lv"] [data-v="0"]');await click("#tuSave");
 await p.waitForSelector("#tuStart",{timeout:15000});T("beginner goes straight to the overview",(await txt("#tuBody")).includes("Lektion starten"));await shot("06-home-de");
 await click("#tuStart");await p.waitForSelector("#tuGo");await shot("10-intro");await click("#tuGo");
 // listen
@@ -68,7 +69,7 @@ for(const m of ["Salut, je m'appelle Nico.","Je viens Zoug.","Oui, j'aime le foo
 await p.waitForSelector(".tu-corr",{timeout:10000});T("conversation feedback shown",(await txt("#tuBody")).includes("Je viens de Zoug."));await shot("29-talk-feedback");await click("#tuGo");
 // end
 await p.waitForSelector(".tu-done");const end=await txt("#tuBody");T("lesson summary",/\d+ \/ \d+/.test(end)&&end.includes("Sparziel"),end.replace(/\n+/g," | ").slice(0,160));await shot("30-end");
-const st=await p.evaluate(()=>{const P=S.tutor.profiles.find(x=>x.name==="Nico");return{unit:P.unit,dial:P.dial,sk:P.sk,srs:P.srs.length,gr:P.gr.length,errs:P.errs.length,coins:S.coins,lessons:P.lessons,rec:P.rec}});console.log("  state:",JSON.stringify(st));
+const st=await p.evaluate(()=>{const P=S.tutor.profiles.find(x=>x.to==="fr");return{unit:P.unit,dial:P.dial,sk:P.sk,srs:P.srs.length,gr:P.gr.length,errs:P.errs.length,coins:S.coins,lessons:P.lessons,rec:P.rec}});console.log("  state:",JSON.stringify(st));
 T("progress saved: next unit, words, grammar notebook, skills",st.unit===1&&st.srs>=8&&st.gr===1&&st.lessons===1&&Object.keys(st.sk).length>=4);T("points for the child's savings goal",st.coins>10,String(st.coins));
 await click("#tuGo");await p.waitForSelector(".tu-skills");await p.waitForTimeout(400);await shot("31-home-after");
 // grammar notebook + drill

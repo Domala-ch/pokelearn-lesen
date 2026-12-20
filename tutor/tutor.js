@@ -140,6 +140,8 @@ window.__TU_DATA.KEYS={de:["ä","ö","ü","ß","Ä","Ö","Ü"],fr:["é","è","ê
 })();
 // pausing, stopping and resuming a lesson
 (function(){const X={"de": {"pauseB": "Pause", "paused": "Lektion pausiert", "goOn": "Weitermachen", "stopSave": "Für heute beenden", "stopNote": "Dein Stand ist gespeichert. Beim nächsten Mal geht es genau hier weiter.", "contLesson": "Lektion fortsetzen", "restartL": "Von vorne beginnen", "stepOf": "Schritt {a} von {b}", "back": "Schön, dass du wieder da bist. Wir machen genau hier weiter."}, "fr": {"pauseB": "Pause", "paused": "Leçon en pause", "goOn": "Continuer", "stopSave": "Arrêter pour aujourd'hui", "stopNote": "Ta progression est enregistrée. La prochaine fois, tu reprends exactement ici.", "contLesson": "Reprendre la leçon", "restartL": "Recommencer au début", "stepOf": "Étape {a} sur {b}", "back": "Contente de te revoir. On reprend exactement ici."}, "pt": {"pauseB": "Pausa", "paused": "Lição em pausa", "goOn": "Continuar", "stopSave": "Parar por hoje", "stopNote": "O teu progresso fica guardado. Da próxima vez continuas exatamente aqui.", "contLesson": "Continuar a lição", "restartL": "Recomeçar do início", "stepOf": "Passo {a} de {b}", "back": "Que bom ver-te de novo. Continuamos exatamente aqui."}, "en": {"pauseB": "Pause", "paused": "Lesson paused", "goOn": "Continue", "stopSave": "Stop for today", "stopNote": "Your progress is saved. Next time you continue exactly here.", "contLesson": "Continue lesson", "restartL": "Start from the beginning", "stepOf": "Step {a} of {b}", "back": "Good to see you again. We'll continue right here."}};for(const l in X){const b=X[l].back;delete X[l].back;Object.assign(window.__TU_DATA.UI[l],X[l]);window.__TU_DATA.SAY[l].back=b}})();
+// the courses are this person's languages (the person is signed in with the app's profile)
+(function(){const X={"de": {"who": "Was willst du heute lernen?", "whoSub": "Für jede Sprache gibt es einen eigenen Kurs mit eigenem Niveau und Fortschritt.", "addP": "Weitere Sprache lernen", "setupT": "Was willst du lernen?", "delQ": "Diesen Kurs mit seinem ganzen Fortschritt löschen?", "switchP": "Andere Sprache", "edit": "Kurs anpassen", "otherLang": "Für eine weitere Sprache legst du einen neuen Kurs an.", "del": "Kurs löschen", "kid": "Kurs für ein Kind"}, "fr": {"who": "Que veux-tu apprendre aujourd'hui ?", "whoSub": "Chaque langue a son propre cours, avec son niveau et ses progrès.", "addP": "Apprendre une autre langue", "setupT": "Que veux-tu apprendre ?", "delQ": "Supprimer ce cours et tous ses progrès ?", "switchP": "Autre langue", "edit": "Modifier le cours", "otherLang": "Pour une autre langue, crée un nouveau cours.", "del": "Supprimer le cours", "kid": "Cours pour un enfant"}, "pt": {"who": "O que queres aprender hoje?", "whoSub": "Cada língua tem o seu próprio curso, com o seu nível e progresso.", "addP": "Aprender outra língua", "setupT": "O que queres aprender?", "delQ": "Apagar este curso e todo o seu progresso?", "switchP": "Outra língua", "edit": "Editar curso", "otherLang": "Para outra língua, cria um novo curso.", "del": "Apagar curso", "kid": "Curso para uma criança"}, "en": {"who": "What do you want to learn today?", "whoSub": "Every language has its own course, with its own level and progress.", "addP": "Learn another language", "setupT": "What do you want to learn?", "delQ": "Delete this course and all its progress?", "switchP": "Other language", "edit": "Edit course", "otherLang": "For another language, create a new course.", "del": "Delete course", "kid": "Course for a child"}};for(const l in X)Object.assign(window.__TU_DATA.UI[l],X[l])})();
 (function(){
 "use strict";
 if(window.TUTOR)return;
@@ -424,7 +426,7 @@ window.__TU_CORE={TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,es
 if(window.TUTOR)return;
 const C=window.__TU_CORE,D=window.__TU_DATA;
 const {TU,store,keep,P,t,va,unitTitle,mk,esc,pick,shuf,sleep,BASE,norm,words,matchAny,align,fold,faceLoad,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,micDenied,hasKey,ask,prepare,placePrompt,fixPlace,judgePrompt,SK,skillV,setLevel,srsDue,srsMark,$}=C;
-const {LANGS,LN,VARIANTS,LEVELS,UI,UNITS,KEYS}=D;
+const {LANGS,LN,VARIANTS,LEVELS,UI,UNITS,KEYS,SAY}=D;
 const body=()=>$("tuBody");
 const h=html=>{const b=body();b.innerHTML=html;try{const m=document.querySelector("main");if(m)m.scrollTop=0;window.scrollTo(0,0)}catch(e){}};
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -458,26 +460,32 @@ function bar(title){const p=P();if(title!==undefined)TU.title=title;$("tuTtl").t
 function prog(steps,i){const el=$("tuProg");if(!steps){el.hidden=true;return}el.hidden=false;el.innerHTML=steps.map((s,k)=>`<i class="${k<i?"done":k===i?"on":""}"></i>`).join("")}
 function go(screen,arg){stopSay();stopListen();TU.screen=screen;$("tuRoot").dataset.screen=screen;if(screen!=="lesson")prog(null);setSub("");({who:vWho,setup:vSetup,place:vPlace,home:vHome})[screen](arg)}
 function back(){const s=TU.screen;if(s==="who"){stopSay();try{showView("spielen")}catch(e){}return}
- if(s==="setup")return go(TU.edit&&TU.edit._from==="home"?"home":"who");if(s==="home")return go("who");
+ if(s==="setup"){if(TU.edit&&TU.edit._from==="home")return go("home");if(store().profiles.some(p=>p.setup))return go("who");stopSay();try{showView("spielen")}catch(e){}return}if(s==="home")return go("who");
  if(s==="lesson"&&TU.les)return window.__TU_MODES.stopLesson();
  TU.talk=null;go(P()&&P().setup?"home":"who")}
 
 /* ================= who is learning ================= */
 const hue=s=>{let x=0;for(const c of String(s))x=(x*31+c.charCodeAt(0))%360;return x};
-function vWho(){TU.P=null;TU.edit=null;const st=store();bar(UI.de.tutor);
- h(`<div><h1 class="tu-h1">${esc(UI.de.who)}</h1><p class="muted">${esc(UI.de.whoSub)}</p></div>
- <div class="tu-who">${st.profiles.map(p=>`<button class="card tu-p" data-id="${p.id}"><span class="tu-av" style="background:hsl(${hue(p.name)} 55% 46%)">${esc((p.name||"?").charAt(0).toUpperCase())}</span><span class="tu-pn"><b>${esc(p.name||"…")}</b><small>${p.setup?`${esc(cap(LN[p.from][p.from]))} → ${esc(cap(LN[p.from][p.to]))} · ${p.level}${p.streak>1?` · ${p.streak} ${esc(UI[p.from].streak)}`:""}`:esc(UI.de.setupT)}</small></span></button>`).join("")}
- <button class="card tu-p tu-add" id="tuAdd"><span class="tu-av">+</span><span class="tu-pn"><b>${esc(UI.de.addP)}</b></span></button></div>`);
- body().querySelectorAll(".tu-p[data-id]").forEach(b=>b.onclick=()=>{const p=st.profiles.find(x=>x.id===b.dataset.id);if(!p.setup){TU.edit=Object.assign({},p,{_id:p.id});return go("setup")}pickP(p)});
- $("tuAdd").onclick=()=>{TU.edit=Object.assign(mk("",false),{_new:true});go("setup")};
- if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say(UI.de.welcome1,"de")},600)}}
+// the person who is signed in to the app (family profile): the courses here are this person's languages
+const me=()=>{let c=null;try{c=typeof FAM!=="undefined"&&FAM.cur?FAM.cur():null}catch(e){}return{name:(c&&c.name)||(S.name&&S.name!=="Spieler"?S.name:""),kid:!(c&&c.role==="eltern"),known:!!(c&&c.name)}};
+function newCourse(from){const m=me(),st=store(),old=st.profiles.find(p=>p.setup);TU.edit=Object.assign(mk(m.name,m.kid),{_new:true,_from:from||"",from:old?old.from:"de"});if(old&&TU.edit.to===TU.edit.from)TU.edit.to=LANGS.find(l=>l!==TU.edit.from);go("setup")}
+function vWho(){TU.P=null;TU.edit=null;const st=store(),m=me(),ready=st.profiles.filter(p=>p.setup),lang=(ready[0]||{}).from||"de",L=UI[lang];bar(L.tutor);
+ // nothing chosen yet: straight to choosing the first language
+ if(!ready.length){const b=st.profiles[0];if(b){TU.edit=Object.assign({},b,{_id:b.id,_new:true,name:b.name||m.name,kid:m.known?m.kid:b.kid});return go("setup")}return newCourse()}
+ h(`<div><h1 class="tu-h1">${esc(L.who)}</h1><p class="muted">${esc(L.whoSub)}</p></div>
+ <div class="tu-who">${ready.map(p=>`<button class="card tu-p" data-id="${p.id}"><span class="tu-av" style="background:hsl(${hue(p.to+p.from)} 55% 46%)">${esc(p.to.toUpperCase())}</span><span class="tu-pn"><b>${esc(cap(LN[p.from][p.to]))}</b><small>${m.name&&p.name&&p.name.toLowerCase()!==m.name.toLowerCase()?esc(p.name)+" · ":""}${esc(UI[p.from].level)} ${p.level} · ${p.lessons||0} ${esc(UI[p.from].lessons)}${p.streak>1?` · ${p.streak} ${esc(UI[p.from].streak)}`:""}${p.next&&p.next.pos?` · ${esc(UI[p.from].contLesson)}`:""}</small></span></button>`).join("")}
+ <button class="card tu-p tu-add" id="tuAdd"><span class="tu-av">+</span><span class="tu-pn"><b>${esc(L.addP)}</b></span></button></div>`);
+ body().querySelectorAll(".tu-p[data-id]").forEach(b=>b.onclick=()=>pickP(st.profiles.find(x=>x.id===b.dataset.id)));
+ $("tuAdd").onclick=()=>newCourse();
+ if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say((m.name?SAY[lang].greet.replace("{n}",m.name)+" ":"")+L.who,lang)},600)}}
 function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");try{C.warmLines()}catch(e){}}
 
 /* ================= profile ================= */
-function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(L.setupT);
+function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e._new?L.setupT:L.edit);
  const chips=(k,opts,cur,dis)=>`<div class="tu-chips" data-k="${k}">${opts.map(([v,l])=>`<button class="tu-chip${String(v)===String(cur)?" on":""}" data-v="${esc(v)}"${dis?" disabled":""}>${esc(l)}</button>`).join("")}</div>`;
  const lvSel=e._lv!==undefined?e._lv:(e.lv0&&e.level==="A1"?0:LEVELS.indexOf(e.level)+1),vs=VARIANTS[e.to];
- h(`<div class="card tu-form"><label class="f">${esc(L.name)} <input id="tuName" value="${esc(e.name)}" maxlength="24" autocomplete="off"></label>
+ const who=me();if(!e.name&&who.name)e.name=who.name;
+ h(`<div class="card tu-form"><label class="f"${who.known?" hidden":""}>${esc(L.name)} <input id="tuName" value="${esc(e.name)}" maxlength="24" autocomplete="off"></label>
  <div><p class="eyebrow">${esc(L.iSpeak)}</p>${chips("from",LANGS.map(l=>[l,own(l)]),e.from,locked)}</div>
  <div><p class="eyebrow">${esc(L.iLearn)}</p>${chips("to",LANGS.filter(l=>l!==e.from).map(l=>[l,cap(LN[e.from][l])]),e.to,locked)}${locked?`<p class="muted tu-s">${esc(L.otherLang)}</p>`:""}</div>
  <div><p class="eyebrow">${esc(L.variant)}</p>${chips("va",vs,e.va||vs[0][0])}</div>
@@ -492,7 +500,7 @@ function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(L
  body().querySelectorAll("[data-k] button").forEach(b=>b.onclick=()=>{grab();const k=b.parentNode.dataset.k;let v=b.dataset.v;if(k==="mins"||k==="_lv")v=+v;if(k==="why"&&e.why===v)v="";e[k]=v;
   if(k==="from"&&e.to===e.from)e.to=LANGS.find(l=>l!==e.from&&l!=="de")||"de";if(k==="from"||k==="to")e.va="";vSetup()});
  $("tuCancel").onclick=back;
- $("tuSave").onclick=()=>{grab();if(!e.name){$("tuName").focus();return}const st=store();let p=st.profiles.find(x=>x.id===(e._id||e.id));const isNew=!p||!p.setup;if(!p){p=mk(e.name,e.kid);st.profiles.push(p)}
+ $("tuSave").onclick=()=>{grab();if(!e.name)e.name=me().name||"…";const st=store();let p=st.profiles.find(x=>x.id===(e._id||e.id));const isNew=!p||!p.setup;if(!p){p=mk(e.name,e.kid);st.profiles.push(p)}
   const lv=e._lv!==undefined?e._lv:lvSel,newLv=lv<=1?"A1":LEVELS[lv-1],pair=p.from+p.to;
   Object.assign(p,{name:e.name,kid:e.kid,from:e.from,to:e.to,va:e.va||VARIANTS[e.to][0][0],why:e.why,interests:e.interests,mins:e.mins,setup:true});
   if(isNew||pair!==p.from+p.to){setLevel(p,newLv);p.lv0=lv===0;p.unit=0}else if(e._lv!==undefined&&(newLv!==p.level||(lv===0)!==!!p.lv0)){setLevel(p,newLv);p.lv0=lv===0}
@@ -514,7 +522,7 @@ function vPlace(){const p=P();bar(t("placeT"));
 function wait(msg,sub){h(`<div class="card tu-center tu-wait"><div class="tu-spin"></div><p><b>${esc(msg)}</b></p>${sub?`<p class="muted">${esc(sub)}</p>`:""}</div>`);C.faceState("thinking")}
 
 /* ================= overview ================= */
-function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;bar(`${p.name} · ${cap(LN[p.from][p.to])} ${p.level}`);
+function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;{const m=me();bar(`${m.name&&p.name&&p.name.toLowerCase()!==m.name.toLowerCase()?p.name+" · ":""}${cap(LN[p.from][p.to])} · ${p.level}`)}
  const u=Math.min(7,p.unit),title=unitTitle(p,p.level,u);
  h(`<div class="card tu-today"><p class="eyebrow">${esc(t("today"))} · ${esc(fill(t("lessonOf"),{a:u+1,b:8}))} · ${p.level}</p><h2 class="tu-h2">${esc(title)}</h2>
   <div class="tu-path">${UNITS[p.level].map((x,i)=>`<i class="${i<p.unit?"done":i===u?"on":""}"></i>`).join("")}</div>
