@@ -136,3 +136,9 @@
  .tu-stage .tu-sub small,.tu-stage .tu-sub.long small{opacity:1;color:var(--muted);font-size:13.5px}
 }
 @media (prefers-reduced-motion:reduce){.tu-stage{transition:none}.tu-dot i,.tu-spin,.tu-mic.on{animation-duration:2.5s}}
+/* ---- Lena or Leo ---- */
+.tu-tsec{display:grid;gap:8px;margin-top:6px}
+.tu-tpick{display:flex;gap:10px}
+.tu-tp{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;min-height:60px;border:2px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-family:var(--display);font-size:17px;text-align:left}
+.tu-tp img{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:50% 30%;background:#b9bab6}
+.tu-tp.on{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 10%,var(--surface))}

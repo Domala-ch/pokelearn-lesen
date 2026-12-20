@@ -13,15 +13,24 @@ const BASE=new URL("tutor/",document.baseURI).href;
 
 /* ================= profiles ================= */
 const TU={screen:"who",P:null,les:null,talk:null,rev:null,edit:null,gen:{},greeted:{},busy:false};
-function mk(name,kid){return{id:uid(),name:name||"",kid:!!kid,from:"de",to:kid?"fr":"en",va:"",level:"A1",lv0:true,setup:false,placed:false,why:"",interests:"",mins:kid?10:15,unit:0,units:{},srs:[],errs:[],gr:[],sk:{},dial:0,rec:[],est:[],streak:0,last:"",lessons:0,next:null,slow:true,mute:false,day:{k:"",pts:0}}}
+// the language the app itself is set to (German, French or English): what a new learner most likely speaks
+const appL=()=>{try{const l=typeof I18N!=="undefined"?I18N.lang():"de";return UI[l]?l:"de"}catch(e){return"de"}};
+function mk(name,kid){const from=appL(),to=kid?(from==="fr"?"de":"fr"):(from==="en"?"de":"en");return{id:uid(),name:name||"",kid:!!kid,from,to,va:"",level:"A1",lv0:true,setup:false,placed:false,why:"",interests:"",mins:kid?10:15,unit:0,units:{},srs:[],errs:[],gr:[],sk:{},dial:0,rec:[],est:[],streak:0,last:"",lessons:0,next:null,slow:true,mute:false,day:{k:"",pts:0}}}
 function fixP(p){const d=mk();for(const k in d)if(p[k]===undefined)p[k]=d[k];return p}
 function store(){if(!S.tutor||!Array.isArray(S.tutor.profiles)){const has=S.name&&S.name!=="Spieler";S.tutor={v:1,cur:null,profiles:has?[mk(S.name,!(typeof FAM!=="undefined"&&FAM.role()==="eltern"))]:[]}}S.tutor.profiles.forEach(fixP);return S.tutor}
 const keep=()=>{try{save()}catch(e){}};
 const P=()=>TU.P;
-const t=k=>{const p=TU.edit||TU.P,l=UI[(p&&p.from)||"de"]||UI.de;return l[k]!==undefined?l[k]:UI.de[k]};
+/* ---- the tutors: a woman and a man. Each person chooses one (kept with that person's courses); the face, the voice,
+   the name in every text and the words a tutor uses about herself or himself follow the choice ---- */
+const TUTORS={lena:{id:"lena",name:"Lena",g:"f",voice:"F3",dir:"lena/",still:"lena.jpg",v:"4"},leo:{id:"leo",name:"Leo",g:"m",voice:"M4",dir:"leo/",still:"leo.jpg",v:"1"}};
+const tutorId=()=>{try{const s=S.tutor;return s&&TUTORS[s.who]?s.who:"lena"}catch(e){return"lena"}};
+const tutor=()=>TUTORS[tutorId()];
+// a text that depends on the tutor: {f, m} = said of a woman or of a man; {T} = the tutor's name
+const tx=v=>{const tu=tutor();if(v&&typeof v==="object"&&!Array.isArray(v)&&("f" in v||"m" in v))v=v[tu.g]!==undefined?v[tu.g]:v.f;return typeof v==="string"?v.replace(/\{T\}/g,tu.name):v};
+const t=k=>{const p=TU.edit||TU.P,l=UI[(p&&p.from)||appL()]||UI.de;return tx(l[k]!==undefined?l[k]:UI.de[k])};
 const lvI=p=>LEVELS.indexOf((p||P()).level);
 // texts that depend on a number ("1 Lektion", "2 Lektionen"; French counts 0 as one), labels before a colon, quotation marks
-const uiLang=()=>{const p=TU.edit||TU.P;return (p&&p.from)||"de"};
+const uiLang=()=>{const p=TU.edit||TU.P;return (p&&p.from)||appL()};
 const tnL=(l,k,n)=>{const f=(UI[l]||UI.de)[k];return String(f[(l==="fr"?n<2:n===1)?0:1]).replace("{n}",n)};
 const tn=(k,n)=>tnL(uiLang(),k,n);
 const lbl=k=>t(k)+(uiLang()==="fr"?"\u00a0:":":");
@@ -56,16 +65,21 @@ function align(expected,heard){const E=words(expected).map(fold),H=words(heard).
 
 /* ================= Lena's face ================= */
 let FACE=null,FMOD=null,faceP=null;
-function faceLoad(){if(faceP)return faceP;const cv=$("tuCanvas");if(!cv)return Promise.resolve(null);
- faceP=(async()=>{try{const m=await import(BASE+"face.js?v=4");const f=new m.TutorFace(cv);await f.load(BASE+"lena/?v=4");FACE=f;FMOD=m;const st=$("tuStage");if(st)st.classList.add("live");try{new ResizeObserver(()=>{if(FACE)FACE.resize()}).observe(cv)}catch(e){}return f}catch(e){FACE=null;return null}})();
+let faceOf="",faceRO=null;
+function faceLoad(){const tu=tutor();if(faceP&&faceOf===tu.id)return faceP;const cv=$("tuCanvas");if(!cv)return Promise.resolve(null);
+ if(FACE){try{FACE.dispose()}catch(e){}FACE=null;const st=$("tuStage");if(st)st.classList.remove("live")}faceOf=tu.id;
+ const mine=faceP=(async()=>{try{const m=await import(BASE+"face.js?v=4");const f=new m.TutorFace(cv);await f.load(BASE+tu.dir+"?v="+tu.v);if(faceP!==mine){f.dispose();return null}FACE=f;FMOD=m;const st=$("tuStage");if(st)st.classList.add("live");
+   if(!faceRO){try{faceRO=new ResizeObserver(()=>{if(FACE)FACE.resize()});faceRO.observe(cv)}catch(e){}}return f}catch(e){if(faceP===mine)FACE=null;return null}})();
  return faceP}
+// the learner picks the other tutor: face, still picture, voice and prepared sentences change at once
+function setTutor(id){if(!TUTORS[id]||id===tutorId())return false;stopSay();store().who=id;keep();READY.clear();const im=document.querySelector("#tuStage .tu-still");if(im)im.src=BASE+TUTORS[id].still+"?v="+TUTORS[id].v;faceLoad();return true}
 function faceState(s){if(FACE)FACE.setState(s);const el=$("tuStage");if(el)el.dataset.state=s}
 window.addEventListener("resize",()=>{if(FACE)FACE.resize()});
 document.addEventListener("visibilitychange",()=>{if(FACE)FACE.pause(document.visibilityState!=="visible"||!viewOn())});
 const viewOn=()=>{const v=$("v-tutor");return !!(v&&v.classList.contains("on"))};
 
-/* ================= Lena's voice: the PokeLearn voice on the device (same model as the dictations), always the woman's voice ================= */
-const VOICE="F3",PAD=.12;
+/* ================= the tutor's voice: the PokeLearn voice on the device (same model as the dictations) – a woman's voice for Lena, a man's for Leo ================= */
+const PAD=.12;
 let sayTok=0,curCtl=null;
 const liveOK=()=>{try{return typeof LIVE!=="undefined"&&LIVE.ok()}catch(e){return false}};
 function speed(p){p=p||P()||{};const i=Math.max(0,LEVELS.indexOf(p.level));return p.slow===false?(i<=0?.92:1):(i<=0?.82:i===1?.88:.95)}
@@ -76,7 +90,8 @@ const splitSay=text=>{const out=[];String(text).replace(/\s+/g," ").trim().split
 function fakePcm(text,rate){const sr=1000,dur=Math.max(.5,text.length/(15*(rate||1))),a=new Float32Array(Math.floor(dur*sr));for(let i=0;i<a.length;i++){const s=i/sr;a[i]=(.06+.05*Math.sin(s*31)+.03*Math.sin(s*77))*(Math.sin(s*Math.PI*2*4.2)>-.6?1:.05)}return{a,sr,dur}}
 function devVoice(lang,code){try{const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));if(!vs.length)return null;
   const fem=/female|frau|femme|mulher|anna|petra|audrey|amelie|amélie|marie|joana|catarina|luciana|fernanda|samantha|serena|kate|karen|moira|helena|sara|ellen|flo|sandy|shelley|google/i,c=code.toLowerCase();
-  return vs.find(v=>v.lang.toLowerCase()===c&&fem.test(v.name))||vs.find(v=>fem.test(v.name))||vs.find(v=>v.lang.toLowerCase()===c)||vs[0]}catch(e){return null}}
+  const mal=/\bmale|mann|homme|homem|markus|yannick|viktor|martin|thomas|jacques|daniel|nicolas|joaquim|felipe|luciano|diogo|aaron|arthur|gordon|oliver|fred|alex|tom\b|reed|rocko|eddy|grandpa/i,want=tutor().g==="m"?v=>mal.test(v.name)&&!fem.test(v.name):v=>fem.test(v.name);
+  return vs.find(v=>v.lang.toLowerCase()===c&&want(v))||vs.find(want)||vs.find(v=>v.lang.toLowerCase()===c)||vs[0]}catch(e){return null}}
 function devSpeak(text,lang,code,rate){return new Promise(res=>{try{if(!("speechSynthesis" in window))return res("none");const u=new SpeechSynthesisUtterance(text);const v=devVoice(lang,code);if(v)u.voice=v;u.lang=v?v.lang:code;u.rate=rate;let done=false;const fin=r=>{if(done)return;done=true;clearTimeout(to);res(r)};u.onend=()=>fin("ok");u.onerror=()=>fin("err");const to=setTimeout(()=>fin("ok"),window.__TU_FAST?30:text.length*120/rate+4000);speechSynthesis.speak(u)}catch(e){res("err")}})}
 const codeOf=(lang,p)=>{p=p||P()||{};const m=SRCODE[lang]||{};return m[lang===p.to?va(p):Object.keys(m)[0]]||Object.values(m)[0]||lang};
 /* ---- a natural flow of speech ----
@@ -87,12 +102,12 @@ const codeOf=(lang,p)=>{p=p||P()||{};const m=SRCODE[lang]||{};return m[lang===p.
 function flow(text){const out=[];for(const s of splitSay(text)){if(s.length>46){const m=[...s.matchAll(/[,;:–—]\s+/g)].map(x=>x.index+x[0].length).filter(k=>k>=14&&s.length-k>=14);
    if(m.length){const mid=s.length/2,k=m.reduce((a,b)=>Math.abs(b-mid)<Math.abs(a-mid)?b:a);out.push(s.slice(0,k).trim(),s.slice(k).trim());continue}}out.push(s)}return out}
 const READY=new Map();
-function prep(text,lang){const sp=speed(),k=lang+"|"+sp+"|"+text;let e=READY.get(k);if(e)return e;e={done:false,a:null};
- e.pr=LIVE.synth(text,lang,sp,VOICE).then(async a=>{if(!a||!a.length){READY.delete(k);return null}const sr=a.sr||24000;let fx=a;try{fx=await voiceFx(a,sr)}catch(x){}e.a={raw:a,fx,sr};e.done=true;return e.a},()=>{READY.delete(k);return null});
+function prep(text,lang){const sp=speed(),vo=tutor().voice,k=lang+"|"+vo+"|"+sp+"|"+text;let e=READY.get(k);if(e)return e;e={done:false,a:null};
+ e.pr=LIVE.synth(text,lang,sp,vo).then(async a=>{if(!a||!a.length){READY.delete(k);return null}const sr=a.sr||24000;let fx=a;try{fx=await voiceFx(a,sr)}catch(x){}e.a={raw:a,fx,sr};e.done=true;return e.a},()=>{READY.delete(k);return null});
  READY.set(k,e);if(READY.size>24)READY.delete(READY.keys().next().value);return e}
 // prepare sentences ahead so Lena answers without a pause; with now=true they are made ready to play at once
-function warm(texts,lang,prio,now){try{if(!liveOK()||!texts||(P()||{}).mute)return;const L=texts.filter(Boolean).flatMap(flow);if(!L.length)return;if(now)L.forEach(s=>prep(s,lang));else LIVE.warm(L,lang,speed(),prio||1,VOICE)}catch(e){}}
-function warmLines(){const p=P();if(!p)return;const useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from,L=[];for(const k of ["listen","check","words","grammar","practice","shadow","talk","good","almost","bye","back"]){const v=sayOf(lang,p)[k];(Array.isArray(v)?v:[v]).forEach(x=>L.push(String(x).replace("{n}",p.name)))}warm(L,lang,.4)}
+function warm(texts,lang,prio,now){try{if(!liveOK()||!texts||(P()||{}).mute)return;const L=texts.filter(Boolean).flatMap(flow);if(!L.length)return;if(now)L.forEach(s=>prep(s,lang));else LIVE.warm(L,lang,speed(),prio||1,tutor().voice)}catch(e){}}
+function warmLines(){const p=P();if(!p)return;const useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from,L=[];for(const k of ["listen","check","words","grammar","practice","shadow","talk","good","almost","bye","back"]){const v=tx(sayOf(lang,p)[k]);(Array.isArray(v)?v:[v]).forEach(x=>L.push(String(x).replace("{n}",p.name)))}warm(L,lang,.4)}
 // while the voice model loads the first time, show how far it is
 let vloadT=0;function voiceWatch(){if(vloadT)return;vloadT=setInterval(()=>{const el=$("tuVload");if(!el||!viewOn()){clearInterval(vloadT);vloadT=0;return}let st="";try{st=LIVE.stage()||""}catch(e){}const on=/lädt|compile|espeak/.test(st);el.hidden=!on;if(on)el.textContent=t("loadingVoice")+(/\d/.test(st)?" "+st.replace(/[^\d %]/g,"").trim():"")},700)}
 // say(text, lang, {tr, sub:false, next}) – resolves when she has finished ("ok") or was interrupted ("stopped")
@@ -119,8 +134,8 @@ async function say(text,lang,o){o=o||{};text=String(text||"").trim();if(!text)re
 async function sayDev(text,lang,code,sp,tok){const f=fakePcm(text,sp),t0=performance.now();if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(text,lang,f.a,f.sr),()=>(performance.now()-t0)/1000-.15)}catch(e){}}faceState("speaking");
  await devSpeak(text,lang,code,sp);if(tok!==sayTok)return"stopped";if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
 // Lena's fixed lines: in the learner's own language at A1, in the new language from A2 (with the translation below)
-function line(key){const p=P(),useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from;let s=sayOf(lang,p)[key];if(Array.isArray(s))s=pick(s);s=String(s).replace("{n}",p.name);
- let tr="";if(useTo){let x=SAY[p.from][key];if(Array.isArray(x))x=x[0];tr=String(x).replace("{n}",p.name)}return{text:s,lang,tr}}
+function line(key){const p=P(),useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from;let s=tx(sayOf(lang,p)[key]);if(Array.isArray(s))s=pick(s);s=String(s).replace("{n}",p.name);
+ let tr="";if(useTo){let x=tx(SAY[p.from][key]);if(Array.isArray(x))x=x[0];tr=String(x).replace("{n}",p.name)}return{text:s,lang,tr}}
 const sayLine=key=>{const l=line(key);return say(l.text,l.lang,{tr:l.tr})};
 
 /* ================= listening: the device's speech recognition, one turn at a time =================
@@ -189,6 +204,7 @@ const WLEN={A1:[8,"2–3 short sentences"],A2:[20,"4–5 sentences"],B1:[45,"a s
 // the learner's own language as this app writes it, and how the learner is addressed
 const NAT={de:"German as it is written in Switzerland (always ss, never ß; quotation marks « »)",fr:"French",pt:"Portuguese (European spelling)",en:"English (British spelling)"};
 const DU={de:"du",fr:"tu",pt:"tu",en:"you"};
+const TN=()=>tutor().name,TW=()=>tutor().g==="m"?"a man":"a woman";
 const who=p=>`${p.name}, ${p.kid?"a child of about 11–13 in Switzerland":"an adult"}; native language ${LNEN[p.from]}; learning ${VARN[p.to][va(p)]}; CEFR level ${p.level}${p.lv0&&p.level==="A1"?" (complete beginner)":""}${p.why?"; learns for: "+p.why:""}${p.interests?"; interests: "+p.interests:""}`;
 const state=p=>{const sk=SK.map(k=>skillV(p,k)===null?"":SKEN[k]+" "+Math.round(skillV(p,k)*100)+"%").filter(Boolean).join(", "),w=weakest(p);
  return `ADAPTATION: ${DIAL[String(p.dial)]}${sk?` Success so far: ${sk}.`:""}${w?` Weakest area: ${SKEN[w]} – give it extra, well-supported practice in this lesson.`:""}`};
@@ -209,6 +225,7 @@ ${state(p)}
 ${known?`Words already met (reuse some naturally, do not present them as new): ${known}.`:""}
 ${weak?`Earlier mistakes to recycle gently inside the exercises: ${weak}.`:""}
 PRINCIPLES: understandable input slightly above the learner's level; high-frequency words; every dialogue line must be reusable in real life; exactly one grammar point, explained briefly and concretely with a clear pattern, contrasted with ${ui} where that helps; the exercises practise what the dialogue and the grammar introduced, going from recognising to producing; the level is ${lv}: ${LVRULE[lv]}. ${p.kid?"Topics, names and humour a 12-year-old enjoys; nothing about romance, alcohol, violence or frightening things.":"Adult everyday, travel and work situations."} The same people with the same names appear throughout the lesson.
+THE TUTOR who speaks with the learner is called ${TN()} and is ${TW()}: in the role-play the tutor plays ${tutor().g==="m"?"a male":"a female"} character, and the tutor's lines (the opener) use the forms ${TW()} uses; where a text mentions the tutor, it says ${TN()}.
 ${QUAL(p)}
 Explanations, translations, questions about the text, hints and reasons are written in ${ui}. The material to learn is written in ${tg}.
 Return JSON in exactly this shape (no markdown, no comments):
@@ -246,7 +263,7 @@ function fixLesson(j){if(!j||typeof j!=="object")return null;
   grammar:{title:S_(g.title),explain:S_(g.explain),pattern:A_(g.pattern).map(r=>A_(r).map(S_).slice(0,3)).filter(r=>r.length>=2&&r[0]).slice(0,7),examples:A_(g.examples).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t),tip:S_(g.tip)},
   exercises:fixEx(j.exercises),write:{task:S_(w.task),model:S_(w.model)},shadow:A_(j.shadow).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t).slice(0,4),
   roleplay:{scene:S_(rp.scene),goals:A_(rp.goals).map(S_).filter(Boolean),phrases:A_(rp.phrases).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t),opener:S_(rp.opener)}};
- if(j.chk&&typeof j.chk==="object")L.chk=j.chk;
+ if(j.chk&&typeof j.chk==="object")L.chk=j.chk;if(typeof j.tu==="string")L.tu=j.tu;
  return L.dialogue.lines.length>=3&&L.exercises.length>=3&&L.vocab.length>=3?L:null}
 // rules that need no second opinion (see natT and tgT above): applied to every text Claude wrote for a lesson or an exercise
 function lintLesson(p,L){const n=s=>natT(p,s),g=s=>tgT(p,s),pair=x=>({t:g(x.t),n:n(x.n)});
@@ -257,7 +274,7 @@ function lintLesson(p,L){const n=s=>natT(p,s),g=s=>tgT(p,s),pair=x=>({t:g(x.t),n
  return Object.assign(out,{title:n(L.title).replace(/[.:]$/,""),goal,dialogue:{scene:n(L.dialogue.scene),lines:L.dialogue.lines.map(x=>({who:tidy(x.who),t:g(x.t),n:n(x.n)}))},
   check:L.check.map(x=>Object.assign({},x,{q:n(x.q),opts:x.opts.map(n)})),vocab:L.vocab.map(x=>({t:g(x.t),n:n(x.n),ex:g(x.ex)})),
   grammar:{title:n(G.title),explain:n(G.explain),pattern:G.pattern.map(r=>r.map(c=>mixT(p,c))),examples:G.examples.map(pair),tip:n(G.tip)},
-  write:{task:n(L.write.task),model:g(L.write.model)},shadow:L.shadow.map(pair),roleplay:{scene:n(R.scene),goals:R.goals.map(n),phrases:R.phrases.map(pair),opener:g(R.opener)},chk:L.chk})}
+  write:{task:n(L.write.task),model:g(L.write.model)},shadow:L.shadow.map(pair),roleplay:{scene:n(R.scene),goals:R.goals.map(n),phrases:R.phrases.map(pair),opener:g(R.opener)},chk:L.chk,tu:L.tu})}
 
 /* ---- the second check ----
    Whatever Claude writes for learning – a lesson, a placement test, a set of exercises – is proofread by a second pass before the
@@ -304,14 +321,15 @@ function applyChanges(raw,changes){const del=[];let n=0;
 async function secondCheck(p,raw,kind){const j=await ask(reviewPrompt(p,raw,kind),{maxTokens:6000});if(!j||!Array.isArray(j.changes))throw bad();return applyChanges(raw,j.changes)}
 // one lesson is always being prepared ahead; the same request is never sent twice. A lesson is written, tidied by rule, proofread
 // by the second pass and tidied again – only then is it offered. les.chk records the check (n = how many corrections it made).
-function prepare(p){const key=lessonKey(p)+":"+p.dial,have=p.next&&p.next.key===key&&p.next.les;if(have&&(have.chk||p.next.pos))return Promise.resolve(have);if(TU.gen[p.id]&&TU.gen[p.id].key===key)return TU.gen[p.id].pr;
- const g={key,phase:"write",note:null},phase=x=>{g.phase=x;try{if(g.note)g.note(x)}catch(e){}},kept=TU.draft&&TU.draft.id===p.id&&TU.draft.key===key?TU.draft.les:null;
+const lessonFits=p=>{const n=p.next,L=n&&n.les;return !!(L&&(n.pos||(L.chk&&(L.tu||"lena")===tutorId())))};
+function prepare(p){const tu=tutorId(),key=lessonKey(p)+":"+p.dial,gk=key+"|"+tu;let have=p.next&&p.next.key===key&&p.next.les;if(have&&lessonFits(p))return Promise.resolve(have);if(have&&(have.tu||"lena")!==tu)have=null;if(TU.gen[p.id]&&TU.gen[p.id].key===gk)return TU.gen[p.id].pr;
+ const g={key:gk,phase:"write",note:null},phase=x=>{g.phase=x;try{if(g.note)g.note(x)}catch(e){}},kept=TU.draft&&TU.draft.id===p.id&&TU.draft.key===gk?TU.draft.les:null;
  g.pr=(async()=>{let last,draft=have||kept||null;
   for(let i=0;i<3;i++){try{
-    if(!draft){phase("write");draft=fixLesson(await ask(lessonPrompt(p),{maxTokens:8000}));if(draft)draft=fixLesson(toRaw(lintLesson(p,draft)));if(!draft){last=bad();continue}TU.draft={id:p.id,key,les:draft}}
+    if(!draft){phase("write");draft=fixLesson(await ask(lessonPrompt(p),{maxTokens:8000}));if(draft)draft=fixLesson(toRaw(lintLesson(p,draft)));if(!draft){last=bad();continue}TU.draft={id:p.id,key:gk,les:draft}}
     phase("check");const raw=toRaw(draft),n=await secondCheck(p,raw,"lesson");let L=fixLesson(raw);if(L)L=fixLesson(toRaw(lintLesson(p,L)));
     if(!L){draft=null;TU.draft=null;last=bad();continue}                     // the check took too much away: a new lesson is written
-    L.chk={n,at:Date.now()};TU.draft=null;p.next={key,les:L,at:Date.now()};keep();return L}
+    L.chk={n,at:Date.now()};L.tu=tu;TU.draft=null;p.next={key,les:L,at:Date.now()};keep();return L}
    catch(e){last=e;if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}
   throw last||bad()})();
  TU.gen[p.id]=g;g.pr.then(()=>{},()=>{}).then(()=>{if(TU.gen[p.id]===g)delete TU.gen[p.id]});return g.pr}
@@ -327,7 +345,7 @@ const placeItems=j=>fixEx(A_(j&&j.items).map(x=>Object.assign({},x,{type:"mc"}))
 function placeBy(items){const by={};A_(items).filter(x=>LEVELS.includes(x.lv)).forEach(x=>(by[x.lv]=by[x.lv]||[]).push(x));return LEVELS.every(l=>(by[l]||[]).length>=2)?by:null}
 /* ---- writing: a short text, corrected and explained ---- */
 function writePrompt(p,task,text){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)];
- return `You are Lena, a kind and exact ${tg} teacher. Correct this short text by ${who(p)}.
+ return `You are ${TN()}, a kind and exact ${tg} teacher. Correct this short text by ${who(p)}.
 TASK (given in ${ui}): ${task}
 THE LEARNER WROTE: """${text}"""
 Correct into natural ${vn}, changing as little as possible and keeping the learner's ideas and level. List every real error (spelling including accents and capital letters, grammar, word order, word choice); do not list matters of taste, and never mark something as wrong that is correct ${vn}. Explanations in ${ui} – correct ${NAT[p.from]}, addressing the learner as «${DU[p.from]}» – short and concrete, naming the rule. Praise something specific the learner did well (effort, a good structure, a good word), never talent.
@@ -347,8 +365,8 @@ Return JSON only: {"exercises":[ ... 8 items ... ]}`}
 
 /* ---- conversation ---- */
 function turnPrompt(p,k){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],lv=p.level;
- const hist=k.hist.map(h=>(h.who==="t"?"Lena: ":p.name+": ")+h.text).join("\n")||"(nothing yet – you start)";
- return `You are Lena, a warm, patient ${tg} tutor in a spoken conversation with ${who(p)}.
+ const hist=k.hist.map(h=>(h.who==="t"?TN()+": ":p.name+": ")+h.text).join("\n")||"(nothing yet – you start)";
+ return `You are ${TN()} (${TW()}), a warm, patient ${tg} tutor in a spoken conversation with ${who(p)}. Where ${tg} marks whether the speaker is a man or a woman, you speak as ${TW()}.
 ${k.mode==="role"?`ROLE-PLAY: ${k.scene}\nWhat the learner should manage: ${k.goals.join("; ")}.${k.phrases.length?"\nPhrases from today's lesson: "+k.phrases.map(x=>x.t).join(" | "):""}`:`FREE CONVERSATION about: ${k.topic}. Be curious about the learner's own life and opinions.`}
 HOW YOU SPEAK: only ${vn} – flawless, as a native speaker says it, never forms of another variety; at ${lv}: ${LVRULE[lv]}. One or two short sentences, then exactly one question or prompt that keeps the learner talking. React to the content of what the learner said first (you are a person, not a marking machine). ${k.mode==="role"?"Stay in your role.":""}
 ${copeNote(k)}
@@ -358,8 +376,8 @@ CONVERSATION SO FAR:
 ${hist}
 Return JSON only: {"reply":"<${tg}>","tr":"<the exact translation of reply into ${NAT[p.from]}>","fix":null or {"better":"<the learner's last sentence in correct ${tg}>","why":"<${ui}, at most 14 words>"},"hint":"<what the learner could answer next: one correct ${tg} sentence of 3–8 words at ${lv}>","cope":"<how the learner coped in the last message: hard|ok|easy>","done":false}`}
 function feedbackPrompt(p,k){const ui=LNEN[p.from],tg=LNEN[p.to];
- return `You are Lena, a ${tg} tutor. Give ${who(p)} feedback on this conversation. Be specific and kind; praise effort, strategies and concrete things said, never talent. Everything in ${ui} is correct ${NAT[p.from]} and addresses the learner as «${DU[p.from]}»; every ${tg} form you give is correct ${VARN[p.to][va(p)]}.
-CONVERSATION:\n${k.hist.map(h=>(h.who==="t"?"Lena: ":p.name+": ")+h.text).join("\n")}
+ return `You are ${TN()} (${TW()}), a ${tg} tutor. Give ${who(p)} feedback on this conversation. Be specific and kind; praise effort, strategies and concrete things said, never talent. Everything in ${ui} is correct ${NAT[p.from]} and addresses the learner as «${DU[p.from]}»; every ${tg} form you give is correct ${VARN[p.to][va(p)]}.
+CONVERSATION:\n${k.hist.map(h=>(h.who==="t"?TN()+": ":p.name+": ")+h.text).join("\n")}
 Return JSON only: {"msg":"<one warm sentence in ${ui}>","strong":["<${ui}: a concrete thing that went well>","<${ui}>"],"focus":[{"said":"<what the learner said>","better":"<correct ${tg}>","why":"<${ui}, short>"}],"phrases":[{"t":"<useful ${tg} phrase for next time>","n":"<${ui}>"}],"cefr":"<A1|A2|B1|B2: the speaking level shown>"}
 At most 2 items in "focus" (only real errors; empty list if none) and at most 3 in "phrases".`}
 function judgePrompt(p,x,ans){const ui=LNEN[p.from],tg=LNEN[p.to];
@@ -380,7 +398,7 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 // points for the savings goal: only for a child's profile, with a daily ceiling
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
-window.__TU_CORE={tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
+window.__TU_CORE={appL,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
  faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
  placePrompt,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();

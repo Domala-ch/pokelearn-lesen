@@ -3,7 +3,7 @@ const {chromium}=require("playwright");
 (async()=>{const b=await chromium.launch({args:["--disable-dev-shm-usage"]});let pass=0,fail=0;const T=(n,ok,x)=>{ok?pass++:fail++;console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""))};
 for(const scheme of ["light","dark"]){
 const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,colorScheme:scheme,acceptDownloads:true});
-await ctx.addInitScript(()=>{if(!localStorage.getItem("lernquest.v1"))localStorage.setItem("lernquest.v1",JSON.stringify({name:"Dario",grade:6,gradeSet:true,region:"ost",deck:[],wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234",recOn:true}))});
+await ctx.addInitScript(()=>{if(!localStorage.getItem("lernquest.v1"))localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",deck:[],wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234",recOn:true}))});
 const p=await ctx.newPage();p.on("pageerror",e=>console.log("PAGEERR",e.message));await p.route("**/fonts.googleapis.com/**",r=>r.abort());await p.route("**/ohr/**",r=>r.abort());
 await p.goto("http://localhost:8770/index.html");await p.waitForTimeout(1300);await p.evaluate(()=>{const e=document.getElementById("standSheet");if(e)e.remove()});
 await p.evaluate(async()=>{for(const [i,who,title,stops] of [[1,"kind","Mit Kompass und Karte durch den Wald",3],[2,"erw","Der Igel im Garten",0]]){const n=16000*(40+i*20),id="rt"+i;

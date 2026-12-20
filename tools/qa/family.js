@@ -81,7 +81,7 @@ await d4.locator("#famBtn").click();await d4.locator("#famNew").click();await d4
 T("a parent profile cannot be made with 1234 from a child's new profile",await d4.locator("#famErr").isVisible());
 await d4.fill("#famEP","4821");await d4.re(()=>d4.locator("#famMake").click());await d4.waitForTimeout(1300);
 T("a parent's own profile is not asked for a school class",(await d4.st()).cur==="Papa"&&await d4.locator("#gradeSheet").count()===0);
-await d4.locator('nav [data-view="eltern"]').click();await pinPad(d4,"4821");await d4.locator("summary",{hasText:"Name, Tagesziel und PIN"}).click();await d4.waitForSelector("#sPin");const lab=await d4.evaluate(()=>document.getElementById("sPin").closest("label").innerText);
+await d4.locator('nav [data-view="eltern"]').click();await pinPad(d4,"4821");await d4.locator("summary",{hasText:"Name, Sprache, Tagesziel und PIN"}).click();await d4.waitForSelector("#sPin");const lab=await d4.evaluate(()=>document.getElementById("sPin").closest("label").innerText);
 T("the settings say that the PIN is the family's",/Eltern-PIN/.test(lab)&&/ganze Familie/.test(lab),lab.replace(/\n/g," "));
 await d4.fill("#sPin","9753");await d4.locator("#sSave").click();await d4.evaluate(async()=>{await SYNC.push();await new Promise(r=>setTimeout(r,300))});
 T("the PIN travels with the family list",JSON.parse(G.files["pokelearn-family.json"]||"{}").epin==="9753",(G.files["pokelearn-family.json"]||"").slice(0,80));

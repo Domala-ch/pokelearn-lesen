@@ -1,5 +1,5 @@
 /* PokeLearn – Sprachtutorin «Lena». Built from tutor/src – change the sources there, then run tutor/src/build.sh. */
-(function(){if(document.getElementById("tuCss"))return;const s=document.createElement("style");s.id="tuCss";s.textContent="#v-tutor .tu{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere;--tu-ok:var(--good,#1f9d6b);--tu-no:var(--bad,#d9534f)}#v-tutor .tu p{margin:0}.tu-top{display:flex;align-items:center;gap:8px}.tu-ttl{flex:1;min-width:0;font-family:var(--display);font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tu-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);font-weight:700;font-size:13px}.tu-ic.off{color:var(--muted)}.tu-ic.on{color:var(--teal);border-color:var(--teal)}.tu-stage{position:relative;z-index:4;height:min(33vh,290px);min-height:180px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:height .25s;background:#b9bab6}.tu-stage::after{content:\"\";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;background:radial-gradient(120% 100% at 50% 40%,rgba(0,0,0,0) 62%,rgba(18,20,26,.22) 100%)}.tu-dot,.tu-vload,.tu-sub{z-index:2}.tu[data-screen=lesson] .tu-stage,.tu[data-screen=talk] .tu-stage{position:sticky;top:-10px;height:min(27vh,230px);min-height:170px}.tu[data-screen=setup] .tu-stage{height:min(22vh,180px);min-height:140px}#v-tutor .tu.typing .tu-stage{height:118px;min-height:118px}.tu-stage canvas,.tu-still{position:absolute;inset:0;width:100%;height:100%;display:block}.tu-still{object-fit:cover;object-position:50% 18%;transition:opacity .5s}.tu-stage canvas{opacity:0;transition:opacity .5s}.tu-stage.live canvas{opacity:1}.tu-stage.live .tu-still{opacity:0}.tu-dot{position:absolute;top:10px;left:10px;display:none;gap:4px;padding:7px 9px;border-radius:99px;background:rgba(20,28,38,.6)}.tu-dot i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.5;animation:tuDot 1s infinite}.tu-dot i:nth-child(2){animation-delay:.15s}.tu-dot i:nth-child(3){animation-delay:.3s}.tu-stage[data-state=thinking] .tu-dot{display:flex}.tu-stage[data-state=listening] .tu-dot{display:flex;background:rgba(217,83,79,.9)}@keyframes tuDot{0%,100%{opacity:.35;transform:none}40%{opacity:1;transform:translateY(-2px)}}.tu-vload{position:absolute;top:10px;right:10px;font-size:12px;padding:5px 9px;border-radius:99px;background:rgba(20,28,38,.6);color:#fff}.tu-sub{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(20,28,38,.74);color:#fff;border-radius:14px;padding:8px 12px;font-size:15px;line-height:1.35;max-height:48%;overflow:auto;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.tu-sub small{display:block;opacity:.82;font-size:12.5px;margin-top:2px}.tu-prog{display:flex;gap:4px}.tu-prog i{flex:1;height:5px;border-radius:99px;background:var(--line)}.tu-prog i.done{background:var(--teal)}.tu-prog i.on{background:var(--accent)}.tu-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-height:120px}#v-tutor .tu>*,.tu-body>*{min-width:0;max-width:100%}.tu-h1{font-size:26px}.tu-h2{font-size:21px;line-height:1.2}.tu-s{font-size:13px}.tu-center{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;justify-items:center;text-align:center}.tu-center .row{justify-content:center;flex-wrap:wrap}.tu-wrap{flex-wrap:wrap}.tu-who{display:grid;gap:10px}.tu-p{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px}.tu-av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:var(--display);font-weight:600;font-size:21px;background:var(--muted)}.tu-pn{display:grid;min-width:0}.tu-pn b{font-size:17px}.tu-pn small{color:var(--muted);font-size:13px}.tu-add{border-style:dashed;background:transparent;box-shadow:none}.tu-add .tu-av{background:var(--surface-2);color:var(--ink)}.tu-form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.tu-form .f{display:grid;gap:4px}.tu-chips,.tu-phr,.tu-pool,.tu-line{display:flex;flex-wrap:wrap;gap:8px}.tu-chip{max-width:100%;white-space:normal;text-align:left;padding:8px 13px;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px}.tu-chip.on{border-color:var(--teal);background:var(--teal);color:#fff}.tu-chip:disabled{opacity:.55}.tu-lv,.tu-opts{display:grid;gap:8px}#v-tutor .opt{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;font-weight:500}#v-tutor .opt b{color:var(--teal);margin-right:6px}.tu-lv .opt{font-weight:500}#v-tutor .opt.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}#v-tutor .opt.good{border-color:var(--tu-ok);background:color-mix(in srgb,var(--tu-ok) 14%,var(--surface))}#v-tutor .opt.bad{border-color:var(--tu-no);background:color-mix(in srgb,var(--tu-no) 12%,var(--surface))}#v-tutor .opt.tu-dk{color:var(--muted);border-style:dashed;text-align:center}.tu-check{display:flex;gap:10px;align-items:flex-start}.tu-check input{width:22px;height:22px;margin-top:2px}.tu-check small{display:block;color:var(--muted);font-size:13px}.tu-del{justify-self:start;color:var(--tu-no)}.tu-lvbig{font-family:var(--display);font-size:54px;font-weight:700;color:var(--teal);line-height:1}.tu-spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--teal);animation:tuSpin .9s linear infinite;flex:none}@keyframes tuSpin{to{transform:rotate(360deg)}}.tu-today{display:grid;gap:8px}.tu-path{display:flex;gap:5px}.tu-path i{flex:1;height:8px;border-radius:99px;background:var(--line)}.tu-path i.done{background:var(--teal)}.tu-path i.on{background:var(--accent)}.tu-start{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;font-size:17px;padding:14px}.tu-prep{display:flex;gap:12px;align-items:center}.tu-prep small{display:block;color:var(--muted);font-size:13px}.tu-warn{color:var(--tu-no);font-size:14px}.tu-warnc{color:var(--tu-no)!important;font-weight:600}.tu-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.tu-m{position:relative;display:grid;gap:4px;justify-items:center;padding:12px 4px;color:var(--ink)}.tu-m b{font-size:13px;font-weight:600}.tu-m svg{color:var(--teal)}.tu-badge{position:absolute;top:6px;right:6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}.tu-skills{display:grid;gap:8px}.tu-lvrow{display:flex;gap:6px}.tu-lvrow span{flex:1;text-align:center;padding:5px 0;border-radius:10px;background:var(--surface-2);color:var(--muted);font-weight:700;font-size:13px}.tu-lvrow .done{background:color-mix(in srgb,var(--teal) 22%,var(--surface));color:var(--ink)}.tu-lvrow .on{background:var(--teal);color:#fff}.tu-sk{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;font-size:14px}.tu-sk small{color:var(--muted);text-align:right;font-size:12.5px}.tu-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.tu-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--teal),var(--indigo))}.tu-links{justify-content:center}.tu-count{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--muted)}.tu-count b{color:var(--ink);font-family:var(--display);font-size:16px}.tu-q{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.tu-qt{font-size:19px;line-height:1.4;font-weight:500}.tu-big{font-size:23px;text-align:center}.tu-gap{display:inline-block;width:3.2em;border-bottom:2.5px solid var(--accent);margin:0 .15em;vertical-align:baseline;height:1em}.tu-wrong{background:color-mix(in srgb,var(--tu-no) 9%,var(--surface));border-radius:12px;padding:10px 12px}.tu-hintl{font-size:14px;color:var(--muted)}.tu-field{display:grid;gap:6px;min-width:0;flex:1}.tu-field input,.tu-field textarea{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}.tu-field textarea{resize:vertical;line-height:1.45}.tu-keys{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 28px 2px 0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.tu-keys::-webkit-scrollbar{display:none}.tu-keys button{flex:none;min-width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:17px}.tu-line{min-height:46px;padding:8px;border-radius:14px;border:1.5px dashed var(--line);align-items:center}.tu-fb{display:grid;gap:6px;padding:14px;border-radius:var(--r);border:1.5px solid}.tu-fb.ok{border-color:var(--tu-ok);background:color-mix(in srgb,var(--tu-ok) 10%,var(--surface))}.tu-fb.no{border-color:var(--tu-no);background:color-mix(in srgb,var(--tu-no) 8%,var(--surface))}.tu-fb>b{font-family:var(--display);font-size:18px}.tu-fb.ok>b{color:var(--tu-ok)}.tu-fb.no>b{color:var(--tu-no)}.tu-why{font-size:14.5px;color:var(--muted)}.tu-fb .btn{justify-self:stretch;margin-top:4px}.tu-cmp{font-size:18px;line-height:1.5}.w-ok{color:var(--tu-ok)}.w-no{color:var(--tu-no);text-decoration:underline wavy;text-underline-offset:4px}.tu-dlg{display:grid;gap:8px}.tu-ln{display:grid;gap:2px;max-width:88%;text-align:left;padding:9px 13px;border-radius:16px 16px 16px 5px;background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-size:16.5px;justify-self:start}.tu-ln.r{justify-self:end;border-radius:16px 16px 5px 16px;background:color-mix(in srgb,var(--teal) 10%,var(--surface))}.tu-ln.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}.tu-ln small{color:var(--muted);font-size:12px;font-weight:700}.tu-ln em{font-style:normal;color:var(--muted);font-size:13.5px}.tu-hid{filter:blur(6px);user-select:none;opacity:.7}.tu-voc{display:grid;gap:8px}.tu-v{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 10px;text-align:left;padding:10px 13px;border-radius:14px;background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-size:16px}.tu-v span{color:var(--muted)}.tu-v small{grid-column:1/-1;color:var(--muted);font-size:13.5px;font-style:italic}.tu-gr{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.tu-tab{width:100%;border-collapse:collapse;font-size:16px}.tu-tab th,.tu-tab td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}.tu-tab th{color:var(--muted);font-weight:600;width:42%}.tu-tab td{font-weight:600}.tu-ex{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 12px;border-radius:14px;background:var(--surface-2);color:var(--ink);font-size:16px}.tu-ex svg{flex:none;color:var(--teal)}.tu-ex span{display:grid}.tu-ex small{color:var(--muted);font-size:13.5px}.tu-ex b{font-weight:600}.tu-tip{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--gold) 20%,var(--surface));font-size:14.5px}.tu-goal{font-size:17px}.tu-goal span{color:var(--muted)}.tu-microw{display:flex;justify-content:center;align-items:center;gap:16px}.tu-mic{flex:none;width:68px;height:68px;border-radius:50%;background:linear-gradient(140deg,var(--teal),var(--indigo));color:#fff;display:grid;place-items:center;box-shadow:var(--shadow)}.tu-mic.small{width:46px;height:46px}.tu-mic.on{background:var(--tu-no);animation:tuPulse 1.1s infinite}@keyframes tuPulse{0%{box-shadow:0 0 0 0 rgba(217,83,79,.5)}100%{box-shadow:0 0 0 16px rgba(217,83,79,0)}}.tu-scene{padding:4px 14px;font-size:14.5px}.tu-scene summary{cursor:pointer;line-height:1.35;padding:10px 0;min-height:40px}.tu-scene summary span{color:var(--muted)}.tu-scene[open]{display:grid;gap:8px}.tu-msgs{display:grid;gap:8px;align-content:start;padding:2px;min-height:90px}.tu-dock{position:sticky;bottom:-24px;z-index:5;display:grid;gap:8px;padding:10px 0 26px;background:linear-gradient(to top,var(--bg) 82%,transparent)}.tu-b{max-width:86%;padding:9px 13px;border-radius:16px;font-size:16.5px;line-height:1.35}.tu-b.t{justify-self:start;background:var(--surface);border:1.5px solid var(--line);border-bottom-left-radius:5px}.tu-b.u{justify-self:end;background:var(--teal);color:#fff;border-bottom-right-radius:5px}.tu-b em{display:block;font-style:normal;font-size:13.5px;opacity:.75;margin-top:2px}.tu-fix{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.35);font-size:14.5px}.tu-fix small{display:block;opacity:.85;font-size:13px}.tu-hintbox{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--gold) 20%,var(--surface));font-size:15px}.tu-say{display:flex;gap:10px;align-items:flex-start}.tu-say .tu-mic{width:56px;height:56px}.tu-send{flex:none;width:48px;height:48px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}.tu-say .tu-keys{display:none}.tu.typing .tu-say .tu-keys{display:flex}.tu-type{flex:1;display:flex;gap:8px;align-items:flex-start;min-width:0}.tu-corr{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}.tu-strong{color:var(--tu-ok);font-weight:600}.tu-mine{font-size:17px;line-height:1.5}.tu-mine mark{background:color-mix(in srgb,var(--tu-no) 22%,transparent);color:inherit;border-radius:4px;padding:0 2px}.tu-fixes,.tu-list{display:grid;gap:8px;list-style:none;padding:0;margin:0}.tu-fixes li{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--surface-2);font-size:15.5px}.tu-fixes s{color:var(--tu-no)}.tu-fixes b{color:var(--tu-ok)}.tu-fixes small{color:var(--muted);font-size:13.5px}.tu-tag{justify-self:start;font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}.tu-list li{padding-left:14px;position:relative;font-size:15px}.tu-list li:before{content:\"\";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--teal)}.tu-model summary{cursor:pointer;color:var(--muted);font-size:14.5px;padding:10px 0;min-height:40px}.tu-model p{margin-top:2px}.tu-done{width:64px;height:64px;border-radius:50%;background:var(--tu-ok);color:#fff;font-size:34px;display:grid;place-items:center}.tu-score b{font-family:var(--display);font-size:26px}.tu-pts{font-weight:700;color:var(--gold)}.tu-adapt{padding:9px 12px;border-radius:12px;background:var(--surface-2);font-size:15px}.tu-offer{display:grid;gap:8px;padding:12px;border-radius:14px;border:1.5px solid var(--teal)}.tu-gd{border:1.5px solid var(--line);border-radius:var(--r);padding:4px 12px;background:var(--surface)}.tu-gd[open]{padding-bottom:12px}.tu-gd summary{cursor:pointer;padding:8px 0;min-height:44px}.tu-gd summary span{display:inline-grid}.tu-gd summary small{color:var(--muted);font-size:12.5px}.tu-gd[open]{display:grid;gap:10px}.tu-gd .card{box-shadow:none;padding:0;background:transparent}.tu-pause{position:fixed;inset:0;z-index:60;background:rgba(15,23,39,.6);display:grid;place-items:center;padding:24px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}.tu-pause .card{max-width:420px;width:100%}.tu-pause .btn{width:100%}.tu-link{background:none;border:0;padding:10px 6px;min-height:40px;color:var(--teal);font:inherit;text-decoration:underline}.tu-c{text-align:center;margin-top:4px!important}.tu-top>*{flex-shrink:0}.tu-top .tu-ttl{flex:1 1 0;min-width:0}.tu-who,.tu-lv,.tu-opts,.tu-dlg,.tu-voc,.tu-today,.tu-skills,.tu-fixes,.tu-list,.tu-msgs,.tu-dock,.tu-field,.tu-offer,.tu-fb{grid-template-columns:minmax(0,1fr)}.tu-ln,.tu-b{overflow-wrap:anywhere}.tu-tab{table-layout:fixed}.tu-h2{overflow-wrap:break-word}.tu-sub.long{font-size:13px;line-height:1.3;padding:6px 10px}.tu-sub.long small{font-size:12px}.tu-sub{max-height:44%}/* ---- quiet labels: sentence case, no tracked capitals – a whole instruction in capitals is hard to read ---- */#v-tutor .eyebrow{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--muted)}#v-tutor .btn.small{min-height:40px}.tu-meta{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;color:var(--muted)}/* ---- screens that are lists or forms: Lena takes less room ---- */.tu[data-screen=gram] .tu-stage,.tu[data-screen=words] .tu-stage,.tu[data-screen=write] .tu-stage,.tu[data-screen=place] .tu-stage{height:min(24vh,200px);min-height:150px}/* ---- small phones ---- */@media (max-height:620px){.tu-stage{height:min(30vh,200px);min-height:150px}.tu[data-screen=lesson] .tu-stage,.tu[data-screen=talk] .tu-stage{height:min(26vh,170px);min-height:130px}#v-tutor .tu.typing .tu-stage{height:96px;min-height:96px}}@media (max-width:340px){.tu-modes{grid-template-columns:repeat(2,minmax(0,1fr))}.tu-sk{grid-template-columns:84px 1fr 40px}.tu-h1{font-size:23px}.tu-qt{font-size:18px}}/* ---- tablets, computers and phones held sideways: Lena stands beside the work instead of above it ---- */@media (min-width:700px),(orientation:landscape) and (max-height:520px) and (min-width:560px){ #v-tutor .tu{grid-template-columns:minmax(190px,34%) minmax(0,1fr);grid-template-areas:\"top top\" \"stage prog\" \"stage body\";grid-template-rows:auto auto 1fr;column-gap:16px;align-items:start} .tu-top{grid-area:top}.tu-prog{grid-area:prog}.tu-body{grid-area:body}.tu-prog[hidden]+.tu-body{margin-top:-12px} #v-tutor .tu .tu-stage,#v-tutor .tu.typing .tu-stage{grid-area:stage;position:sticky;top:0;width:100%;height:auto;min-height:0;aspect-ratio:4/5;max-height:calc(100dvh - 210px)}}/* where there is room below her (tablets, computers), what Lena says stands under the picture instead of over it */@media (min-width:700px) and (min-height:600px){ #v-tutor .tu .tu-stage{overflow:visible;box-shadow:none;background:none} .tu-stage canvas,.tu-still{border-radius:var(--r)}.tu-stage .tu-still{box-shadow:var(--shadow);background:#b9bab6} .tu-stage .tu-sub,.tu-stage .tu-sub.long{top:calc(100% + 10px);bottom:auto;left:0;right:0;max-height:none;overflow:visible;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:16px;line-height:1.4;padding:12px 14px;-webkit-backdrop-filter:none;backdrop-filter:none} .tu-stage .tu-sub small,.tu-stage .tu-sub.long small{opacity:1;color:var(--muted);font-size:13.5px}}@media (prefers-reduced-motion:reduce){.tu-stage{transition:none}.tu-dot i,.tu-spin,.tu-mic.on{animation-duration:2.5s}}";document.head.appendChild(s)})();
+(function(){if(document.getElementById("tuCss"))return;const s=document.createElement("style");s.id="tuCss";s.textContent="#v-tutor .tu{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere;--tu-ok:var(--good,#1f9d6b);--tu-no:var(--bad,#d9534f)}#v-tutor .tu p{margin:0}.tu-top{display:flex;align-items:center;gap:8px}.tu-ttl{flex:1;min-width:0;font-family:var(--display);font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tu-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);font-weight:700;font-size:13px}.tu-ic.off{color:var(--muted)}.tu-ic.on{color:var(--teal);border-color:var(--teal)}.tu-stage{position:relative;z-index:4;height:min(33vh,290px);min-height:180px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:height .25s;background:#b9bab6}.tu-stage::after{content:\"\";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;background:radial-gradient(120% 100% at 50% 40%,rgba(0,0,0,0) 62%,rgba(18,20,26,.22) 100%)}.tu-dot,.tu-vload,.tu-sub{z-index:2}.tu[data-screen=lesson] .tu-stage,.tu[data-screen=talk] .tu-stage{position:sticky;top:-10px;height:min(27vh,230px);min-height:170px}.tu[data-screen=setup] .tu-stage{height:min(22vh,180px);min-height:140px}#v-tutor .tu.typing .tu-stage{height:118px;min-height:118px}.tu-stage canvas,.tu-still{position:absolute;inset:0;width:100%;height:100%;display:block}.tu-still{object-fit:cover;object-position:50% 18%;transition:opacity .5s}.tu-stage canvas{opacity:0;transition:opacity .5s}.tu-stage.live canvas{opacity:1}.tu-stage.live .tu-still{opacity:0}.tu-dot{position:absolute;top:10px;left:10px;display:none;gap:4px;padding:7px 9px;border-radius:99px;background:rgba(20,28,38,.6)}.tu-dot i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.5;animation:tuDot 1s infinite}.tu-dot i:nth-child(2){animation-delay:.15s}.tu-dot i:nth-child(3){animation-delay:.3s}.tu-stage[data-state=thinking] .tu-dot{display:flex}.tu-stage[data-state=listening] .tu-dot{display:flex;background:rgba(217,83,79,.9)}@keyframes tuDot{0%,100%{opacity:.35;transform:none}40%{opacity:1;transform:translateY(-2px)}}.tu-vload{position:absolute;top:10px;right:10px;font-size:12px;padding:5px 9px;border-radius:99px;background:rgba(20,28,38,.6);color:#fff}.tu-sub{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(20,28,38,.74);color:#fff;border-radius:14px;padding:8px 12px;font-size:15px;line-height:1.35;max-height:48%;overflow:auto;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.tu-sub small{display:block;opacity:.82;font-size:12.5px;margin-top:2px}.tu-prog{display:flex;gap:4px}.tu-prog i{flex:1;height:5px;border-radius:99px;background:var(--line)}.tu-prog i.done{background:var(--teal)}.tu-prog i.on{background:var(--accent)}.tu-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-height:120px}#v-tutor .tu>*,.tu-body>*{min-width:0;max-width:100%}.tu-h1{font-size:26px}.tu-h2{font-size:21px;line-height:1.2}.tu-s{font-size:13px}.tu-center{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;justify-items:center;text-align:center}.tu-center .row{justify-content:center;flex-wrap:wrap}.tu-wrap{flex-wrap:wrap}.tu-who{display:grid;gap:10px}.tu-p{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px}.tu-av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:var(--display);font-weight:600;font-size:21px;background:var(--muted)}.tu-pn{display:grid;min-width:0}.tu-pn b{font-size:17px}.tu-pn small{color:var(--muted);font-size:13px}.tu-add{border-style:dashed;background:transparent;box-shadow:none}.tu-add .tu-av{background:var(--surface-2);color:var(--ink)}.tu-form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.tu-form .f{display:grid;gap:4px}.tu-chips,.tu-phr,.tu-pool,.tu-line{display:flex;flex-wrap:wrap;gap:8px}.tu-chip{max-width:100%;white-space:normal;text-align:left;padding:8px 13px;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px}.tu-chip.on{border-color:var(--teal);background:var(--teal);color:#fff}.tu-chip:disabled{opacity:.55}.tu-lv,.tu-opts{display:grid;gap:8px}#v-tutor .opt{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;font-weight:500}#v-tutor .opt b{color:var(--teal);margin-right:6px}.tu-lv .opt{font-weight:500}#v-tutor .opt.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}#v-tutor .opt.good{border-color:var(--tu-ok);background:color-mix(in srgb,var(--tu-ok) 14%,var(--surface))}#v-tutor .opt.bad{border-color:var(--tu-no);background:color-mix(in srgb,var(--tu-no) 12%,var(--surface))}#v-tutor .opt.tu-dk{color:var(--muted);border-style:dashed;text-align:center}.tu-check{display:flex;gap:10px;align-items:flex-start}.tu-check input{width:22px;height:22px;margin-top:2px}.tu-check small{display:block;color:var(--muted);font-size:13px}.tu-del{justify-self:start;color:var(--tu-no)}.tu-lvbig{font-family:var(--display);font-size:54px;font-weight:700;color:var(--teal);line-height:1}.tu-spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--teal);animation:tuSpin .9s linear infinite;flex:none}@keyframes tuSpin{to{transform:rotate(360deg)}}.tu-today{display:grid;gap:8px}.tu-path{display:flex;gap:5px}.tu-path i{flex:1;height:8px;border-radius:99px;background:var(--line)}.tu-path i.done{background:var(--teal)}.tu-path i.on{background:var(--accent)}.tu-start{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;font-size:17px;padding:14px}.tu-prep{display:flex;gap:12px;align-items:center}.tu-prep small{display:block;color:var(--muted);font-size:13px}.tu-warn{color:var(--tu-no);font-size:14px}.tu-warnc{color:var(--tu-no)!important;font-weight:600}.tu-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.tu-m{position:relative;display:grid;gap:4px;justify-items:center;padding:12px 4px;color:var(--ink)}.tu-m b{font-size:13px;font-weight:600}.tu-m svg{color:var(--teal)}.tu-badge{position:absolute;top:6px;right:6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}.tu-skills{display:grid;gap:8px}.tu-lvrow{display:flex;gap:6px}.tu-lvrow span{flex:1;text-align:center;padding:5px 0;border-radius:10px;background:var(--surface-2);color:var(--muted);font-weight:700;font-size:13px}.tu-lvrow .done{background:color-mix(in srgb,var(--teal) 22%,var(--surface));color:var(--ink)}.tu-lvrow .on{background:var(--teal);color:#fff}.tu-sk{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;font-size:14px}.tu-sk small{color:var(--muted);text-align:right;font-size:12.5px}.tu-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.tu-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--teal),var(--indigo))}.tu-links{justify-content:center}.tu-count{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--muted)}.tu-count b{color:var(--ink);font-family:var(--display);font-size:16px}.tu-q{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.tu-qt{font-size:19px;line-height:1.4;font-weight:500}.tu-big{font-size:23px;text-align:center}.tu-gap{display:inline-block;width:3.2em;border-bottom:2.5px solid var(--accent);margin:0 .15em;vertical-align:baseline;height:1em}.tu-wrong{background:color-mix(in srgb,var(--tu-no) 9%,var(--surface));border-radius:12px;padding:10px 12px}.tu-hintl{font-size:14px;color:var(--muted)}.tu-field{display:grid;gap:6px;min-width:0;flex:1}.tu-field input,.tu-field textarea{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}.tu-field textarea{resize:vertical;line-height:1.45}.tu-keys{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 28px 2px 0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.tu-keys::-webkit-scrollbar{display:none}.tu-keys button{flex:none;min-width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:17px}.tu-line{min-height:46px;padding:8px;border-radius:14px;border:1.5px dashed var(--line);align-items:center}.tu-fb{display:grid;gap:6px;padding:14px;border-radius:var(--r);border:1.5px solid}.tu-fb.ok{border-color:var(--tu-ok);background:color-mix(in srgb,var(--tu-ok) 10%,var(--surface))}.tu-fb.no{border-color:var(--tu-no);background:color-mix(in srgb,var(--tu-no) 8%,var(--surface))}.tu-fb>b{font-family:var(--display);font-size:18px}.tu-fb.ok>b{color:var(--tu-ok)}.tu-fb.no>b{color:var(--tu-no)}.tu-why{font-size:14.5px;color:var(--muted)}.tu-fb .btn{justify-self:stretch;margin-top:4px}.tu-cmp{font-size:18px;line-height:1.5}.w-ok{color:var(--tu-ok)}.w-no{color:var(--tu-no);text-decoration:underline wavy;text-underline-offset:4px}.tu-dlg{display:grid;gap:8px}.tu-ln{display:grid;gap:2px;max-width:88%;text-align:left;padding:9px 13px;border-radius:16px 16px 16px 5px;background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-size:16.5px;justify-self:start}.tu-ln.r{justify-self:end;border-radius:16px 16px 5px 16px;background:color-mix(in srgb,var(--teal) 10%,var(--surface))}.tu-ln.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}.tu-ln small{color:var(--muted);font-size:12px;font-weight:700}.tu-ln em{font-style:normal;color:var(--muted);font-size:13.5px}.tu-hid{filter:blur(6px);user-select:none;opacity:.7}.tu-voc{display:grid;gap:8px}.tu-v{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 10px;text-align:left;padding:10px 13px;border-radius:14px;background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-size:16px}.tu-v span{color:var(--muted)}.tu-v small{grid-column:1/-1;color:var(--muted);font-size:13.5px;font-style:italic}.tu-gr{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.tu-tab{width:100%;border-collapse:collapse;font-size:16px}.tu-tab th,.tu-tab td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}.tu-tab th{color:var(--muted);font-weight:600;width:42%}.tu-tab td{font-weight:600}.tu-ex{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 12px;border-radius:14px;background:var(--surface-2);color:var(--ink);font-size:16px}.tu-ex svg{flex:none;color:var(--teal)}.tu-ex span{display:grid}.tu-ex small{color:var(--muted);font-size:13.5px}.tu-ex b{font-weight:600}.tu-tip{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--gold) 20%,var(--surface));font-size:14.5px}.tu-goal{font-size:17px}.tu-goal span{color:var(--muted)}.tu-microw{display:flex;justify-content:center;align-items:center;gap:16px}.tu-mic{flex:none;width:68px;height:68px;border-radius:50%;background:linear-gradient(140deg,var(--teal),var(--indigo));color:#fff;display:grid;place-items:center;box-shadow:var(--shadow)}.tu-mic.small{width:46px;height:46px}.tu-mic.on{background:var(--tu-no);animation:tuPulse 1.1s infinite}@keyframes tuPulse{0%{box-shadow:0 0 0 0 rgba(217,83,79,.5)}100%{box-shadow:0 0 0 16px rgba(217,83,79,0)}}.tu-scene{padding:4px 14px;font-size:14.5px}.tu-scene summary{cursor:pointer;line-height:1.35;padding:10px 0;min-height:40px}.tu-scene summary span{color:var(--muted)}.tu-scene[open]{display:grid;gap:8px}.tu-msgs{display:grid;gap:8px;align-content:start;padding:2px;min-height:90px}.tu-dock{position:sticky;bottom:-24px;z-index:5;display:grid;gap:8px;padding:10px 0 26px;background:linear-gradient(to top,var(--bg) 82%,transparent)}.tu-b{max-width:86%;padding:9px 13px;border-radius:16px;font-size:16.5px;line-height:1.35}.tu-b.t{justify-self:start;background:var(--surface);border:1.5px solid var(--line);border-bottom-left-radius:5px}.tu-b.u{justify-self:end;background:var(--teal);color:#fff;border-bottom-right-radius:5px}.tu-b em{display:block;font-style:normal;font-size:13.5px;opacity:.75;margin-top:2px}.tu-fix{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.35);font-size:14.5px}.tu-fix small{display:block;opacity:.85;font-size:13px}.tu-hintbox{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--gold) 20%,var(--surface));font-size:15px}.tu-say{display:flex;gap:10px;align-items:flex-start}.tu-say .tu-mic{width:56px;height:56px}.tu-send{flex:none;width:48px;height:48px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}.tu-say .tu-keys{display:none}.tu.typing .tu-say .tu-keys{display:flex}.tu-type{flex:1;display:flex;gap:8px;align-items:flex-start;min-width:0}.tu-corr{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}.tu-strong{color:var(--tu-ok);font-weight:600}.tu-mine{font-size:17px;line-height:1.5}.tu-mine mark{background:color-mix(in srgb,var(--tu-no) 22%,transparent);color:inherit;border-radius:4px;padding:0 2px}.tu-fixes,.tu-list{display:grid;gap:8px;list-style:none;padding:0;margin:0}.tu-fixes li{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--surface-2);font-size:15.5px}.tu-fixes s{color:var(--tu-no)}.tu-fixes b{color:var(--tu-ok)}.tu-fixes small{color:var(--muted);font-size:13.5px}.tu-tag{justify-self:start;font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}.tu-list li{padding-left:14px;position:relative;font-size:15px}.tu-list li:before{content:\"\";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--teal)}.tu-model summary{cursor:pointer;color:var(--muted);font-size:14.5px;padding:10px 0;min-height:40px}.tu-model p{margin-top:2px}.tu-done{width:64px;height:64px;border-radius:50%;background:var(--tu-ok);color:#fff;font-size:34px;display:grid;place-items:center}.tu-score b{font-family:var(--display);font-size:26px}.tu-pts{font-weight:700;color:var(--gold)}.tu-adapt{padding:9px 12px;border-radius:12px;background:var(--surface-2);font-size:15px}.tu-offer{display:grid;gap:8px;padding:12px;border-radius:14px;border:1.5px solid var(--teal)}.tu-gd{border:1.5px solid var(--line);border-radius:var(--r);padding:4px 12px;background:var(--surface)}.tu-gd[open]{padding-bottom:12px}.tu-gd summary{cursor:pointer;padding:8px 0;min-height:44px}.tu-gd summary span{display:inline-grid}.tu-gd summary small{color:var(--muted);font-size:12.5px}.tu-gd[open]{display:grid;gap:10px}.tu-gd .card{box-shadow:none;padding:0;background:transparent}.tu-pause{position:fixed;inset:0;z-index:60;background:rgba(15,23,39,.6);display:grid;place-items:center;padding:24px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}.tu-pause .card{max-width:420px;width:100%}.tu-pause .btn{width:100%}.tu-link{background:none;border:0;padding:10px 6px;min-height:40px;color:var(--teal);font:inherit;text-decoration:underline}.tu-c{text-align:center;margin-top:4px!important}.tu-top>*{flex-shrink:0}.tu-top .tu-ttl{flex:1 1 0;min-width:0}.tu-who,.tu-lv,.tu-opts,.tu-dlg,.tu-voc,.tu-today,.tu-skills,.tu-fixes,.tu-list,.tu-msgs,.tu-dock,.tu-field,.tu-offer,.tu-fb{grid-template-columns:minmax(0,1fr)}.tu-ln,.tu-b{overflow-wrap:anywhere}.tu-tab{table-layout:fixed}.tu-h2{overflow-wrap:break-word}.tu-sub.long{font-size:13px;line-height:1.3;padding:6px 10px}.tu-sub.long small{font-size:12px}.tu-sub{max-height:44%}/* ---- quiet labels: sentence case, no tracked capitals – a whole instruction in capitals is hard to read ---- */#v-tutor .eyebrow{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--muted)}#v-tutor .btn.small{min-height:40px}.tu-meta{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;color:var(--muted)}/* ---- screens that are lists or forms: Lena takes less room ---- */.tu[data-screen=gram] .tu-stage,.tu[data-screen=words] .tu-stage,.tu[data-screen=write] .tu-stage,.tu[data-screen=place] .tu-stage{height:min(24vh,200px);min-height:150px}/* ---- small phones ---- */@media (max-height:620px){.tu-stage{height:min(30vh,200px);min-height:150px}.tu[data-screen=lesson] .tu-stage,.tu[data-screen=talk] .tu-stage{height:min(26vh,170px);min-height:130px}#v-tutor .tu.typing .tu-stage{height:96px;min-height:96px}}@media (max-width:340px){.tu-modes{grid-template-columns:repeat(2,minmax(0,1fr))}.tu-sk{grid-template-columns:84px 1fr 40px}.tu-h1{font-size:23px}.tu-qt{font-size:18px}}/* ---- tablets, computers and phones held sideways: Lena stands beside the work instead of above it ---- */@media (min-width:700px),(orientation:landscape) and (max-height:520px) and (min-width:560px){ #v-tutor .tu{grid-template-columns:minmax(190px,34%) minmax(0,1fr);grid-template-areas:\"top top\" \"stage prog\" \"stage body\";grid-template-rows:auto auto 1fr;column-gap:16px;align-items:start} .tu-top{grid-area:top}.tu-prog{grid-area:prog}.tu-body{grid-area:body}.tu-prog[hidden]+.tu-body{margin-top:-12px} #v-tutor .tu .tu-stage,#v-tutor .tu.typing .tu-stage{grid-area:stage;position:sticky;top:0;width:100%;height:auto;min-height:0;aspect-ratio:4/5;max-height:calc(100dvh - 210px)}}/* where there is room below her (tablets, computers), what Lena says stands under the picture instead of over it */@media (min-width:700px) and (min-height:600px){ #v-tutor .tu .tu-stage{overflow:visible;box-shadow:none;background:none} .tu-stage canvas,.tu-still{border-radius:var(--r)}.tu-stage .tu-still{box-shadow:var(--shadow);background:#b9bab6} .tu-stage .tu-sub,.tu-stage .tu-sub.long{top:calc(100% + 10px);bottom:auto;left:0;right:0;max-height:none;overflow:visible;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:16px;line-height:1.4;padding:12px 14px;-webkit-backdrop-filter:none;backdrop-filter:none} .tu-stage .tu-sub small,.tu-stage .tu-sub.long small{opacity:1;color:var(--muted);font-size:13.5px}}@media (prefers-reduced-motion:reduce){.tu-stage{transition:none}.tu-dot i,.tu-spin,.tu-mic.on{animation-duration:2.5s}}/* ---- Lena or Leo ---- */.tu-tsec{display:grid;gap:8px;margin-top:6px}.tu-tpick{display:flex;gap:10px}.tu-tp{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;min-height:60px;border:2px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-family:var(--display);font-size:17px;text-align:left}.tu-tp img{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:50% 30%;background:#b9bab6}.tu-tp.on{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 10%,var(--surface))}";document.head.appendChild(s)})();
 /* ===== PokeLearn-Sprachtutorin «Lena» =====
    A language course with a tutor you talk to. Built on what second-language research agrees on:
    – understandable input just above the learner's level, heard before it is read (Krashen; listening first)
@@ -21,12 +21,13 @@ const VARIANTS={pt:[["pt","Portugal"],["br","Brasil"]],en:[["gb","UK"],["us","US
 const VARN={pt:{pt:"European Portuguese (Portugal)",br:"Brazilian Portuguese"},en:{gb:"British English",us:"American English"},de:{ch:"Standard German as written in Switzerland (ss instead of ß)",de:"Standard German (Germany)"},fr:{fr:"French (France)",ch:"French as used in Switzerland (septante, nonante, huitante accepted)"}};
 const SRCODE={de:{ch:"de-DE",de:"de-DE"},fr:{fr:"fr-FR",ch:"fr-FR"},pt:{pt:"pt-PT",br:"pt-BR"},en:{gb:"en-GB",us:"en-US"}};
 const LEVELS=["A1","A2","B1","B2"];
-/* ---- the texts on the screen, in the learner's own language: [de, fr, pt, en]. Counted things have two forms: [one, several]. ---- */
+/* ---- the texts on the screen, in the learner's own language: [de, fr, pt, en]. Counted things have two forms: [one, several].
+   A text that depends on the tutor has a form for the woman and for the man: {f, m}; {T} stands for the tutor's name. ---- */
 const T={
- tutor:["Sprachtutorin",
-  "Tutrice de langue",
-  "Tutora de línguas",
-  "Language tutor"],
+ tutor:["Sprachen lernen",
+  "Apprendre une langue",
+  "Aprender línguas",
+  "Learn a language"],
  who:["Was willst du heute lernen?",
   "Que veux-tu apprendre aujourd'hui\u00a0?",
   "O que queres aprender hoje?",
@@ -131,14 +132,14 @@ const T={
   "Refaire",
   "Praticar outra vez",
   "Practise again"],
- prep:["Lena bereitet deine Lektion vor …",
-  "Lena prépare ta leçon…",
-  "A Lena está a preparar a tua lição…",
-  "Lena is preparing your lesson…"],
- prepSub:["Das dauert etwa eine Minute: Sie schreibt die Lektion für dein Niveau und prüft danach jeden Satz.",
-  "Environ une minute\u00a0: elle écrit la leçon pour ton niveau, puis vérifie chaque phrase.",
-  "Demora cerca de um minuto: ela escreve a lição para o teu nível e depois verifica cada frase.",
-  "This takes about a minute: she writes the lesson for your level and then checks every sentence."],
+ prep:["{T} bereitet deine Lektion vor …",
+  "{T} prépare ta leçon…",
+  {"f": "A {T} está a preparar a tua lição…", "m": "O {T} está a preparar a tua lição…"},
+  "{T} is preparing your lesson…"],
+ prepSub:[{"f": "Das dauert etwa eine Minute: Sie schreibt die Lektion für dein Niveau und prüft danach jeden Satz.", "m": "Das dauert etwa eine Minute: Er schreibt die Lektion für dein Niveau und prüft danach jeden Satz."},
+  {"f": "Environ une minute\u00a0: elle écrit la leçon pour ton niveau, puis vérifie chaque phrase.", "m": "Environ une minute\u00a0: il écrit la leçon pour ton niveau, puis vérifie chaque phrase."},
+  {"f": "Demora cerca de um minuto: ela escreve a lição para o teu nível e depois verifica cada frase.", "m": "Demora cerca de um minuto: ele escreve a lição para o teu nível e depois verifica cada frase."},
+  {"f": "This takes about a minute: she writes the lesson for your level and then checks every sentence.", "m": "This takes about a minute: he writes the lesson for your level and then checks every sentence."}],
  prepFail:["Die Lektion konnte nicht vorbereitet werden.",
   "La leçon n'a pas pu être préparée.",
   "Não foi possível preparar a lição.",
@@ -147,18 +148,18 @@ const T={
   "Réessayer",
   "Tentar de novo",
   "Try again"],
- needKey:["Für die Tutorin braucht es den Claude-Schlüssel. Die Eltern tragen ihn unter «Eltern › Claude» ein.",
-  "La tutrice a besoin de la clé Claude. Les parents la saisissent sous «\u00a0Eltern › Claude\u00a0».",
-  "A tutora precisa da chave Claude. Os pais introduzem-na em «Eltern › Claude».",
-  "The tutor needs the Claude key. Parents enter it under “Eltern › Claude”."],
+ needKey:["Für den Sprachkurs braucht es den Claude-Schlüssel. Die Eltern tragen ihn unter «Eltern › Claude» ein.",
+  "Le cours de langue a besoin de la clé Claude. Les parents la saisissent sous «\u00a0Eltern › Claude\u00a0».",
+  "O curso de línguas precisa da chave Claude. Os pais introduzem-na em «Eltern › Claude».",
+  "The language course needs the Claude key. Parents enter it under “Eltern › Claude”."],
  freeTalk:["Frei sprechen",
   "Conversation libre",
   "Conversa livre",
   "Free conversation"],
- freeSub:["Unterhalte dich mit Lena über ein Thema deiner Wahl. Sie passt sich deinem Niveau an.",
-  "Parle avec Lena d'un sujet de ton choix. Elle s'adapte à ton niveau.",
-  "Fala com a Lena sobre um tema à tua escolha. Ela adapta-se ao teu nível.",
-  "Talk with Lena about a topic of your choice. She adapts to your level."],
+ freeSub:[{"f": "Unterhalte dich mit {T} über ein Thema deiner Wahl. Sie passt sich deinem Niveau an.", "m": "Unterhalte dich mit {T} über ein Thema deiner Wahl. Er passt sich deinem Niveau an."},
+  {"f": "Parle avec {T} d'un sujet de ton choix. Elle s'adapte à ton niveau.", "m": "Parle avec {T} d'un sujet de ton choix. Il s'adapte à ton niveau."},
+  {"f": "Fala com a {T} sobre um tema à tua escolha. Ela adapta-se ao teu nível.", "m": "Fala com o {T} sobre um tema à tua escolha. Ele adapta-se ao teu nível."},
+  {"f": "Talk with {T} about a topic of your choice. She adapts to your level.", "m": "Talk with {T} about a topic of your choice. He adapts to your level."}],
  topics:[["Mein Tag", "Familie und Freunde", "Essen", "Hobbys", "Reisen", "Schule und Arbeit", "Überrasch mich"],
   ["Ma journée", "Famille et amis", "La nourriture", "Loisirs", "Voyages", "École et travail", "Surprends-moi"],
   ["O meu dia", "Família e amigos", "Comida", "Passatempos", "Viagens", "Escola e trabalho", "Surpreende-me"],
@@ -335,10 +336,10 @@ const T={
   "Terminer la conversation",
   "Terminar a conversa",
   "End conversation"],
- thinking:["Lena überlegt …",
-  "Lena réfléchit…",
-  "A Lena está a pensar…",
-  "Lena is thinking…"],
+ thinking:["{T} überlegt …",
+  "{T} réfléchit…",
+  {"f": "A {T} está a pensar…", "m": "O {T} está a pensar…"},
+  "{T} is thinking…"],
  better:["Besser",
   "Mieux",
   "Melhor",
@@ -351,10 +352,10 @@ const T={
   "Envoyer",
   "Enviar",
   "Send"],
- feedback:["Rückmeldung von Lena",
-  "Le retour de Lena",
-  "O comentário da Lena",
-  "Lena's feedback"],
+ feedback:["Rückmeldung von {T}",
+  "Le retour de {T}",
+  {"f": "O comentário da {T}", "m": "O comentário do {T}"},
+  "{T}'s feedback"],
  strong:["Das war stark",
   "Ce qui était bien",
   "O que correu bem",
@@ -415,10 +416,10 @@ const T={
   "Chargement de la voix…",
   "A carregar a voz…",
   "Loading the voice…"],
- welcome1:["Ich bin Lena, deine Sprachtutorin.",
-  "Je suis Lena, ta tutrice de langue.",
-  "Sou a Lena, a tua tutora de línguas.",
-  "I'm Lena, your language tutor."],
+ welcome1:[{"f": "Ich bin {T}, deine Sprachtutorin.", "m": "Ich bin {T}, dein Sprachtutor."},
+  {"f": "Je suis {T}, ta tutrice de langue.", "m": "Je suis {T}, ton tuteur de langue."},
+  {"f": "Sou a {T}, a tua tutora de línguas.", "m": "Sou o {T}, o teu tutor de línguas."},
+  "I'm {T}, your language tutor."],
  welcome2:["Wir üben jeden Tag ein paar Minuten: zuhören, verstehen, üben und vor allem sprechen.",
   "On s'entraîne quelques minutes par jour\u00a0: écouter, comprendre, pratiquer et surtout parler.",
   "Praticamos alguns minutos por dia: ouvir, compreender, praticar e sobretudo falar.",
@@ -435,10 +436,10 @@ const T={
   "Petit test de niveau",
   "Pequeno teste de nível",
   "Quick placement test"],
- placeSub:["Lena stellt dir ein paar Fragen, damit dein Kurs auf dem richtigen Niveau beginnt. Wenn du etwas nicht weisst, ist das völlig in Ordnung – tippe dann auf «Weiss ich nicht».",
-  "Lena te pose quelques questions pour que ton cours commence au bon niveau. Si tu ne sais pas, ce n'est pas grave\u00a0: touche «\u00a0Je ne sais pas\u00a0».",
-  "A Lena faz-te algumas perguntas para o curso começar no nível certo. Se não souberes, não faz mal: toca em «Não sei».",
-  "Lena asks you a few questions so your course starts at the right level. If you don't know something, that's fine – tap “I don't know”."],
+ placeSub:["{T} stellt dir ein paar Fragen, damit dein Kurs auf dem richtigen Niveau beginnt. Wenn du etwas nicht weisst, ist das völlig in Ordnung – tippe dann auf «Weiss ich nicht».",
+  "{T} te pose quelques questions pour que ton cours commence au bon niveau. Si tu ne sais pas, ce n'est pas grave\u00a0: touche «\u00a0Je ne sais pas\u00a0».",
+  {"f": "A {T} faz-te algumas perguntas para o curso começar no nível certo. Se não souberes, não faz mal: toca em «Não sei».", "m": "O {T} faz-te algumas perguntas para o curso começar no nível certo. Se não souberes, não faz mal: toca em «Não sei»."},
+  "{T} asks you a few questions so your course starts at the right level. If you don't know something, that's fine – tap “I don't know”."],
  placeStart:["Einstufung starten",
   "Commencer le test",
   "Começar o teste",
@@ -451,18 +452,18 @@ const T={
   "Je ne sais pas",
   "Não sei",
   "I don't know"],
- placePrep:["Lena bereitet die Einstufung vor und prüft sie …",
-  "Lena prépare le test et le vérifie…",
-  "A Lena está a preparar e a verificar o teste…",
-  "Lena is preparing and checking the test…"],
+ placePrep:["{T} bereitet die Einstufung vor und prüft sie …",
+  "{T} prépare le test et le vérifie…",
+  {"f": "A {T} está a preparar e a verificar o teste…", "m": "O {T} está a preparar e a verificar o teste…"},
+  "{T} is preparing and checking the test…"],
  placeDone:["Dein Startniveau",
   "Ton niveau de départ",
   "O teu nível inicial",
   "Your starting level"],
- placeWhy:["Lena passt das Niveau danach laufend an: Fällt dir etwas leicht, wird es anspruchsvoller – und umgekehrt.",
-  "Ensuite, Lena adapte le niveau en continu\u00a0: si c'est facile, ça devient plus exigeant – et inversement.",
-  "Depois, a Lena vai ajustando o nível: se for fácil, fica mais exigente – e vice-versa.",
-  "After that Lena keeps adjusting the level: if something is easy it gets more demanding – and the other way round."],
+ placeWhy:["{T} passt das Niveau danach laufend an: Fällt dir etwas leicht, wird es anspruchsvoller – und umgekehrt.",
+  "Ensuite, {T} adapte le niveau en continu\u00a0: si c'est facile, ça devient plus exigeant – et inversement.",
+  {"f": "Depois, a {T} vai ajustando o nível: se for fácil, fica mais exigente – e vice-versa.", "m": "Depois, o {T} vai ajustando o nível: se for fácil, fica mais exigente – e vice-versa."},
+  "After that {T} keeps adjusting the level: if something is easy it gets more demanding – and the other way round."],
  go:["Los geht's",
   "C'est parti",
   "Vamos lá",
@@ -487,10 +488,10 @@ const T={
   "Au moins {n} mots",
   "Pelo menos {n} palavras",
   "At least {n} words"],
- writeCheck:["Lena liest deinen Text …",
-  "Lena lit ton texte…",
-  "A Lena está a ler o teu texto…",
-  "Lena is reading your text…"],
+ writeCheck:["{T} liest deinen Text …",
+  "{T} lit ton texte…",
+  {"f": "A {T} está a ler o teu texto…", "m": "O {T} está a ler o teu texto…"},
+  "{T} is reading your text…"],
  corrected:["So ist es richtig",
   "La version correcte",
   "A versão correta",
@@ -535,10 +536,10 @@ const T={
   "Mots",
   "Palavras",
   "Words"],
- writeSub:["Schreib einen kurzen Text. Lena korrigiert ihn und erklärt jeden Fehler.",
-  "Écris un petit texte. Lena le corrige et explique chaque faute.",
-  "Escreve um pequeno texto. A Lena corrige-o e explica cada erro.",
-  "Write a short text. Lena corrects it and explains every mistake."],
+ writeSub:["Schreib einen kurzen Text. {T} korrigiert ihn und erklärt jeden Fehler.",
+  "Écris un petit texte. {T} le corrige et explique chaque faute.",
+  {"f": "Escreve um pequeno texto. A {T} corrige-o e explica cada erro.", "m": "Escreve um pequeno texto. O {T} corrige-o e explica cada erro."},
+  "Write a short text. {T} corrects it and explains every mistake."],
  gramSub:["Übe gezielt eine Regel, die du schon kennst.",
   "Entraîne-toi sur une règle que tu connais déjà.",
   "Treina uma regra que já conheces.",
@@ -555,14 +556,14 @@ const T={
   "S'exercer",
   "Praticar",
   "Practise"],
- drillPrep:["Lena stellt Übungen zusammen und prüft sie …",
-  "Lena prépare des exercices et les vérifie…",
-  "A Lena está a preparar e a verificar os exercícios…",
-  "Lena is preparing and checking the exercises…"],
- easier:["Lena macht die nächste Lektion etwas leichter.",
-  "Lena rend la prochaine leçon un peu plus facile.",
-  "A Lena vai tornar a próxima lição um pouco mais fácil.",
-  "Lena will make the next lesson a little easier."],
+ drillPrep:["{T} stellt Übungen zusammen und prüft sie …",
+  "{T} prépare des exercices et les vérifie…",
+  {"f": "A {T} está a preparar e a verificar os exercícios…", "m": "O {T} está a preparar e a verificar os exercícios…"},
+  "{T} is preparing and checking the exercises…"],
+ easier:["{T} macht die nächste Lektion etwas leichter.",
+  "{T} rend la prochaine leçon un peu plus facile.",
+  {"f": "A {T} vai tornar a próxima lição um pouco mais fácil.", "m": "O {T} vai tornar a próxima lição um pouco mais fácil."},
+  "{T} will make the next lesson a little easier."],
  harder:["Das fiel dir leicht – die nächste Lektion wird anspruchsvoller.",
   "C'était facile pour toi – la prochaine leçon sera plus exigeante.",
   "Foi fácil para ti – a próxima lição será mais exigente.",
@@ -599,10 +600,10 @@ const T={
   "Attention aux accents",
   "Atenção aos acentos",
   "Watch the accents and special characters"],
- judgeWait:["Lena prüft deine Antwort …",
-  "Lena vérifie ta réponse…",
-  "A Lena está a verificar a tua resposta…",
-  "Lena is checking your answer…"],
+ judgeWait:["{T} prüft deine Antwort …",
+  "{T} vérifie ta réponse…",
+  {"f": "A {T} está a verificar a tua resposta…", "m": "O {T} está a verificar a tua resposta…"},
+  "{T} is checking your answer…"],
  profile:["Dein Stand",
   "Où tu en es",
   "O teu progresso",
@@ -687,18 +688,18 @@ const T={
   "Étape {a} sur {b}",
   "Passo {a} de {b}",
   "Step {a} of {b}"],
- checking:["Lena prüft die Lektion noch einmal …",
-  "Lena relit la leçon…",
-  "A Lena está a rever a lição…",
-  "Lena is double-checking the lesson…"],
+ checking:["{T} prüft die Lektion noch einmal …",
+  "{T} relit la leçon…",
+  {"f": "A {T} está a rever a lição…", "m": "O {T} está a rever a lição…"},
+  "{T} is double-checking the lesson…"],
  sayIn:["Sag es auf {l}",
   "Dis-le en {l}",
   "Diz em {l}",
   "Say it in {l}"],
- feedbackWait:["Lena fasst zusammen …",
-  "Lena prépare son retour…",
-  "A Lena está a preparar o comentário…",
-  "Lena is preparing her feedback…"],
+ feedbackWait:["{T} fasst zusammen …",
+  "{T} prépare son retour…",
+  {"f": "A {T} está a preparar o comentário…", "m": "O {T} está a preparar o comentário…"},
+  {"f": "{T} is preparing her feedback…", "m": "{T} is preparing his feedback…"}],
  wordsEmpty:["Nach deiner ersten Lektion findest du hier deine Wörter zum Wiederholen.",
   "Après ta première leçon, tu trouveras ici tes mots à réviser.",
   "Depois da primeira lição, encontras aqui as tuas palavras para rever.",
@@ -723,6 +724,10 @@ const T={
   "C'est juste aussi.",
   "Também está certo.",
   "That is correct too."],
+ tutorPick:["Mit wem lernst du?",
+  "Avec qui apprends-tu\u00a0?",
+  "Com quem queres aprender?",
+  "Who do you want to learn with?"],
 };
 const UI={};LANGS.forEach((l,i)=>{UI[l]={};for(const k in T)UI[l][k]=T[k][i]});
 /* ---- what Lena says between the steps, in each language she teaches (in the learner's own language at A1, in the new language from A2).
@@ -741,7 +746,7 @@ const SAY={
   again:"Versuch es nochmals.",
   bye:"Das war gute Arbeit, {n}. Bis morgen!",
   back:"Schön, dass du wieder da bist. Wir machen genau hier weiter."},
- "fr":{greet:"Bonjour {n}\u00a0! Contente de te voir.",
+ "fr":{greet:{"f":"Bonjour {n}\u00a0! Contente de te voir.","m":"Bonjour {n}\u00a0! Content de te voir."},
   listen:"Écoute bien.",
   check:"Voyons ce que tu as compris.",
   words:"Voici les mots importants.",
@@ -753,7 +758,7 @@ const SAY={
   almost:["Presque. Regarde encore.", "Pas tout à fait."],
   again:"Essaie encore une fois.",
   bye:"C'était du bon travail, {n}. À demain\u00a0!",
-  back:"Contente de te revoir. On reprend exactement ici."},
+  back:{"f":"Contente de te revoir. On reprend exactement ici.","m":"Content de te revoir. On reprend exactement ici."}},
  "pt":{greet:"Olá, {n}! Que bom ver-te.",
   listen:"Ouve com atenção.",
   check:"Vamos ver o que percebeste.",
@@ -875,15 +880,24 @@ const BASE=new URL("tutor/",document.baseURI).href;
 
 /* ================= profiles ================= */
 const TU={screen:"who",P:null,les:null,talk:null,rev:null,edit:null,gen:{},greeted:{},busy:false};
-function mk(name,kid){return{id:uid(),name:name||"",kid:!!kid,from:"de",to:kid?"fr":"en",va:"",level:"A1",lv0:true,setup:false,placed:false,why:"",interests:"",mins:kid?10:15,unit:0,units:{},srs:[],errs:[],gr:[],sk:{},dial:0,rec:[],est:[],streak:0,last:"",lessons:0,next:null,slow:true,mute:false,day:{k:"",pts:0}}}
+// the language the app itself is set to (German, French or English): what a new learner most likely speaks
+const appL=()=>{try{const l=typeof I18N!=="undefined"?I18N.lang():"de";return UI[l]?l:"de"}catch(e){return"de"}};
+function mk(name,kid){const from=appL(),to=kid?(from==="fr"?"de":"fr"):(from==="en"?"de":"en");return{id:uid(),name:name||"",kid:!!kid,from,to,va:"",level:"A1",lv0:true,setup:false,placed:false,why:"",interests:"",mins:kid?10:15,unit:0,units:{},srs:[],errs:[],gr:[],sk:{},dial:0,rec:[],est:[],streak:0,last:"",lessons:0,next:null,slow:true,mute:false,day:{k:"",pts:0}}}
 function fixP(p){const d=mk();for(const k in d)if(p[k]===undefined)p[k]=d[k];return p}
 function store(){if(!S.tutor||!Array.isArray(S.tutor.profiles)){const has=S.name&&S.name!=="Spieler";S.tutor={v:1,cur:null,profiles:has?[mk(S.name,!(typeof FAM!=="undefined"&&FAM.role()==="eltern"))]:[]}}S.tutor.profiles.forEach(fixP);return S.tutor}
 const keep=()=>{try{save()}catch(e){}};
 const P=()=>TU.P;
-const t=k=>{const p=TU.edit||TU.P,l=UI[(p&&p.from)||"de"]||UI.de;return l[k]!==undefined?l[k]:UI.de[k]};
+/* ---- the tutors: a woman and a man. Each person chooses one (kept with that person's courses); the face, the voice,
+   the name in every text and the words a tutor uses about herself or himself follow the choice ---- */
+const TUTORS={lena:{id:"lena",name:"Lena",g:"f",voice:"F3",dir:"lena/",still:"lena.jpg",v:"4"},leo:{id:"leo",name:"Leo",g:"m",voice:"M4",dir:"leo/",still:"leo.jpg",v:"1"}};
+const tutorId=()=>{try{const s=S.tutor;return s&&TUTORS[s.who]?s.who:"lena"}catch(e){return"lena"}};
+const tutor=()=>TUTORS[tutorId()];
+// a text that depends on the tutor: {f, m} = said of a woman or of a man; {T} = the tutor's name
+const tx=v=>{const tu=tutor();if(v&&typeof v==="object"&&!Array.isArray(v)&&("f" in v||"m" in v))v=v[tu.g]!==undefined?v[tu.g]:v.f;return typeof v==="string"?v.replace(/\{T\}/g,tu.name):v};
+const t=k=>{const p=TU.edit||TU.P,l=UI[(p&&p.from)||appL()]||UI.de;return tx(l[k]!==undefined?l[k]:UI.de[k])};
 const lvI=p=>LEVELS.indexOf((p||P()).level);
 // texts that depend on a number ("1 Lektion", "2 Lektionen"; French counts 0 as one), labels before a colon, quotation marks
-const uiLang=()=>{const p=TU.edit||TU.P;return (p&&p.from)||"de"};
+const uiLang=()=>{const p=TU.edit||TU.P;return (p&&p.from)||appL()};
 const tnL=(l,k,n)=>{const f=(UI[l]||UI.de)[k];return String(f[(l==="fr"?n<2:n===1)?0:1]).replace("{n}",n)};
 const tn=(k,n)=>tnL(uiLang(),k,n);
 const lbl=k=>t(k)+(uiLang()==="fr"?"\u00a0:":":");
@@ -918,16 +932,21 @@ function align(expected,heard){const E=words(expected).map(fold),H=words(heard).
 
 /* ================= Lena's face ================= */
 let FACE=null,FMOD=null,faceP=null;
-function faceLoad(){if(faceP)return faceP;const cv=$("tuCanvas");if(!cv)return Promise.resolve(null);
- faceP=(async()=>{try{const m=await import(BASE+"face.js?v=4");const f=new m.TutorFace(cv);await f.load(BASE+"lena/?v=4");FACE=f;FMOD=m;const st=$("tuStage");if(st)st.classList.add("live");try{new ResizeObserver(()=>{if(FACE)FACE.resize()}).observe(cv)}catch(e){}return f}catch(e){FACE=null;return null}})();
+let faceOf="",faceRO=null;
+function faceLoad(){const tu=tutor();if(faceP&&faceOf===tu.id)return faceP;const cv=$("tuCanvas");if(!cv)return Promise.resolve(null);
+ if(FACE){try{FACE.dispose()}catch(e){}FACE=null;const st=$("tuStage");if(st)st.classList.remove("live")}faceOf=tu.id;
+ const mine=faceP=(async()=>{try{const m=await import(BASE+"face.js?v=4");const f=new m.TutorFace(cv);await f.load(BASE+tu.dir+"?v="+tu.v);if(faceP!==mine){f.dispose();return null}FACE=f;FMOD=m;const st=$("tuStage");if(st)st.classList.add("live");
+   if(!faceRO){try{faceRO=new ResizeObserver(()=>{if(FACE)FACE.resize()});faceRO.observe(cv)}catch(e){}}return f}catch(e){if(faceP===mine)FACE=null;return null}})();
  return faceP}
+// the learner picks the other tutor: face, still picture, voice and prepared sentences change at once
+function setTutor(id){if(!TUTORS[id]||id===tutorId())return false;stopSay();store().who=id;keep();READY.clear();const im=document.querySelector("#tuStage .tu-still");if(im)im.src=BASE+TUTORS[id].still+"?v="+TUTORS[id].v;faceLoad();return true}
 function faceState(s){if(FACE)FACE.setState(s);const el=$("tuStage");if(el)el.dataset.state=s}
 window.addEventListener("resize",()=>{if(FACE)FACE.resize()});
 document.addEventListener("visibilitychange",()=>{if(FACE)FACE.pause(document.visibilityState!=="visible"||!viewOn())});
 const viewOn=()=>{const v=$("v-tutor");return !!(v&&v.classList.contains("on"))};
 
-/* ================= Lena's voice: the PokeLearn voice on the device (same model as the dictations), always the woman's voice ================= */
-const VOICE="F3",PAD=.12;
+/* ================= the tutor's voice: the PokeLearn voice on the device (same model as the dictations) – a woman's voice for Lena, a man's for Leo ================= */
+const PAD=.12;
 let sayTok=0,curCtl=null;
 const liveOK=()=>{try{return typeof LIVE!=="undefined"&&LIVE.ok()}catch(e){return false}};
 function speed(p){p=p||P()||{};const i=Math.max(0,LEVELS.indexOf(p.level));return p.slow===false?(i<=0?.92:1):(i<=0?.82:i===1?.88:.95)}
@@ -938,7 +957,8 @@ const splitSay=text=>{const out=[];String(text).replace(/\s+/g," ").trim().split
 function fakePcm(text,rate){const sr=1000,dur=Math.max(.5,text.length/(15*(rate||1))),a=new Float32Array(Math.floor(dur*sr));for(let i=0;i<a.length;i++){const s=i/sr;a[i]=(.06+.05*Math.sin(s*31)+.03*Math.sin(s*77))*(Math.sin(s*Math.PI*2*4.2)>-.6?1:.05)}return{a,sr,dur}}
 function devVoice(lang,code){try{const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));if(!vs.length)return null;
   const fem=/female|frau|femme|mulher|anna|petra|audrey|amelie|amélie|marie|joana|catarina|luciana|fernanda|samantha|serena|kate|karen|moira|helena|sara|ellen|flo|sandy|shelley|google/i,c=code.toLowerCase();
-  return vs.find(v=>v.lang.toLowerCase()===c&&fem.test(v.name))||vs.find(v=>fem.test(v.name))||vs.find(v=>v.lang.toLowerCase()===c)||vs[0]}catch(e){return null}}
+  const mal=/\bmale|mann|homme|homem|markus|yannick|viktor|martin|thomas|jacques|daniel|nicolas|joaquim|felipe|luciano|diogo|aaron|arthur|gordon|oliver|fred|alex|tom\b|reed|rocko|eddy|grandpa/i,want=tutor().g==="m"?v=>mal.test(v.name)&&!fem.test(v.name):v=>fem.test(v.name);
+  return vs.find(v=>v.lang.toLowerCase()===c&&want(v))||vs.find(want)||vs.find(v=>v.lang.toLowerCase()===c)||vs[0]}catch(e){return null}}
 function devSpeak(text,lang,code,rate){return new Promise(res=>{try{if(!("speechSynthesis" in window))return res("none");const u=new SpeechSynthesisUtterance(text);const v=devVoice(lang,code);if(v)u.voice=v;u.lang=v?v.lang:code;u.rate=rate;let done=false;const fin=r=>{if(done)return;done=true;clearTimeout(to);res(r)};u.onend=()=>fin("ok");u.onerror=()=>fin("err");const to=setTimeout(()=>fin("ok"),window.__TU_FAST?30:text.length*120/rate+4000);speechSynthesis.speak(u)}catch(e){res("err")}})}
 const codeOf=(lang,p)=>{p=p||P()||{};const m=SRCODE[lang]||{};return m[lang===p.to?va(p):Object.keys(m)[0]]||Object.values(m)[0]||lang};
 /* ---- a natural flow of speech ----
@@ -949,12 +969,12 @@ const codeOf=(lang,p)=>{p=p||P()||{};const m=SRCODE[lang]||{};return m[lang===p.
 function flow(text){const out=[];for(const s of splitSay(text)){if(s.length>46){const m=[...s.matchAll(/[,;:–—]\s+/g)].map(x=>x.index+x[0].length).filter(k=>k>=14&&s.length-k>=14);
    if(m.length){const mid=s.length/2,k=m.reduce((a,b)=>Math.abs(b-mid)<Math.abs(a-mid)?b:a);out.push(s.slice(0,k).trim(),s.slice(k).trim());continue}}out.push(s)}return out}
 const READY=new Map();
-function prep(text,lang){const sp=speed(),k=lang+"|"+sp+"|"+text;let e=READY.get(k);if(e)return e;e={done:false,a:null};
- e.pr=LIVE.synth(text,lang,sp,VOICE).then(async a=>{if(!a||!a.length){READY.delete(k);return null}const sr=a.sr||24000;let fx=a;try{fx=await voiceFx(a,sr)}catch(x){}e.a={raw:a,fx,sr};e.done=true;return e.a},()=>{READY.delete(k);return null});
+function prep(text,lang){const sp=speed(),vo=tutor().voice,k=lang+"|"+vo+"|"+sp+"|"+text;let e=READY.get(k);if(e)return e;e={done:false,a:null};
+ e.pr=LIVE.synth(text,lang,sp,vo).then(async a=>{if(!a||!a.length){READY.delete(k);return null}const sr=a.sr||24000;let fx=a;try{fx=await voiceFx(a,sr)}catch(x){}e.a={raw:a,fx,sr};e.done=true;return e.a},()=>{READY.delete(k);return null});
  READY.set(k,e);if(READY.size>24)READY.delete(READY.keys().next().value);return e}
 // prepare sentences ahead so Lena answers without a pause; with now=true they are made ready to play at once
-function warm(texts,lang,prio,now){try{if(!liveOK()||!texts||(P()||{}).mute)return;const L=texts.filter(Boolean).flatMap(flow);if(!L.length)return;if(now)L.forEach(s=>prep(s,lang));else LIVE.warm(L,lang,speed(),prio||1,VOICE)}catch(e){}}
-function warmLines(){const p=P();if(!p)return;const useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from,L=[];for(const k of ["listen","check","words","grammar","practice","shadow","talk","good","almost","bye","back"]){const v=sayOf(lang,p)[k];(Array.isArray(v)?v:[v]).forEach(x=>L.push(String(x).replace("{n}",p.name)))}warm(L,lang,.4)}
+function warm(texts,lang,prio,now){try{if(!liveOK()||!texts||(P()||{}).mute)return;const L=texts.filter(Boolean).flatMap(flow);if(!L.length)return;if(now)L.forEach(s=>prep(s,lang));else LIVE.warm(L,lang,speed(),prio||1,tutor().voice)}catch(e){}}
+function warmLines(){const p=P();if(!p)return;const useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from,L=[];for(const k of ["listen","check","words","grammar","practice","shadow","talk","good","almost","bye","back"]){const v=tx(sayOf(lang,p)[k]);(Array.isArray(v)?v:[v]).forEach(x=>L.push(String(x).replace("{n}",p.name)))}warm(L,lang,.4)}
 // while the voice model loads the first time, show how far it is
 let vloadT=0;function voiceWatch(){if(vloadT)return;vloadT=setInterval(()=>{const el=$("tuVload");if(!el||!viewOn()){clearInterval(vloadT);vloadT=0;return}let st="";try{st=LIVE.stage()||""}catch(e){}const on=/lädt|compile|espeak/.test(st);el.hidden=!on;if(on)el.textContent=t("loadingVoice")+(/\d/.test(st)?" "+st.replace(/[^\d %]/g,"").trim():"")},700)}
 // say(text, lang, {tr, sub:false, next}) – resolves when she has finished ("ok") or was interrupted ("stopped")
@@ -981,8 +1001,8 @@ async function say(text,lang,o){o=o||{};text=String(text||"").trim();if(!text)re
 async function sayDev(text,lang,code,sp,tok){const f=fakePcm(text,sp),t0=performance.now();if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(text,lang,f.a,f.sr),()=>(performance.now()-t0)/1000-.15)}catch(e){}}faceState("speaking");
  await devSpeak(text,lang,code,sp);if(tok!==sayTok)return"stopped";if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
 // Lena's fixed lines: in the learner's own language at A1, in the new language from A2 (with the translation below)
-function line(key){const p=P(),useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from;let s=sayOf(lang,p)[key];if(Array.isArray(s))s=pick(s);s=String(s).replace("{n}",p.name);
- let tr="";if(useTo){let x=SAY[p.from][key];if(Array.isArray(x))x=x[0];tr=String(x).replace("{n}",p.name)}return{text:s,lang,tr}}
+function line(key){const p=P(),useTo=LEVELS.indexOf(p.level)>=1,lang=useTo?p.to:p.from;let s=tx(sayOf(lang,p)[key]);if(Array.isArray(s))s=pick(s);s=String(s).replace("{n}",p.name);
+ let tr="";if(useTo){let x=tx(SAY[p.from][key]);if(Array.isArray(x))x=x[0];tr=String(x).replace("{n}",p.name)}return{text:s,lang,tr}}
 const sayLine=key=>{const l=line(key);return say(l.text,l.lang,{tr:l.tr})};
 
 /* ================= listening: the device's speech recognition, one turn at a time =================
@@ -1051,6 +1071,7 @@ const WLEN={A1:[8,"2–3 short sentences"],A2:[20,"4–5 sentences"],B1:[45,"a s
 // the learner's own language as this app writes it, and how the learner is addressed
 const NAT={de:"German as it is written in Switzerland (always ss, never ß; quotation marks « »)",fr:"French",pt:"Portuguese (European spelling)",en:"English (British spelling)"};
 const DU={de:"du",fr:"tu",pt:"tu",en:"you"};
+const TN=()=>tutor().name,TW=()=>tutor().g==="m"?"a man":"a woman";
 const who=p=>`${p.name}, ${p.kid?"a child of about 11–13 in Switzerland":"an adult"}; native language ${LNEN[p.from]}; learning ${VARN[p.to][va(p)]}; CEFR level ${p.level}${p.lv0&&p.level==="A1"?" (complete beginner)":""}${p.why?"; learns for: "+p.why:""}${p.interests?"; interests: "+p.interests:""}`;
 const state=p=>{const sk=SK.map(k=>skillV(p,k)===null?"":SKEN[k]+" "+Math.round(skillV(p,k)*100)+"%").filter(Boolean).join(", "),w=weakest(p);
  return `ADAPTATION: ${DIAL[String(p.dial)]}${sk?` Success so far: ${sk}.`:""}${w?` Weakest area: ${SKEN[w]} – give it extra, well-supported practice in this lesson.`:""}`};
@@ -1071,6 +1092,7 @@ ${state(p)}
 ${known?`Words already met (reuse some naturally, do not present them as new): ${known}.`:""}
 ${weak?`Earlier mistakes to recycle gently inside the exercises: ${weak}.`:""}
 PRINCIPLES: understandable input slightly above the learner's level; high-frequency words; every dialogue line must be reusable in real life; exactly one grammar point, explained briefly and concretely with a clear pattern, contrasted with ${ui} where that helps; the exercises practise what the dialogue and the grammar introduced, going from recognising to producing; the level is ${lv}: ${LVRULE[lv]}. ${p.kid?"Topics, names and humour a 12-year-old enjoys; nothing about romance, alcohol, violence or frightening things.":"Adult everyday, travel and work situations."} The same people with the same names appear throughout the lesson.
+THE TUTOR who speaks with the learner is called ${TN()} and is ${TW()}: in the role-play the tutor plays ${tutor().g==="m"?"a male":"a female"} character, and the tutor's lines (the opener) use the forms ${TW()} uses; where a text mentions the tutor, it says ${TN()}.
 ${QUAL(p)}
 Explanations, translations, questions about the text, hints and reasons are written in ${ui}. The material to learn is written in ${tg}.
 Return JSON in exactly this shape (no markdown, no comments):
@@ -1108,7 +1130,7 @@ function fixLesson(j){if(!j||typeof j!=="object")return null;
   grammar:{title:S_(g.title),explain:S_(g.explain),pattern:A_(g.pattern).map(r=>A_(r).map(S_).slice(0,3)).filter(r=>r.length>=2&&r[0]).slice(0,7),examples:A_(g.examples).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t),tip:S_(g.tip)},
   exercises:fixEx(j.exercises),write:{task:S_(w.task),model:S_(w.model)},shadow:A_(j.shadow).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t).slice(0,4),
   roleplay:{scene:S_(rp.scene),goals:A_(rp.goals).map(S_).filter(Boolean),phrases:A_(rp.phrases).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t),opener:S_(rp.opener)}};
- if(j.chk&&typeof j.chk==="object")L.chk=j.chk;
+ if(j.chk&&typeof j.chk==="object")L.chk=j.chk;if(typeof j.tu==="string")L.tu=j.tu;
  return L.dialogue.lines.length>=3&&L.exercises.length>=3&&L.vocab.length>=3?L:null}
 // rules that need no second opinion (see natT and tgT above): applied to every text Claude wrote for a lesson or an exercise
 function lintLesson(p,L){const n=s=>natT(p,s),g=s=>tgT(p,s),pair=x=>({t:g(x.t),n:n(x.n)});
@@ -1119,7 +1141,7 @@ function lintLesson(p,L){const n=s=>natT(p,s),g=s=>tgT(p,s),pair=x=>({t:g(x.t),n
  return Object.assign(out,{title:n(L.title).replace(/[.:]$/,""),goal,dialogue:{scene:n(L.dialogue.scene),lines:L.dialogue.lines.map(x=>({who:tidy(x.who),t:g(x.t),n:n(x.n)}))},
   check:L.check.map(x=>Object.assign({},x,{q:n(x.q),opts:x.opts.map(n)})),vocab:L.vocab.map(x=>({t:g(x.t),n:n(x.n),ex:g(x.ex)})),
   grammar:{title:n(G.title),explain:n(G.explain),pattern:G.pattern.map(r=>r.map(c=>mixT(p,c))),examples:G.examples.map(pair),tip:n(G.tip)},
-  write:{task:n(L.write.task),model:g(L.write.model)},shadow:L.shadow.map(pair),roleplay:{scene:n(R.scene),goals:R.goals.map(n),phrases:R.phrases.map(pair),opener:g(R.opener)},chk:L.chk})}
+  write:{task:n(L.write.task),model:g(L.write.model)},shadow:L.shadow.map(pair),roleplay:{scene:n(R.scene),goals:R.goals.map(n),phrases:R.phrases.map(pair),opener:g(R.opener)},chk:L.chk,tu:L.tu})}
 
 /* ---- the second check ----
    Whatever Claude writes for learning – a lesson, a placement test, a set of exercises – is proofread by a second pass before the
@@ -1166,14 +1188,15 @@ function applyChanges(raw,changes){const del=[];let n=0;
 async function secondCheck(p,raw,kind){const j=await ask(reviewPrompt(p,raw,kind),{maxTokens:6000});if(!j||!Array.isArray(j.changes))throw bad();return applyChanges(raw,j.changes)}
 // one lesson is always being prepared ahead; the same request is never sent twice. A lesson is written, tidied by rule, proofread
 // by the second pass and tidied again – only then is it offered. les.chk records the check (n = how many corrections it made).
-function prepare(p){const key=lessonKey(p)+":"+p.dial,have=p.next&&p.next.key===key&&p.next.les;if(have&&(have.chk||p.next.pos))return Promise.resolve(have);if(TU.gen[p.id]&&TU.gen[p.id].key===key)return TU.gen[p.id].pr;
- const g={key,phase:"write",note:null},phase=x=>{g.phase=x;try{if(g.note)g.note(x)}catch(e){}},kept=TU.draft&&TU.draft.id===p.id&&TU.draft.key===key?TU.draft.les:null;
+const lessonFits=p=>{const n=p.next,L=n&&n.les;return !!(L&&(n.pos||(L.chk&&(L.tu||"lena")===tutorId())))};
+function prepare(p){const tu=tutorId(),key=lessonKey(p)+":"+p.dial,gk=key+"|"+tu;let have=p.next&&p.next.key===key&&p.next.les;if(have&&lessonFits(p))return Promise.resolve(have);if(have&&(have.tu||"lena")!==tu)have=null;if(TU.gen[p.id]&&TU.gen[p.id].key===gk)return TU.gen[p.id].pr;
+ const g={key:gk,phase:"write",note:null},phase=x=>{g.phase=x;try{if(g.note)g.note(x)}catch(e){}},kept=TU.draft&&TU.draft.id===p.id&&TU.draft.key===gk?TU.draft.les:null;
  g.pr=(async()=>{let last,draft=have||kept||null;
   for(let i=0;i<3;i++){try{
-    if(!draft){phase("write");draft=fixLesson(await ask(lessonPrompt(p),{maxTokens:8000}));if(draft)draft=fixLesson(toRaw(lintLesson(p,draft)));if(!draft){last=bad();continue}TU.draft={id:p.id,key,les:draft}}
+    if(!draft){phase("write");draft=fixLesson(await ask(lessonPrompt(p),{maxTokens:8000}));if(draft)draft=fixLesson(toRaw(lintLesson(p,draft)));if(!draft){last=bad();continue}TU.draft={id:p.id,key:gk,les:draft}}
     phase("check");const raw=toRaw(draft),n=await secondCheck(p,raw,"lesson");let L=fixLesson(raw);if(L)L=fixLesson(toRaw(lintLesson(p,L)));
     if(!L){draft=null;TU.draft=null;last=bad();continue}                     // the check took too much away: a new lesson is written
-    L.chk={n,at:Date.now()};TU.draft=null;p.next={key,les:L,at:Date.now()};keep();return L}
+    L.chk={n,at:Date.now()};L.tu=tu;TU.draft=null;p.next={key,les:L,at:Date.now()};keep();return L}
    catch(e){last=e;if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}
   throw last||bad()})();
  TU.gen[p.id]=g;g.pr.then(()=>{},()=>{}).then(()=>{if(TU.gen[p.id]===g)delete TU.gen[p.id]});return g.pr}
@@ -1189,7 +1212,7 @@ const placeItems=j=>fixEx(A_(j&&j.items).map(x=>Object.assign({},x,{type:"mc"}))
 function placeBy(items){const by={};A_(items).filter(x=>LEVELS.includes(x.lv)).forEach(x=>(by[x.lv]=by[x.lv]||[]).push(x));return LEVELS.every(l=>(by[l]||[]).length>=2)?by:null}
 /* ---- writing: a short text, corrected and explained ---- */
 function writePrompt(p,task,text){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)];
- return `You are Lena, a kind and exact ${tg} teacher. Correct this short text by ${who(p)}.
+ return `You are ${TN()}, a kind and exact ${tg} teacher. Correct this short text by ${who(p)}.
 TASK (given in ${ui}): ${task}
 THE LEARNER WROTE: """${text}"""
 Correct into natural ${vn}, changing as little as possible and keeping the learner's ideas and level. List every real error (spelling including accents and capital letters, grammar, word order, word choice); do not list matters of taste, and never mark something as wrong that is correct ${vn}. Explanations in ${ui} – correct ${NAT[p.from]}, addressing the learner as «${DU[p.from]}» – short and concrete, naming the rule. Praise something specific the learner did well (effort, a good structure, a good word), never talent.
@@ -1209,8 +1232,8 @@ Return JSON only: {"exercises":[ ... 8 items ... ]}`}
 
 /* ---- conversation ---- */
 function turnPrompt(p,k){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],lv=p.level;
- const hist=k.hist.map(h=>(h.who==="t"?"Lena: ":p.name+": ")+h.text).join("\n")||"(nothing yet – you start)";
- return `You are Lena, a warm, patient ${tg} tutor in a spoken conversation with ${who(p)}.
+ const hist=k.hist.map(h=>(h.who==="t"?TN()+": ":p.name+": ")+h.text).join("\n")||"(nothing yet – you start)";
+ return `You are ${TN()} (${TW()}), a warm, patient ${tg} tutor in a spoken conversation with ${who(p)}. Where ${tg} marks whether the speaker is a man or a woman, you speak as ${TW()}.
 ${k.mode==="role"?`ROLE-PLAY: ${k.scene}\nWhat the learner should manage: ${k.goals.join("; ")}.${k.phrases.length?"\nPhrases from today's lesson: "+k.phrases.map(x=>x.t).join(" | "):""}`:`FREE CONVERSATION about: ${k.topic}. Be curious about the learner's own life and opinions.`}
 HOW YOU SPEAK: only ${vn} – flawless, as a native speaker says it, never forms of another variety; at ${lv}: ${LVRULE[lv]}. One or two short sentences, then exactly one question or prompt that keeps the learner talking. React to the content of what the learner said first (you are a person, not a marking machine). ${k.mode==="role"?"Stay in your role.":""}
 ${copeNote(k)}
@@ -1220,8 +1243,8 @@ CONVERSATION SO FAR:
 ${hist}
 Return JSON only: {"reply":"<${tg}>","tr":"<the exact translation of reply into ${NAT[p.from]}>","fix":null or {"better":"<the learner's last sentence in correct ${tg}>","why":"<${ui}, at most 14 words>"},"hint":"<what the learner could answer next: one correct ${tg} sentence of 3–8 words at ${lv}>","cope":"<how the learner coped in the last message: hard|ok|easy>","done":false}`}
 function feedbackPrompt(p,k){const ui=LNEN[p.from],tg=LNEN[p.to];
- return `You are Lena, a ${tg} tutor. Give ${who(p)} feedback on this conversation. Be specific and kind; praise effort, strategies and concrete things said, never talent. Everything in ${ui} is correct ${NAT[p.from]} and addresses the learner as «${DU[p.from]}»; every ${tg} form you give is correct ${VARN[p.to][va(p)]}.
-CONVERSATION:\n${k.hist.map(h=>(h.who==="t"?"Lena: ":p.name+": ")+h.text).join("\n")}
+ return `You are ${TN()} (${TW()}), a ${tg} tutor. Give ${who(p)} feedback on this conversation. Be specific and kind; praise effort, strategies and concrete things said, never talent. Everything in ${ui} is correct ${NAT[p.from]} and addresses the learner as «${DU[p.from]}»; every ${tg} form you give is correct ${VARN[p.to][va(p)]}.
+CONVERSATION:\n${k.hist.map(h=>(h.who==="t"?TN()+": ":p.name+": ")+h.text).join("\n")}
 Return JSON only: {"msg":"<one warm sentence in ${ui}>","strong":["<${ui}: a concrete thing that went well>","<${ui}>"],"focus":[{"said":"<what the learner said>","better":"<correct ${tg}>","why":"<${ui}, short>"}],"phrases":[{"t":"<useful ${tg} phrase for next time>","n":"<${ui}>"}],"cefr":"<A1|A2|B1|B2: the speaking level shown>"}
 At most 2 items in "focus" (only real errors; empty list if none) and at most 3 in "phrases".`}
 function judgePrompt(p,x,ans){const ui=LNEN[p.from],tg=LNEN[p.to];
@@ -1242,7 +1265,7 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 // points for the savings goal: only for a child's profile, with a daily ceiling
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
-window.__TU_CORE={tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
+window.__TU_CORE={appL,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
  faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
  placePrompt,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();
@@ -1250,7 +1273,7 @@ window.__TU_CORE={tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,jud
 "use strict";
 if(window.TUTOR)return;
 const C=window.__TU_CORE,D=window.__TU_DATA;
-const {TU,store,keep,P,t,tn,tnL,lbl,va,unitTitle,mk,esc,pick,shuf,sleep,BASE,norm,words,same,matchAny,align,fold,faceLoad,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,micDenied,hasKey,ask,prepare,placePrompt,placeItems,placeBy,checkedEx,judgePrompt,judgeExPrompt,natT,tgT,SK,skillV,setLevel,srsDue,srsMark,$}=C;
+const {appL,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,TU,store,keep,P,t,tn,tnL,lbl,va,unitTitle,mk,esc,pick,shuf,sleep,BASE,norm,words,same,matchAny,align,fold,faceLoad,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,micDenied,hasKey,ask,prepare,placePrompt,placeItems,placeBy,checkedEx,judgePrompt,judgeExPrompt,natT,tgT,SK,skillV,setLevel,srsDue,srsMark,$}=C;
 const {LANGS,LN,VARIANTS,LEVELS,UI,UNITS,KEYS,SAY}=D;
 const body=()=>$("tuBody");
 const h=html=>{const b=body();b.innerHTML=html;try{const m=document.querySelector("main");if(m)m.scrollTop=0;window.scrollTo(0,0)}catch(e){}};
@@ -1275,7 +1298,7 @@ const IC={back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stro
 
 /* ================= frame: Lena on top, the work below ================= */
 function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" id="tuRoot"><div class="tu-top"><button class="tu-ic" id="tuBack">${IC.back}</button><div class="tu-ttl" id="tuTtl"></div><button class="tu-ic" id="tuPause" hidden>${IC.pause}</button><button class="tu-ic tu-spd" id="tuSpd" hidden></button><button class="tu-ic" id="tuSnd" hidden></button></div>
- <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}lena.jpg" alt="" onerror="this.remove()"><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-sub" id="tuSub" hidden></div></div>
+ <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}${tutor().still}?v=${tutor().v}" alt=""><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-sub" id="tuSub" hidden></div></div>
  <div class="tu-prog" id="tuProg" hidden></div><div class="tu-body" id="tuBody"></div></div>`;
  $("tuBack").onclick=back;$("tuPause").onclick=()=>window.__TU_MODES.pause();
  $("tuSnd").onclick=()=>{const p=P();if(!p)return;p.mute=!p.mute;if(p.mute)stopSay();keep();bar()};
@@ -1296,16 +1319,22 @@ function back(){const s=TU.screen;if(s==="who"){stopSay();try{showView("spielen"
 const hue=s=>{let x=0;for(const c of String(s))x=(x*31+c.charCodeAt(0))%360;return x};
 // the person who is signed in to the app (family profile): the courses here are this person's languages
 const me=()=>{let c=null;try{c=typeof FAM!=="undefined"&&FAM.cur?FAM.cur():null}catch(e){}return{name:(c&&c.name)||(S.name&&S.name!=="Spieler"?S.name:""),kid:!(c&&c.role==="eltern"),known:!!(c&&c.name)}};
-function newCourse(from){const m=me(),st=store(),old=st.profiles.find(p=>p.setup);TU.edit=Object.assign(mk(m.name,m.kid),{_new:true,_from:from||"",from:old?old.from:"de"});if(old&&TU.edit.to===TU.edit.from)TU.edit.to=LANGS.find(l=>l!==TU.edit.from);go("setup")}
-function vWho(){TU.P=null;TU.edit=null;const st=store(),m=me(),ready=st.profiles.filter(p=>p.setup),lang=(ready[0]||{}).from||"de",L=UI[lang];bar(L.tutor);
+function newCourse(from){const m=me(),st=store(),old=st.profiles.find(p=>p.setup);TU.edit=Object.assign(mk(m.name,m.kid),{_new:true,_from:from||"",from:old?old.from:appL()});if(old&&TU.edit.to===TU.edit.from)TU.edit.to=LANGS.find(l=>l!==TU.edit.from);go("setup")}
+// Lena or Leo: the choice belongs to the person and holds for all of that person's courses
+const tutorPick=lang=>`<div class="tu-tpick" role="radiogroup" aria-label="${esc(UI[lang].tutorPick)}">${Object.values(TUTORS).map(x=>`<button class="tu-tp${x.id===tutorId()?" on":""}" role="radio" aria-checked="${x.id===tutorId()}" data-tu="${x.id}"><img src="${BASE}${x.still}?v=${x.v}" alt=""><b>${x.name}</b></button>`).join("")}</div>`;
+function tutorWire(redraw){body().querySelectorAll("[data-tu]").forEach(b=>b.onclick=()=>{if(setTutor(b.dataset.tu)){TU.intro=1;redraw()}})}
+function vWho(){TU.P=null;TU.edit=null;const st=store(),m=me(),ready=st.profiles.filter(p=>p.setup),lang=(ready[0]||{}).from||appL(),L=UI[lang];bar(L.tutor);
  // nothing chosen yet: straight to choosing the first language
  if(!ready.length){const b=st.profiles[0];if(b){TU.edit=Object.assign({},b,{_id:b.id,_new:true,name:b.name||m.name,kid:m.known?m.kid:b.kid});return go("setup")}return newCourse()}
  h(`<div><h1 class="tu-h1">${esc(L.who)}</h1><p class="muted">${esc(L.whoSub)}</p></div>
  <div class="tu-who">${ready.map(p=>`<button class="card tu-p" data-id="${p.id}"><span class="tu-av" style="background:hsl(${hue(p.to+p.from)} 55% 46%)">${esc(p.to.toUpperCase())}</span><span class="tu-pn"><b>${esc(cap(LN[p.from][p.to]))}</b><small>${m.name&&p.name&&p.name.toLowerCase()!==m.name.toLowerCase()?esc(p.name)+" · ":""}${esc(UI[p.from].level)} ${p.level} · ${esc(tnL(p.from,"nLessons",p.lessons||0))}${p.streak>1?` · ${esc(tnL(p.from,"nDays",p.streak))}`:""}${p.next&&p.next.pos?` · ${esc(UI[p.from].contLesson)}`:""}</small></span></button>`).join("")}
- <button class="card tu-p tu-add" id="tuAdd"><span class="tu-av">+</span><span class="tu-pn"><b>${esc(L.addP)}</b></span></button></div>`);
+ <button class="card tu-p tu-add" id="tuAdd"><span class="tu-av">+</span><span class="tu-pn"><b>${esc(L.addP)}</b></span></button></div>
+ <div class="tu-tsec"><p class="eyebrow">${esc(L.tutorPick)}</p>${tutorPick(lang)}</div>`);
  body().querySelectorAll(".tu-p[data-id]").forEach(b=>b.onclick=()=>pickP(st.profiles.find(x=>x.id===b.dataset.id)));
- $("tuAdd").onclick=()=>newCourse();
- if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say((m.name?SAY[lang].greet.replace("{n}",m.name)+" ":"")+L.who,lang)},600)}}
+ $("tuAdd").onclick=()=>newCourse();tutorWire(vWho);
+ // the newly chosen tutor introduces herself or himself; otherwise a greeting once
+ if(TU.intro){TU.intro=0;TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say(tx(L.welcome1),lang)},300)}
+ else if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say((m.name?tx(SAY[lang].greet).replace("{n}",m.name)+" ":"")+L.who,lang)},600)}}
 function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");try{C.warmLines()}catch(e){}}
 
 /* ================= profile ================= */
@@ -1314,6 +1343,7 @@ function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e
  const lvSel=e._lv!==undefined?e._lv:(e.lv0&&e.level==="A1"?0:LEVELS.indexOf(e.level)+1),vs=VARIANTS[e.to];
  const who=me();if(!e.name&&who.name)e.name=who.name;
  h(`<div class="card tu-form"><label class="f"${who.known?" hidden":""}>${esc(L.name)} <input id="tuName" value="${esc(e.name)}" maxlength="24" autocomplete="off"></label>
+ <div><p class="eyebrow">${esc(L.tutorPick)}</p>${tutorPick(e.from)}</div>
  <div><p class="eyebrow">${esc(L.iSpeak)}</p>${chips("from",LANGS.map(l=>[l,own(l)]),e.from,locked)}</div>
  <div><p class="eyebrow">${esc(L.iLearn)}</p>${chips("to",LANGS.filter(l=>l!==e.from).map(l=>[l,cap(LN[e.from][l])]),e.to,locked)}${locked?`<p class="muted tu-s">${esc(L.otherLang)}</p>`:""}</div>
  <div><p class="eyebrow">${esc(L.variant)}</p>${chips("va",vs,e.va||vs[0][0])}</div>
@@ -1327,6 +1357,7 @@ function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e
  const grab=()=>{e.name=$("tuName").value.trim();e.interests=$("tuInt").value.trim();e.kid=$("tuKid").checked};
  body().querySelectorAll("[data-k] button").forEach(b=>b.onclick=()=>{grab();const k=b.parentNode.dataset.k;let v=b.dataset.v;if(k==="mins"||k==="_lv")v=+v;if(k==="why"&&e.why===v)v="";e[k]=v;
   if(k==="from"&&e.to===e.from)e.to=LANGS.find(l=>l!==e.from&&l!=="de")||"de";if(k==="from"||k==="to")e.va="";vSetup()});
+ tutorWire(()=>{grab();if(TU.intro){TU.intro=0;say(tx(L.welcome1),e.from)}vSetup()});
  $("tuCancel").onclick=back;
  $("tuSave").onclick=()=>{grab();if(!e.name)e.name=me().name||"…";const st=store();let p=st.profiles.find(x=>x.id===(e._id||e.id));const isNew=!p||!p.setup;if(!p){p=mk(e.name,e.kid);st.profiles.push(p)}
   const lv=e._lv!==undefined?e._lv:lvSel,newLv=lv<=1?"A1":LEVELS[lv-1],pair=p.from+p.to;
@@ -1338,7 +1369,7 @@ function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e
 /* ================= placement: where does the course start? ================= */
 function vPlace(){const p=P();bar(t("placeT"));
  h(`<div class="card tu-center"><h2 class="tu-h2">${esc(t("placeT"))}</h2><p>${esc(t("placeSub"))}</p><div class="row"><button class="btn primary" id="tuGo">${esc(t("placeStart"))}</button><button class="btn ghost" id="tuNo">${esc(t("placeSkip"))}</button></div></div>`);
- say(fill(UI[p.from].welcome1,{})+" "+UI[p.from].welcome2,p.from);
+ say(t("welcome1")+" "+t("welcome2"),p.from);
  $("tuNo").onclick=()=>{p.placed=true;keep();go("home")};
  $("tuGo").onclick=async()=>{stopSay();wait(t("placePrep"));let by=null;try{by=placeBy(await checkedEx(p,placeItems(await ask(placePrompt(p),{maxTokens:3000})),"placement"))}catch(e){}
   if(TU.screen!=="place")return;if(!by){p.placed=true;keep();return go("home")}
@@ -1368,7 +1399,7 @@ function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;{co
 function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
  if(!hasKey()){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
  const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=()=>{if(!here())return;const pos=p.next.pos;try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les)}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
- if(p.next&&p.next.les&&(p.next.les.chk||p.next.pos)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
+ if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;
  pr.then(ready,e=>{if(!here())return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&(e.code==="no_key"||e.code==="bad_key")?t("needKey"):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}

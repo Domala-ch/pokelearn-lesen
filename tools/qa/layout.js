@@ -5,6 +5,7 @@ exports.audit=function(o){o=o||{};const W=innerWidth,root=document.querySelector
  const vis=e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return r.width>0&&r.height>0&&cs.visibility!=="hidden"&&cs.display!=="none"&&+cs.opacity>0&&!e.closest("[hidden]")};
  const name=e=>{const t=(e.getAttribute("aria-label")||e.innerText||e.placeholder||"").replace(/\s+/g," ").trim().slice(0,28);return e.tagName.toLowerCase()+(e.id?"#"+e.id:e.className&&typeof e.className==="string"?"."+e.className.split(" ")[0]:"")+(t?" «"+t+"»":"")};
  if(document.documentElement.scrollWidth>W+1)out.push("page wider than the screen ("+document.documentElement.scrollWidth+" > "+W+")");
+ {const m=document.querySelector("main");if(m&&m.scrollWidth>m.clientWidth+1)out.push("the page scrolls sideways ("+m.scrollWidth+" > "+m.clientWidth+")")}
  const scrollsX=e=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const c=getComputedStyle(p).overflowX;if((c==="auto"||c==="scroll")&&p.scrollWidth>p.clientWidth)return true}return false};
  root.querySelectorAll("*").forEach(e=>{if(!vis(e))return;const r=e.getBoundingClientRect();if((r.right>W+1||r.left<-1)&&!scrollsX(e))out.push("off the screen: "+name(e)+" ("+Math.round(r.left)+"…"+Math.round(r.right)+")")});
  root.querySelectorAll("button,a[href],input,textarea,select,summary,label.btn").forEach(e=>{if(!vis(e)||e.disabled||e.type==="hidden")return;let r=e.getBoundingClientRect();const lab=e.closest("label");if(lab&&(e.type==="checkbox"||e.type==="radio"||e.type==="file"))r=lab.getBoundingClientRect();

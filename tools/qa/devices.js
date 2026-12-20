@@ -1,5 +1,6 @@
 // the new parts outside the tutor – profile chooser, parents' family overview, school topics, the top line – on six screen sizes:
-// nothing off the screen or cut off, everything big enough to tap and to read (see layout.js). The tutor itself: VIEW=WxH node tutor.js
+// nothing off the screen or cut off, everything big enough to tap and to read (see layout.js); and no main screen scrolls sideways,
+// in German or in French. The tutor itself: VIEW=WxH node tutor.js
 const {chromium}=require("playwright"),fs=require("fs"),path=require("path"),LAY=require("./layout.js").audit;
 const APP=process.argv[2]||"http://localhost:8770/index.html",SIZES=(process.env.SIZES||"320x568,390x844,430x932,844x390,820x1180,1366x768").split(",");
 const SHOTS=path.join(require("os").tmpdir(),"device-shots");fs.mkdirSync(SHOTS,{recursive:true});
@@ -22,6 +23,11 @@ for(const size of SIZES){const [W,H]=size.split("x").map(Number),ctx=await b.new
  await p.evaluate(()=>showView("spielen"));await p.locator('nav [data-view="eltern"]').click();await p.waitForSelector("#pad");for(const k of "1234")await p.locator(`#pad [data-k="${k}"]`).click();await p.waitForSelector("#famCard");await p.locator("#famCard").scrollIntoViewIfNeeded();await look("parents-family",["#famCard"]);
  const fam=await p.locator("#famCard").innerText();
  if(size===SIZES[0]){T("parents' overview in correct German: «Serie: 1 Tag», «1 Lektion», a date as 20.12.2026",/Serie: 1 Tag(?!e)/.test(fam)&&/\(1 Lektion\)/.test(fam)&&/Zuletzt gelernt: \d{1,2}\.\d{1,2}\.\d{4}/.test(fam),fam.split("\n").filter(x=>/Serie|Sprachkurs|Zuletzt/.test(x)).join(" | ").slice(0,220))}
+ // no screen may be wider than the device – in German and in the longer French texts
+ const wide=[];for(const L of ["de","fr"]){await p.evaluate(l=>I18N.use(l),L);await p.waitForFunction(l=>I18N.lang()===l,L);
+  for(const [name,fn] of [["home",`showView("spielen")`],["topics",`openTopics("de")`],["cards",`showView("karten")`],["wish",`showView("wunsch")`],["notebook",`showView("heft")`],["paper",`(()=>{try{ptOpen()}catch(e){showView("ptest")}})()`],["dictation",`(()=>{showView("diktat");dkRender()})()`],["reading",`(()=>{showView("lesen");LS=null;lsRender()})()`],["parents",`(()=>{unlocked=true;showView("eltern");renderEltern();document.querySelectorAll("#elternView details").forEach(d=>d.open=true)})()`]]){
+   await p.evaluate(fn);await p.waitForTimeout(150);const w=await p.evaluate(()=>{const m=document.querySelector("main");return[m.scrollWidth,m.clientWidth,document.documentElement.scrollWidth,innerWidth]});if(w[0]>w[1]+1||w[2]>w[3]+1)wide.push(L+" "+name+" "+w.join("/"))}}
+ await p.evaluate(()=>I18N.use("de"));T(`${size}: no screen is wider than the device, in German and in French`,!wide.length,wide.join(" ¦ "));
  T(`${size}: profile chooser, family overview, school topics and the top line fit`,!bad.length&&!errs.length,bad.length+" problems"+(errs.length?", page errors: "+errs.join(" | "):""));for(const l of bad)console.log("  "+l.slice(0,600));
  await ctx.close()}
 console.log(`\n${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();

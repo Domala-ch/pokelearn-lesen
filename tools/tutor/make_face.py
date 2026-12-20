@@ -49,10 +49,18 @@ def region(frames, name, cols, ylim):
     return {"x": int(x0), "y": int(y0), "w": int(w), "h": int(h), "cols": cols}
 M = region(mouth, "mouth", 5, MOUTH_Y); M.update(open=[a / OPEN[-1] for a in OPEN], shape=SHAPE, smile=[20, 21])
 names = list(eyes); E = region([eyes[k] for k in names], "eyes", 3, EYE_Y); E["frames"] = {k: i for i, k in enumerate(names)}
-def side(col):
-    col = cv2.GaussianBlur(col.reshape(-1, 1, 3), (1, 0), 0, sigmaY=14 * OS).reshape(-1, 3); wall = col.copy(); yb = int(455 * OS); wall[yb:] = wall[yb - 1]
-    t = np.clip(np.arange(PAD) / (230.0 * OS), 0, 1); t = (t * t * (3 - 2 * t))[None, :, None]; return col[:, None, :] * (1 - t) + wall[:, None, :] * t
-rng = np.random.default_rng(7); L = side(base[:, :5].mean(1))[:, ::-1]; R = side(base[:, -5:].mean(1))
+# The picture is widened to both sides with the colour of its edge. PAD_GRAD=1: a wall that gets darker or lighter towards the edge
+# (light falling from one side) keeps doing so for a while beyond it, so that no crease shows where the picture ends.
+GRAD = float(os.environ.get("PAD_GRAD", "0")); YB = float(os.environ.get("WALL_Y", "455")); FADE = float(os.environ.get("PAD_FADE", "230"))   # WALL_Y: where the shoulders start at the edge; PAD_FADE: how far they run on, in px
+def side(col, slope=None):
+    blur = lambda c: cv2.GaussianBlur(c.reshape(-1, 1, 3), (1, 0), 0, sigmaY=14 * OS).reshape(-1, 3)
+    col = blur(col); wall = col.copy(); yb = int(YB * OS); wall[yb:] = wall[yb - 1]; d = np.arange(PAD, dtype=np.float32)
+    t = np.clip(d / (FADE * OS), 0, 1); t = (t * t * (3 - 2 * t))[None, :, None]; out = col[:, None, :] * (1 - t) + wall[:, None, :] * t
+    if GRAD and slope is not None:
+        Lc = 120.0 * OS; g = np.clip(blur(slope) * GRAD, -45.0 / Lc, 45.0 / Lc); g[yb:] = g[yb - 1]; out = out - g[:, None, :] * (Lc * (1 - np.exp(-d / Lc)))[None, :, None]
+    return out
+ks = int(60 * OS)   # how the wall changes over the outermost 60 px, per row: (inner - edge) / distance
+rng = np.random.default_rng(7); L = side(base[:, :5].mean(1), (base[:, ks:ks + 8].mean(1) - base[:, :8].mean(1)) / ks)[:, ::-1]; R = side(base[:, -5:].mean(1), (base[:, -ks - 8:-ks].mean(1) - base[:, -8:].mean(1)) / ks)
 wide = np.concatenate([L + rng.normal(0, 1.6, L.shape), base, R + rng.normal(0, 1.6, R.shape)], 1)
 cv2.imwrite(f"{out}/base.jpg", cv2.cvtColor(np.clip(wide, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
 top = (HAIR_TOP + 45) * OS; meta = {"w": wide.shape[1], "h": wide.shape[0], "focus": [int(PAD + (cx + 256) * OS), int((cy + 512 * 0.44) * OS)], "faceW": int(round(box[2] * sc * OS)), "pivot": [int(PAD + (cx + 256) * OS), int((cy + 512 * 0.9) * OS)], "top": int(top), "headH": int((MOUTH_AT * OS - top) / 0.58), "mouth": M, "eyes": E}

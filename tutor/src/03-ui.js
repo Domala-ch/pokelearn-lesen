@@ -2,7 +2,7 @@
 "use strict";
 if(window.TUTOR)return;
 const C=window.__TU_CORE,D=window.__TU_DATA;
-const {TU,store,keep,P,t,tn,tnL,lbl,va,unitTitle,mk,esc,pick,shuf,sleep,BASE,norm,words,same,matchAny,align,fold,faceLoad,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,micDenied,hasKey,ask,prepare,placePrompt,placeItems,placeBy,checkedEx,judgePrompt,judgeExPrompt,natT,tgT,SK,skillV,setLevel,srsDue,srsMark,$}=C;
+const {appL,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,TU,store,keep,P,t,tn,tnL,lbl,va,unitTitle,mk,esc,pick,shuf,sleep,BASE,norm,words,same,matchAny,align,fold,faceLoad,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,micDenied,hasKey,ask,prepare,placePrompt,placeItems,placeBy,checkedEx,judgePrompt,judgeExPrompt,natT,tgT,SK,skillV,setLevel,srsDue,srsMark,$}=C;
 const {LANGS,LN,VARIANTS,LEVELS,UI,UNITS,KEYS,SAY}=D;
 const body=()=>$("tuBody");
 const h=html=>{const b=body();b.innerHTML=html;try{const m=document.querySelector("main");if(m)m.scrollTop=0;window.scrollTo(0,0)}catch(e){}};
@@ -27,7 +27,7 @@ const IC={back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stro
 
 /* ================= frame: Lena on top, the work below ================= */
 function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" id="tuRoot"><div class="tu-top"><button class="tu-ic" id="tuBack">${IC.back}</button><div class="tu-ttl" id="tuTtl"></div><button class="tu-ic" id="tuPause" hidden>${IC.pause}</button><button class="tu-ic tu-spd" id="tuSpd" hidden></button><button class="tu-ic" id="tuSnd" hidden></button></div>
- <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}lena.jpg" alt="" onerror="this.remove()"><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-sub" id="tuSub" hidden></div></div>
+ <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}${tutor().still}?v=${tutor().v}" alt=""><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-sub" id="tuSub" hidden></div></div>
  <div class="tu-prog" id="tuProg" hidden></div><div class="tu-body" id="tuBody"></div></div>`;
  $("tuBack").onclick=back;$("tuPause").onclick=()=>window.__TU_MODES.pause();
  $("tuSnd").onclick=()=>{const p=P();if(!p)return;p.mute=!p.mute;if(p.mute)stopSay();keep();bar()};
@@ -48,16 +48,22 @@ function back(){const s=TU.screen;if(s==="who"){stopSay();try{showView("spielen"
 const hue=s=>{let x=0;for(const c of String(s))x=(x*31+c.charCodeAt(0))%360;return x};
 // the person who is signed in to the app (family profile): the courses here are this person's languages
 const me=()=>{let c=null;try{c=typeof FAM!=="undefined"&&FAM.cur?FAM.cur():null}catch(e){}return{name:(c&&c.name)||(S.name&&S.name!=="Spieler"?S.name:""),kid:!(c&&c.role==="eltern"),known:!!(c&&c.name)}};
-function newCourse(from){const m=me(),st=store(),old=st.profiles.find(p=>p.setup);TU.edit=Object.assign(mk(m.name,m.kid),{_new:true,_from:from||"",from:old?old.from:"de"});if(old&&TU.edit.to===TU.edit.from)TU.edit.to=LANGS.find(l=>l!==TU.edit.from);go("setup")}
-function vWho(){TU.P=null;TU.edit=null;const st=store(),m=me(),ready=st.profiles.filter(p=>p.setup),lang=(ready[0]||{}).from||"de",L=UI[lang];bar(L.tutor);
+function newCourse(from){const m=me(),st=store(),old=st.profiles.find(p=>p.setup);TU.edit=Object.assign(mk(m.name,m.kid),{_new:true,_from:from||"",from:old?old.from:appL()});if(old&&TU.edit.to===TU.edit.from)TU.edit.to=LANGS.find(l=>l!==TU.edit.from);go("setup")}
+// Lena or Leo: the choice belongs to the person and holds for all of that person's courses
+const tutorPick=lang=>`<div class="tu-tpick" role="radiogroup" aria-label="${esc(UI[lang].tutorPick)}">${Object.values(TUTORS).map(x=>`<button class="tu-tp${x.id===tutorId()?" on":""}" role="radio" aria-checked="${x.id===tutorId()}" data-tu="${x.id}"><img src="${BASE}${x.still}?v=${x.v}" alt=""><b>${x.name}</b></button>`).join("")}</div>`;
+function tutorWire(redraw){body().querySelectorAll("[data-tu]").forEach(b=>b.onclick=()=>{if(setTutor(b.dataset.tu)){TU.intro=1;redraw()}})}
+function vWho(){TU.P=null;TU.edit=null;const st=store(),m=me(),ready=st.profiles.filter(p=>p.setup),lang=(ready[0]||{}).from||appL(),L=UI[lang];bar(L.tutor);
  // nothing chosen yet: straight to choosing the first language
  if(!ready.length){const b=st.profiles[0];if(b){TU.edit=Object.assign({},b,{_id:b.id,_new:true,name:b.name||m.name,kid:m.known?m.kid:b.kid});return go("setup")}return newCourse()}
  h(`<div><h1 class="tu-h1">${esc(L.who)}</h1><p class="muted">${esc(L.whoSub)}</p></div>
  <div class="tu-who">${ready.map(p=>`<button class="card tu-p" data-id="${p.id}"><span class="tu-av" style="background:hsl(${hue(p.to+p.from)} 55% 46%)">${esc(p.to.toUpperCase())}</span><span class="tu-pn"><b>${esc(cap(LN[p.from][p.to]))}</b><small>${m.name&&p.name&&p.name.toLowerCase()!==m.name.toLowerCase()?esc(p.name)+" · ":""}${esc(UI[p.from].level)} ${p.level} · ${esc(tnL(p.from,"nLessons",p.lessons||0))}${p.streak>1?` · ${esc(tnL(p.from,"nDays",p.streak))}`:""}${p.next&&p.next.pos?` · ${esc(UI[p.from].contLesson)}`:""}</small></span></button>`).join("")}
- <button class="card tu-p tu-add" id="tuAdd"><span class="tu-av">+</span><span class="tu-pn"><b>${esc(L.addP)}</b></span></button></div>`);
+ <button class="card tu-p tu-add" id="tuAdd"><span class="tu-av">+</span><span class="tu-pn"><b>${esc(L.addP)}</b></span></button></div>
+ <div class="tu-tsec"><p class="eyebrow">${esc(L.tutorPick)}</p>${tutorPick(lang)}</div>`);
  body().querySelectorAll(".tu-p[data-id]").forEach(b=>b.onclick=()=>pickP(st.profiles.find(x=>x.id===b.dataset.id)));
- $("tuAdd").onclick=()=>newCourse();
- if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say((m.name?SAY[lang].greet.replace("{n}",m.name)+" ":"")+L.who,lang)},600)}}
+ $("tuAdd").onclick=()=>newCourse();tutorWire(vWho);
+ // the newly chosen tutor introduces herself or himself; otherwise a greeting once
+ if(TU.intro){TU.intro=0;TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say(tx(L.welcome1),lang)},300)}
+ else if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say((m.name?tx(SAY[lang].greet).replace("{n}",m.name)+" ":"")+L.who,lang)},600)}}
 function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");try{C.warmLines()}catch(e){}}
 
 /* ================= profile ================= */
@@ -66,6 +72,7 @@ function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e
  const lvSel=e._lv!==undefined?e._lv:(e.lv0&&e.level==="A1"?0:LEVELS.indexOf(e.level)+1),vs=VARIANTS[e.to];
  const who=me();if(!e.name&&who.name)e.name=who.name;
  h(`<div class="card tu-form"><label class="f"${who.known?" hidden":""}>${esc(L.name)} <input id="tuName" value="${esc(e.name)}" maxlength="24" autocomplete="off"></label>
+ <div><p class="eyebrow">${esc(L.tutorPick)}</p>${tutorPick(e.from)}</div>
  <div><p class="eyebrow">${esc(L.iSpeak)}</p>${chips("from",LANGS.map(l=>[l,own(l)]),e.from,locked)}</div>
  <div><p class="eyebrow">${esc(L.iLearn)}</p>${chips("to",LANGS.filter(l=>l!==e.from).map(l=>[l,cap(LN[e.from][l])]),e.to,locked)}${locked?`<p class="muted tu-s">${esc(L.otherLang)}</p>`:""}</div>
  <div><p class="eyebrow">${esc(L.variant)}</p>${chips("va",vs,e.va||vs[0][0])}</div>
@@ -79,6 +86,7 @@ function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e
  const grab=()=>{e.name=$("tuName").value.trim();e.interests=$("tuInt").value.trim();e.kid=$("tuKid").checked};
  body().querySelectorAll("[data-k] button").forEach(b=>b.onclick=()=>{grab();const k=b.parentNode.dataset.k;let v=b.dataset.v;if(k==="mins"||k==="_lv")v=+v;if(k==="why"&&e.why===v)v="";e[k]=v;
   if(k==="from"&&e.to===e.from)e.to=LANGS.find(l=>l!==e.from&&l!=="de")||"de";if(k==="from"||k==="to")e.va="";vSetup()});
+ tutorWire(()=>{grab();if(TU.intro){TU.intro=0;say(tx(L.welcome1),e.from)}vSetup()});
  $("tuCancel").onclick=back;
  $("tuSave").onclick=()=>{grab();if(!e.name)e.name=me().name||"…";const st=store();let p=st.profiles.find(x=>x.id===(e._id||e.id));const isNew=!p||!p.setup;if(!p){p=mk(e.name,e.kid);st.profiles.push(p)}
   const lv=e._lv!==undefined?e._lv:lvSel,newLv=lv<=1?"A1":LEVELS[lv-1],pair=p.from+p.to;
@@ -90,7 +98,7 @@ function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e
 /* ================= placement: where does the course start? ================= */
 function vPlace(){const p=P();bar(t("placeT"));
  h(`<div class="card tu-center"><h2 class="tu-h2">${esc(t("placeT"))}</h2><p>${esc(t("placeSub"))}</p><div class="row"><button class="btn primary" id="tuGo">${esc(t("placeStart"))}</button><button class="btn ghost" id="tuNo">${esc(t("placeSkip"))}</button></div></div>`);
- say(fill(UI[p.from].welcome1,{})+" "+UI[p.from].welcome2,p.from);
+ say(t("welcome1")+" "+t("welcome2"),p.from);
  $("tuNo").onclick=()=>{p.placed=true;keep();go("home")};
  $("tuGo").onclick=async()=>{stopSay();wait(t("placePrep"));let by=null;try{by=placeBy(await checkedEx(p,placeItems(await ask(placePrompt(p),{maxTokens:3000})),"placement"))}catch(e){}
   if(TU.screen!=="place")return;if(!by){p.placed=true;keep();return go("home")}
@@ -120,7 +128,7 @@ function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;{co
 function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
  if(!hasKey()){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
  const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=()=>{if(!here())return;const pos=p.next.pos;try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les)}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
- if(p.next&&p.next.les&&(p.next.les.chk||p.next.pos)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
+ if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;
  pr.then(ready,e=>{if(!here())return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&(e.code==="no_key"||e.code==="bad_key")?t("needKey"):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
