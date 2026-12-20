@@ -13,6 +13,7 @@ const IC={back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stro
  play:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
  mic:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
  stop:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+ pause:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.5" height="14" rx="1.3"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.3"/></svg>',
  snd:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
  mute:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
  pen:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
@@ -22,22 +23,22 @@ const IC={back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stro
  cards:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="12" height="14" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/></svg>'};
 
 /* ================= frame: Lena on top, the work below ================= */
-function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" id="tuRoot"><div class="tu-top"><button class="tu-ic" id="tuBack" aria-label="Zurück">${IC.back}</button><div class="tu-ttl" id="tuTtl"></div><button class="tu-ic tu-spd" id="tuSpd" hidden></button><button class="tu-ic" id="tuSnd" hidden></button></div>
+function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" id="tuRoot"><div class="tu-top"><button class="tu-ic" id="tuBack" aria-label="Zurück">${IC.back}</button><div class="tu-ttl" id="tuTtl"></div><button class="tu-ic" id="tuPause" hidden>${IC.pause}</button><button class="tu-ic tu-spd" id="tuSpd" hidden></button><button class="tu-ic" id="tuSnd" hidden></button></div>
  <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}lena.jpg" alt="" onerror="this.remove()"><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-sub" id="tuSub" hidden></div></div>
  <div class="tu-prog" id="tuProg" hidden></div><div class="tu-body" id="tuBody"></div></div>`;
- $("tuBack").onclick=back;
+ $("tuBack").onclick=back;$("tuPause").onclick=()=>window.__TU_MODES.pause();
  $("tuSnd").onclick=()=>{const p=P();if(!p)return;p.mute=!p.mute;if(p.mute)stopSay();keep();bar()};
  $("tuSpd").onclick=()=>{const p=P();if(!p)return;p.slow=p.slow===false;keep();bar()};
  // while the learner types, Lena makes room for the keyboard
  const r=$("tuRoot");r.addEventListener("focusin",e=>{if(e.target.matches("input[type=text],input:not([type]),textarea"))r.classList.add("typing")});r.addEventListener("focusout",()=>setTimeout(()=>{if(!r.contains(document.activeElement)||!document.activeElement.matches("input,textarea"))r.classList.remove("typing")},120));
  faceLoad()}
-function bar(title){const p=P();if(title!==undefined)TU.title=title;$("tuTtl").textContent=TU.title||"";const s=$("tuSnd"),v=$("tuSpd");s.hidden=v.hidden=!p;if(!p)return;
+function bar(title){const p=P();if(title!==undefined)TU.title=title;$("tuTtl").textContent=TU.title||"";const s=$("tuSnd"),v=$("tuSpd"),pz=$("tuPause");s.hidden=v.hidden=!p;pz.hidden=!(p&&TU.les&&TU.screen==="lesson");if(!p)return;pz.title=t("pauseB");
  s.innerHTML=p.mute?IC.mute:IC.snd;s.classList.toggle("off",!!p.mute);s.title=p.mute?t("unmute"):t("mute");v.textContent=p.slow===false?"1×":"½×";v.title=t("speed")+": "+(p.slow===false?t("normal"):t("slow"))}
 function prog(steps,i){const el=$("tuProg");if(!steps){el.hidden=true;return}el.hidden=false;el.innerHTML=steps.map((s,k)=>`<i class="${k<i?"done":k===i?"on":""}"></i>`).join("")}
 function go(screen,arg){stopSay();stopListen();TU.screen=screen;$("tuRoot").dataset.screen=screen;if(screen!=="lesson")prog(null);setSub("");({who:vWho,setup:vSetup,place:vPlace,home:vHome})[screen](arg)}
 function back(){const s=TU.screen;if(s==="who"){stopSay();try{showView("spielen")}catch(e){}return}
  if(s==="setup")return go(TU.edit&&TU.edit._from==="home"?"home":"who");if(s==="home")return go("who");
- if(s==="lesson"){if(!confirm(t("quitQ")))return;TU.les=null}
+ if(s==="lesson"&&TU.les)return window.__TU_MODES.stopLesson();
  TU.talk=null;go(P()&&P().setup?"home":"who")}
 
 /* ================= who is learning ================= */
@@ -110,7 +111,7 @@ function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;bar
 // the lesson button: ready, being prepared, or what is missing
 function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
  if(!hasKey()){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
- const ready=()=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t("startLesson"))}</button>`;$("tuStart").onclick=()=>U.lesson(p.next.les)};
+ const ready=()=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;const pos=p.next.pos;$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} · <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
  if(p.next&&p.next.les&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b>${esc(t("prep"))}</b><small>${esc(t("prepSub"))}</small></div></div>`;
  prepare(p).then(ready,e=>{if(P()!==p||!$("tuLs")||TU.screen!=="home")return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&(e.code==="no_key"||e.code==="bad_key")?t("needKey"):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
@@ -123,13 +124,14 @@ function fieldWire(onEnter){const el=$("tuIn");if(!el)return el;body().querySele
  if(onEnter&&el.tagName==="INPUT")el.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();onEnter()}};return el}
 // the expected sentence with every word marked as heard/written or not
 function marked(expected,hit){let k=0;return expected.split(/\s+/).map(tok=>{const n=words(tok).length;if(!n)return esc(tok);const ok=hit.slice(k,k+n).every(Boolean);k+=n;return`<span class="${ok?"w-ok":"w-no"}">${esc(tok)}</span>`}).join(" ")}
-function runItems(items,o){o=o||{};const p=P(),Q=items.map(x=>Object.assign({},x,{_try:0})),total=Q.length,st={n:total,first:0,by:{},wrong:[]};let cur=null,streak=0,miss=0,idx=0,live=true;
+function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip||0),pre=o.pre||{},Q=items.slice(skip).map(x=>Object.assign({},x,{_try:0})),total=items.length,st={n:total,first:pre.first||0,by:JSON.parse(JSON.stringify(pre.by||{})),wrong:[],errs0:pre.errs||[]};let cur=null,streak=0,miss=0,idx=skip,live=true;
  const head=()=>`<div class="tu-count">${o.title?`<b>${esc(o.title)}</b>`:"<b></b>"}<span>${Math.min(idx,total)} / ${total}</span></div>`;
  const alive=()=>live&&body().contains(document.getElementById("tuItem"));
  function next(){stopSay();stopListen();if(!live)return;cur=Q.shift();if(!cur){live=false;setSub("");return o.onDone(st)}if(cur._try===0)idx++;setSub("");draw()}
  function result(ok,info){info=info||{};if(!alive())return;const first=cur._try===0;cur._try++;const k=cur.sk||o.sk||"grammar";
   if(first){const b=st.by[k]||(st.by[k]=[0,0]);b[1]++;if(ok){b[0]++;st.first++}else st.wrong.push(cur)}
   if(cur.srs)srsMark(cur.srs,ok&&first);
+  if(first&&o.onItem)try{o.onItem(idx,st)}catch(e){}
   if(ok){streak++;miss=0;if(streak>=4)TU.support=false}else{streak=0;miss++;if(miss>=2&&!TU.support&&!o.silent){TU.support=true;info.sup=true}if(o.requeue!==false&&cur._try<2)Q.push(cur)}
   body().querySelectorAll("#tuItem input,#tuItem textarea,#tuItem button").forEach(e=>e.disabled=true);
   if(o.silent)return setTimeout(next,260);
