@@ -1071,16 +1071,17 @@ const FAM=(()=>{const K="pl-family",FFILE="pokelearn-family.json";let reg=null,d
   for(const q of reg.profiles){const f=files[fileOf(q)];if(f&&f.content&&!f.truncated){try{const x=summary(JSON.parse(f.content));if(x)remote[q.id]=x}catch(e){}}}
   try{localStorage.setItem(K+"-sum",JSON.stringify(remote))}catch(e){}if(ch){store();try{famChanged()}catch(e){}}}
  function add(name,role,pin){const id=Math.random().toString(36).slice(2,8),q={id,name,role,pin:"",at:Date.now()};q.pin=pinHash(id,pin);reg.profiles.push(q);dirty=true;store();
-  const st=Object.assign(defaultState(),{name,updatedAt:Date.now()});
+  const st=Object.assign(defaultState(),{name,pid:id,updatedAt:Date.now()});
   // a language course kept under this person's name in the profile that is open right now moves to its owner
   try{const L=S.tutor&&S.tutor.profiles,mine=L?L.filter(x=>String(x.name||"").trim().toLowerCase()===name.trim().toLowerCase()):[];
    if(mine.length){mine.forEach(x=>{x.kid=role!=="eltern"});S.tutor.profiles=L.filter(x=>!mine.includes(x));if(mine.some(x=>x.id===S.tutor.cur))S.tutor.cur=null;st.tutor={v:1,cur:null,profiles:JSON.parse(JSON.stringify(mine))};save()}}catch(e){}
   try{localStorage.setItem(keyOf(q),JSON.stringify(st))}catch(e){}return q}
  function go(id,parent){reg.cur=id;store();asked(1);try{if(parent)sessionStorage.setItem("pl-fam-parent",parent);else sessionStorage.removeItem("pl-fam-parent")}catch(e){}const done=()=>location.reload();try{Promise.race([Promise.resolve(SYNC.push()),new Promise(r=>setTimeout(r,2500))]).then(done,done)}catch(e){done()}}
+ const owns=st=>{const c=cur();if(!st||typeof st!=="object")return false;return !c||c.first?(!st.pid||st.pid==="p1"):st.pid===c.id};
  const asked=v=>{try{if(v)localStorage.setItem(K+"-asked","1");return !!localStorage.getItem(K+"-asked")}catch(e){return true}};
- return{FFILE,asked,reg:()=>reg,list,cur,key:()=>keyOf(cur()),file:()=>fileOf(cur()),role:()=>(cur()||{}).role||"kind",sumOf,fromGist,add,go,
+ return{FFILE,asked,owns,id:()=>{const c=cur();return c?c.id:""},doc:()=>{const c=cur();return c&&!c.first?"state/"+c.id:"state/main"},rename:n=>{const c=cur();if(c&&n){c.name=n;touch(c)}},reg:()=>reg,list,cur,key:()=>keyOf(cur()),file:()=>fileOf(cur()),role:()=>(cur()||{}).role||"kind",sumOf,fromGist,add,go,
   pinOk:(q,pin)=>!q.pin||q.pin===pinHash(q.id,pin),setPin:(q,pin)=>{q.pin=pinHash(q.id,pin);touch(q)},remove:q=>{q.gone=true;touch(q)},setAsk:v=>{reg.ask=!!v;store()},
-  name:n=>{const c=cur();if(c&&n&&n!=="Spieler"&&c.name!==n){c.name=n;touch(c)}},dirty:()=>dirty,json:()=>JSON.stringify({v:1,profiles:reg.profiles}),pushed:()=>{dirty=false}}})();
+  name:n=>{const c=cur();if(c&&n&&n!=="Spieler"&&c.name!==n&&owns(S)){c.name=n;touch(c)}},dirty:()=>dirty,json:()=>JSON.stringify({v:1,profiles:reg.profiles}),pushed:()=>{dirty=false}}})();
 let KEY=STANDALONE?FAM.key():"lernquest.v1";
 const today=()=>new Date().toISOString().slice(0,10);
 // ---- Geld statt Taler: intern Punkte, angezeigt in der Landeswährung (S.rate Punkte = 1 Franken/Euro …) ----
@@ -1097,23 +1098,27 @@ function migrate(s){if((s.deckV||0)<2){(s.deck||[]).forEach(d=>{const f=String(d
   else if(/^[\d\s+\-−·×:=()².,'%]+$/.test(f)||/(Fläche|Umfang|Volumen|Bruch|Prozent|Dreisatz|Massstab|Primzahl|Teiler|Rechteck|Quadrat|Dezimal|Winkel|cm²|dm³)/i.test(f+" "+b))d.subj="ma"});s.deckV=2}
  if(!s.focus&&s.grade===6){s.focus={"dd2":true,"lp6fr_dd2g":true,"lp6de_d6adjektive":true,"lp6de_d6pronomen":true}}if(!s.grade){s.grade=6;if(s.sessions||(s.deck||[]).length)s.gradeSet=true}if(!s.region||s.region==="zh")s.region="ost";if((s.moneyV||0)<3){const old=s.rate||100,R=s.moneyV===2?100:old;   // v3: 100 points = 1 franc (5x more than v2), saved francs stay the same
   s.coins=Math.round((s.coins||0)*R/old);(s.wishes||[]).forEach(w=>{w.cost=Math.round((w.chf||(w.cost||0)/old)*R)});(s.done||[]).forEach(d=>{if(d.cost&&d.chf==null)d.chf=+(d.cost/old).toFixed(2)});s.rate=R;s.moneyV=3;s.currency=s.currency||"CHF"}(s.wishes||[]).forEach(w=>{if(w.card||w.prod)w.ok=true;if(w.chf>0)w.cost=Math.round(w.chf*(s.rate||100))});if(!s.pin||s.pin==="0000")s.pin="1234";if(s.wish&&s.wish.title&&!s.wishes.length){s.wishes.push({id:"w0",title:s.wish.title,cost:s.wish.cost,url:"",img:"",ok:true});s.goal="w0"}if(s.wish&&s.wish.done)s.done=s.done.concat(s.wish.done);delete s.wish;return s}
-let FRESH=false;   // this profile has no stand on this device yet: with the sync on, its stand is fetched before anything is sent
-try{const raw=localStorage.getItem(KEY);if(raw)S=migrate(Object.assign(defaultState(),JSON.parse(raw)));else FRESH=true;if(STANDALONE){const fp=FAM.cur();if(fp&&fp.name&&(!S.name||S.name==="Spieler"))S.name=fp.name}}catch(e){}
+let FRESH=false,FAMFIX="";   // this profile has no stand on this device yet: with the sync on, its stand is fetched before anything is sent
+try{const raw=localStorage.getItem(KEY);if(raw)S=migrate(Object.assign(defaultState(),JSON.parse(raw)));else FRESH=true;if(STANDALONE){const fp=FAM.cur();
+  if(fp&&!FRESH&&!FAM.owns(S)){const dupe=FAM.list().some(q=>q.id!==fp.id&&(q.name||"").trim().toLowerCase()===(fp.name||"").trim().toLowerCase()),me=String(fp.name||"").trim().toLowerCase();
+   const mine=dupe?[]:(((S.tutor||{}).profiles)||[]).filter(x=>x&&String(x.name||"").trim().toLowerCase()===me);FAMFIX=dupe?"name":"reset";
+   S=defaultState();S.name=fp.name||"Spieler";if(mine.length)S.tutor={v:1,cur:null,profiles:mine};S.pid=fp.id;S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+  if(fp&&!S.pid)S.pid=fp.id;if(fp&&fp.name&&(!S.name||S.name==="Spieler"))S.name=fp.name}}catch(e){}
 let stateSub=null,db=null,dbRef=null,sample=null,assets=null,saveT=null,canImg=false,imgMax=1,stateReady=false;
 function gradeKnown(){return !!(S.gradeSet||S.sessions||(S.deck||[]).length)}
 function gradeSheetSync(){const el=document.getElementById("gradeSheet");if(el&&el.dataset.first&&gradeKnown())el.remove()}
-function save(){S.updatedAt=Date.now();try{if(STANDALONE)FAM.name(S.name)}catch(e){}try{if(STANDALONE)vjSchedule()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+function save(){S.updatedAt=Date.now();try{if(STANDALONE){const fid=FAM.id();if(fid&&!S.pid)S.pid=fid;FAM.name(S.name)}}catch(e){}try{if(STANDALONE)vjSchedule()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   if(dbRef){clearTimeout(saveT);saveT=setTimeout(()=>dbRef.set(JSON.parse(JSON.stringify(S))).catch(()=>{}),1200)}
   if(STANDALONE)SYNC.changed();
   renderHud()}
 async function initCaps(){
-  try{const d=await claude.use("db");if(d){db=d;dbRef=db.doc("state/main");const snap=await dbRef.get();
-    if(snap.exists){const r=snap.data();if((r.updatedAt||0)>(S.updatedAt||0)){S=migrate(Object.assign(defaultState(),JSON.parse(JSON.stringify(r))));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}renderAll()}}
+  try{const d=await claude.use("db");if(d){db=d;dbRef=db.doc(STANDALONE?FAM.doc():"state/main");const snap=await dbRef.get();
+    if(snap.exists){const r=snap.data();if((r.updatedAt||0)>(S.updatedAt||0)&&(!STANDALONE||FAM.owns(r))){S=migrate(Object.assign(defaultState(),JSON.parse(JSON.stringify(r))));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}renderAll()}}
     else dbRef.set(JSON.parse(JSON.stringify(S))).catch(()=>{})}}catch(e){}
   stateReady=true;try{if(STANDALONE)famInit()}catch(e){}gradeSheetSync();if(!gradeKnown()&&document.getElementById("home").style.display!=="none")renderHome();
   priceListen();cardPhotoBackfill();if(STANDALONE&&SYNC.on()){SYNC.start();SYNC.pull(true)}if(STANDALONE){setupFromLink();if(plKey())setTimeout(()=>{claude.sample.test().then(ok=>{window.__plKeyOk=ok?Date.now():0},e=>{window.__plKeyOk=0})},4000)}
   // keep every open copy of the app in sync: a newer saved state (another device, or a correction) is taken over right away
-  try{if(dbRef&&!stateSub)stateSub=dbRef.onSnapshot(snap=>{if(!snap.exists)return;const r=snap.data();if((r.updatedAt||0)>(S.updatedAt||0)){S=migrate(Object.assign(defaultState(),JSON.parse(JSON.stringify(r))));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}renderHud();gradeSheetSync();
+  try{if(dbRef&&!stateSub)stateSub=dbRef.onSnapshot(snap=>{if(!snap.exists)return;const r=snap.data();if((r.updatedAt||0)>(S.updatedAt||0)&&(!STANDALONE||FAM.owns(r))){S=migrate(Object.assign(defaultState(),JSON.parse(JSON.stringify(r))));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}renderHud();gradeSheetSync();
     if(!R)renderHome();if(document.getElementById("v-wunsch")?.classList.contains("on")&&document.getElementById("proposeForm")?.hidden!==false)renderWish(curWish)}},()=>{stateSub=null})}catch(e){}
   try{sample=await claude.use("sample");}catch(e){}
   try{assets=await claude.use("assets");}catch(e){}
@@ -1141,7 +1146,7 @@ const SYNC=(()=>{const K="pl-sync",FILE=FAM.file(),SFILE="pokelearn-settings.jso
  function apply(remote){S=migrate(Object.assign(defaultState(),remote));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}lastPushed=S.updatedAt||0;
   try{renderHud();if(typeof gradeSheetSync==="function")gradeSheetSync();const home=document.getElementById("home");if(home&&home.style.display!=="none")renderHome();if(document.getElementById("v-wunsch")?.classList.contains("on"))renderWish(curWish);if(document.getElementById("v-eltern")?.classList.contains("on")&&unlocked)renderEltern()}catch(e){}}
  let forceTake=false,needTake=FRESH;
- function takeRemote(remote){if(!remote||typeof remote!=="object")return;if(forceTake&&("coins" in remote)){forceTake=false;deferred=null;apply(remote);return}if((remote.updatedAt||0)<=(S.updatedAt||0)){deferred=null;return}
+ function takeRemote(remote){if(!remote||typeof remote!=="object"||!FAM.owns(remote))return;if(forceTake&&("coins" in remote)){forceTake=false;deferred=null;apply(remote);return}if((remote.updatedAt||0)<=(S.updatedAt||0)){deferred=null;return}
   if(busy()){deferred=remote;return}deferred=null;apply(remote);toast("Fortschritt vom anderen Gerät übernommen.")}
  async function readGist(tok,id,force){const r=await fetch("https://api.github.com/gists/"+id,{headers:{...hdr(tok),...(etag&&!force?{"If-None-Match":etag}:{})}});
   if(r.status===304)return{same:true};if(r.status===401)throw err("bad_token","Token ungültig oder abgelaufen");if(r.status===404)throw err("gone","Abgleich-Speicher nicht gefunden");if(!r.ok)throw err("http","GitHub "+r.status);
@@ -1158,10 +1163,10 @@ const SYNC=(()=>{const K="pl-sync",FILE=FAM.file(),SFILE="pokelearn-settings.jso
   if(!gist){const r=await fetch("https://api.github.com/gists",{method:"POST",headers:hdr(token),body:JSON.stringify({description:"PokeLearn – Fortschritt (automatischer Abgleich zwischen Geräten)",public:false,files:{[FILE]:{content:JSON.stringify(S)}}})});
    if(r.status===403||r.status===404)throw err("scope","Das Token darf keine Gists anlegen – beim Erstellen «gist» ankreuzen");if(!r.ok)throw err("http","GitHub "+r.status);gist=await r.json();lastPushed=S.updatedAt||0}
   saveCfg({token,gist:gist.id,user:user.login});etag="";setSt("sync");await pull(true);forceTake=false;start();return gist.id}
- async function pull(force){if(!cfg)return;if(pulling)return pulling;pulling=(async()=>{try{const r=await readGist(cfg.token,cfg.gist,force);if(!r.same){if(needTake&&r.data)forceTake=true;takeRemote(r.data);needTake=false}setSt("ok")}catch(e){setSt("err",e.message)}finally{pulling=null}})();return pulling}
+ async function pull(force){if(!cfg)return;if(pulling)return pulling;pulling=(async()=>{try{const r=await readGist(cfg.token,cfg.gist,force);if(!r.same){const ft=forceTake;if(needTake&&r.data)forceTake=true;takeRemote(r.data);needTake=false;if(!ft)forceTake=false}setSt("ok")}catch(e){setSt("err",e.message)}finally{pulling=null}})();return pulling}
  async function push(){if(!cfg||pushing||needTake||((!S.updatedAt||S.updatedAt===lastPushed)&&(!plKey()||plKey()===keySent)&&!FAM.dirty()))return;pushing=true;const at=S.updatedAt;let famSent=false;
   try{// never overwrite newer progress from another device: look first (cheap when unchanged), then write
-   try{const r=await readGist(cfg.token,cfg.gist,false);if(!r.same&&r.data&&(r.data.updatedAt||0)>at){takeRemote(r.data);return}}catch(e){if(e.code==="bad_token"||e.code==="gone"){setSt("err",e.message);return}}
+   try{const r=await readGist(cfg.token,cfg.gist,false);if(!r.same&&r.data&&(r.data.updatedAt||0)>at&&FAM.owns(r.data)){takeRemote(r.data);return}}catch(e){if(e.code==="bad_token"||e.code==="gone"){setSt("err",e.message);return}}
    const files={[FILE]:{content:JSON.stringify(S)}};if(FAM.dirty()){files[FAM.FFILE]={content:FAM.json()};famSent=true}if(plKey()&&plKey()!==keySent){files[EFILE]={content:await encKey(cfg.token,JSON.stringify({k:plKey(),at:plKeyAt()||Date.now()}))};keySent=plKey()}if(legacy){files[SFILE]=null;legacy=false}
    const r=await fetch("https://api.github.com/gists/"+cfg.gist,{method:"PATCH",headers:hdr(cfg.token),body:JSON.stringify({files})});
    if(r.ok){lastPushed=at;if(famSent)FAM.pushed();etag=r.headers.get("etag")||"";setSt("ok")}else setSt("err",r.status===401?"Token ungültig oder abgelaufen":"GitHub "+r.status)}
@@ -2008,7 +2013,14 @@ function famInit(){const b=document.getElementById("famBtn"),c=FAM.cur();if(b){b
  let par="";try{par=sessionStorage.getItem("pl-fam-parent")||""}catch(e){}
  if(par&&c&&par!==c.id){unlocked=true;const pp=FAM.list().find(p=>p.id===par),bar=document.createElement("div");bar.className="fambar";bar.innerHTML=`<span>Elternansicht: Profil von <b>${esc(c.name||"?")}</b></span><button class="btn small" id="famBack">Zurück${pp&&pp.name?" zu "+esc(pp.name):""}</button>`;
   document.querySelector("header").after(bar);bar.querySelector("#famBack").onclick=()=>FAM.go(par);showView("eltern")}
- else if(!c||FAM.reg().ask||!FAM.asked())famOpen(true)}
+ else if(!c||FAM.reg().ask||!FAM.asked())famOpen(true);
+ if(FAMFIX==="name"&&c){const n=(prompt("Dieses Profil braucht einen eigenen Namen. Wie heisst du?")||"").trim();if(n&&!FAM.list().some(q=>q.id!==c.id&&(q.name||"").toLowerCase()===n.toLowerCase())){FAM.rename(n);S.name=n;save();if(b){b.textContent=n[0].toUpperCase();b.style.background=`hsl(${famHue(n)} 55% 46%)`}renderHome()}}
+ if(FAMFIX||(c&&!c.first&&!((S.tutor||{}).profiles||[]).length&&!localStorage.getItem("pl-family-rescue-"+c.id))){try{localStorage.setItem("pl-family-rescue-"+c.id,"1")}catch(e){}setTimeout(famRescue,FAMFIX==="name"?200:2500)}}
+async function famRescue(){const c=FAM.cur(),cfg=SYNC.cfg&&SYNC.cfg();if(!c||c.first||!cfg||((S.tutor||{}).profiles||[]).length)return;const me=String(c.name||"").trim().toLowerCase(),H={"Authorization":"Bearer "+cfg.token,"Accept":"application/vnd.github+json"};
+ try{const L=await (await fetch("https://api.github.com/gists/"+cfg.gist+"/commits?per_page=30",{headers:H})).json();if(!Array.isArray(L))return;
+  for(const k of L.slice(0,14)){const g=await (await fetch("https://api.github.com/gists/"+cfg.gist+"/"+k.version,{headers:H})).json(),f=g&&g.files&&g.files["pokelearn-state.json"];if(!f)continue;let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url,{headers:H})).text();
+   let o=null;try{o=JSON.parse(txt)}catch(e){}const mine=o&&o.tutor&&(o.tutor.profiles||[]).filter(x=>x&&String(x.name||"").trim().toLowerCase()===me);
+   if(mine&&mine.length){if(((S.tutor||{}).profiles||[]).length)return;mine.forEach(x=>{x.kid=c.role!=="eltern"});S.tutor={v:1,cur:null,profiles:mine};save();toast("Dein Sprachkurs ist wieder da.");return}}}catch(e){}}
 function famChanged(){const o=document.getElementById("famOv"),nm=o&&o.querySelector("#famName");if(o&&(o.dataset.view==="list"||(o.dataset.view==="new"&&nm&&!nm.value)))famOpen(o.dataset.must==="1");if(document.getElementById("v-eltern")?.classList.contains("on")&&unlocked)renderEltern()}
 function famOpen(must,start){let ov=document.getElementById("famOv");if(!ov){ov=document.createElement("div");ov.id="famOv";ov.className="famov";document.body.appendChild(ov)}ov.dataset.must=must?"1":"";
  const cur=FAM.cur(),close=()=>{FAM.asked(1);ov.remove()},view=(name,html)=>{ov.dataset.view=name;ov.innerHTML=`<div class="card famcard">${html}</div>`};

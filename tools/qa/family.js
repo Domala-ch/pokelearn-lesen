@@ -3,12 +3,13 @@ const {chromium}=require("playwright");
 (async()=>{const b=await chromium.launch({args:["--disable-dev-shm-usage"]});let pass=0,fail=0;const T=(n,ok,x)=>{ok?pass++:fail++;console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""))};
 const APP=process.argv[2]||"http://localhost:8770/index.html",day=new Date().toISOString().slice(0,10);
 // a stand-in for the family's private store at GitHub (one gist), shared by both «devices»
-const G={id:"g1",files:{},etag:1,writes:[]};
+const G={id:"g1",files:{},etag:1,writes:[],hist:[]};
 const mockGit=async ctx=>ctx.route("https://api.github.com/**",async r=>{const q=r.request(),u=new URL(q.url()),m=q.method(),J=(o,st=200,h={})=>r.fulfill({status:st,contentType:"application/json",headers:{etag:'"'+G.etag+'"',"access-control-allow-origin":"*","access-control-expose-headers":"etag",...h},body:JSON.stringify(o)});
  if(m==="OPTIONS")return r.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"*"}});
  const files=()=>Object.fromEntries(Object.entries(G.files).map(([k,v])=>[k,{filename:k,content:v,truncated:false}]));
  if(u.pathname==="/user")return J({login:"familie"});if(u.pathname==="/gists"&&m==="GET")return J(Object.keys(G.files).length?[{id:G.id,files:files()}]:[]);
  if(u.pathname==="/gists"&&m==="POST"){const d=JSON.parse(q.postData());for(const k in d.files)G.files[k]=d.files[k].content;G.etag++;return J({id:G.id,files:files()},201)}
+ if(u.pathname==="/gists/"+G.id+"/commits")return J(G.hist.map(h=>({version:h.version})));const hv=G.hist.find(h=>u.pathname==="/gists/"+G.id+"/"+h.version);if(hv)return J({id:G.id,files:Object.fromEntries(Object.entries(hv.files).map(([k,v])=>[k,{filename:k,content:v,truncated:false}]))});
  if(u.pathname==="/gists/"+G.id&&m==="GET"){if(q.headers()["if-none-match"]==='"'+G.etag+'"')return r.fulfill({status:304,headers:{"access-control-allow-origin":"*"}});return J({id:G.id,files:files()})}
  if(u.pathname==="/gists/"+G.id&&m==="PATCH"){const d=JSON.parse(q.postData());for(const k in d.files){if(d.files[k]===null)delete G.files[k];else{G.files[k]=d.files[k].content;G.writes.push(k)}}G.etag++;return J({id:G.id,files:files()})}
  return r.fulfill({status:404,body:"{}"})});
@@ -30,15 +31,17 @@ await p.fill("#famEP","1234");await p.re(()=>p.locator("#famMake").click());s=aw
 T("new profile starts with its own empty stand",s.cur==="Mama"&&s.name==="Mama"&&s.coins===0&&s.key!=="lernquest.v1",JSON.stringify(s));
 T("her language course moved to her profile as an adult course",s.tutor==="Mama:a:2",s.tutor);
 T("the child's stand is untouched",await p.evaluate(()=>{const o=JSON.parse(localStorage.getItem("lernquest.v1"));return o.coins===500&&o.tutor.profiles.length===1&&o.tutor.profiles[0].name==="Nico"}));
+// real use: stay in the profile for a while and save (the app also keeps a local copy a moment after every save)
+await p.evaluate(async()=>{S.coins=7;save();await new Promise(r=>setTimeout(r,1700))});await p.open();s=await p.st();T("after reopening, the profile still shows its own stand",s.name==="Mama"&&s.coins===7,JSON.stringify(s));
 await p.locator('nav [data-view="eltern"]').click();await pinPad(p,"1234");await p.waitForSelector("[data-famview]");const card=await p.locator("#elternView").innerText();
 T("parents see the child's progress in the Eltern area",/Familie/i.test(card)&&card.includes("Nico")&&card.includes("Fr. 5.00")&&card.includes("heute 7 richtig")&&card.includes("Französisch A1"),card.split("\n").filter(x=>/Nico|Erspartes|Sprachkurs/.test(x)).join(" | ").slice(0,200));
 await p.re(()=>p.locator("[data-famview]").first().click());s=await p.st();
 T("«Ansehen» opens the child's Eltern area without another PIN",s.cur==="Nico"&&s.coins===500&&await p.locator(".fambar").isVisible()&&(await p.locator("#elternView").innerText()).includes("Nico im Überblick"));
 await p.re(()=>p.locator("#famBack").click());s=await p.st();T("back to the parent's own profile",s.cur==="Mama"&&await p.locator(".fambar").count()===0);
-await p.locator("#famBtn").click();await p.re(()=>p.locator(".famrow[data-id]",{hasText:"Nico"}).click());s=await p.st();T("switching to a profile without PIN",s.cur==="Nico"&&s.coins===500);
+await p.locator("#famBtn").click();await p.re(()=>p.locator(".famrow[data-id]",{hasText:"Nico"}).click());await p.evaluate(()=>new Promise(r=>setTimeout(r,1700)));await p.open();s=await p.st();T("switching to a profile without PIN shows that profile's own stand, also after a while",s.cur==="Nico"&&s.name==="Nico"&&s.coins===500,JSON.stringify(s));
 await p.locator("#famBtn").click();await p.locator(".famrow[data-id]",{hasText:"Mama"}).click();await p.fill("#famPin","1111");await p.locator("#famOk").click();
 T("a wrong profile PIN is refused",await p.locator("#famErr").isVisible()&&(await p.st()).cur==="Nico");
-await p.fill("#famPin","4321");await p.re(()=>p.locator("#famOk").click());T("the right PIN opens the profile",(await p.st()).cur==="Mama");
+await p.fill("#famPin","4321");await p.re(()=>p.locator("#famOk").click());s=await p.st();T("the right PIN opens the profile with its own stand",s.cur==="Mama"&&s.name==="Mama"&&s.coins===7,JSON.stringify(s));
 // ===== two devices with the family's store =====
 G.files={};G.writes=[];
 const d1=await device(`(${nico.toString()})("${day}");localStorage.setItem("pl-family-asked","1");localStorage.setItem("pl-sync",JSON.stringify({token:"t",gist:"g1",user:"familie"}))`);G.files["pokelearn-state.json"]=JSON.stringify({name:"Nico",coins:500,pin:"1234",history:{[day]:{c:7,w:1}},correctTotal:70,wrongTotal:30,streak:3,lastDay:day,updatedAt:1000,wishes:[],progress:{},cards:{},deck:[]});
@@ -55,4 +58,14 @@ T("the parent sees the child's progress from the other device",c2.includes("Nico
 G.writes=[];await d2.re(()=>d2.locator("[data-famview]").first().click());await d2.waitForFunction("S.coins===500",null,{timeout:15000}).then(()=>T("«Ansehen» loads the child's full stand",true),()=>T("«Ansehen» loads the child's full stand",false));
 await d2.evaluate(async()=>{await SYNC.push();await new Promise(r=>setTimeout(r,300))});
 T("looking at a child never overwrites the child's stand",JSON.parse(G.files["pokelearn-state.json"]).coins===500&&JSON.parse(G.files["pokelearn-state.json"]).name==="Nico",G.writes.join(","));
+// ===== repair: a device on which the earlier fault copied the child's stand into the parent's new profile =====
+G.files={};G.hist=[{version:"v2",files:{"pokelearn-state.json":JSON.stringify({name:"Nico",coins:500,tutor:{profiles:[{id:"a",name:"Nico",kid:true,setup:true}]}})}},{version:"v1",files:{"pokelearn-state.json":JSON.stringify({name:"Nico",coins:480,tutor:{profiles:[{id:"a",name:"Nico",kid:true,setup:true},{id:"b",name:"Mama",kid:false,setup:true,from:"de",to:"pt",level:"A2",lessons:2}]}})}}];
+const d3=await device(`const st=${JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:500,pin:"1234",deck:[],updatedAt:2000,tutor:{v:1,cur:null,profiles:[{id:"a",name:"Nico",kid:true,setup:true}]}})};if(!localStorage.getItem("pl-family")){localStorage.setItem("lernquest.v1",JSON.stringify(st));localStorage.setItem("lernquest.v1.m1",JSON.stringify(Object.assign({},st,{updatedAt:3000})));localStorage.setItem("pl-family-asked","1");localStorage.setItem("pl-sync",JSON.stringify({token:"t",gist:"g1",user:"familie"}));
+ localStorage.setItem("pl-family",JSON.stringify({v:1,cur:"m1",ask:false,profiles:[{id:"p1",first:true,name:"Nico",role:"kind",pin:"",at:1},{id:"m1",name:"Mama",role:"eltern",pin:"",at:2}]}))}`);
+G.files["pokelearn-state.json"]=G.hist[0].files["pokelearn-state.json"];G.files["pokelearn-state-m1.json"]=JSON.stringify({name:"Nico",coins:500,updatedAt:3000});await d3.open();s=await d3.st();
+T("repair: the parent's profile shows its own empty stand again, not the child's",s.cur==="Mama"&&s.name==="Mama"&&s.coins===0,JSON.stringify(s));
+T("repair: the child's stand on the device is untouched",await d3.evaluate(()=>JSON.parse(localStorage.getItem("lernquest.v1")).coins===500));
+await d3.waitForFunction("((S.tutor||{}).profiles||[]).length===1",null,{timeout:12000}).then(async()=>T("repair: the parent's language course comes back from the store's history",(await d3.st()).tutor==="Mama:a:2"),()=>T("repair: the parent's language course comes back from the store's history",false));
+await d3.evaluate(async()=>{save();await SYNC.push();await new Promise(r=>setTimeout(r,400))});const mf=JSON.parse(G.files["pokelearn-state-m1.json"]);
+T("repair: the store gets the parent's own stand, and the child's file stays the child's",mf.name==="Mama"&&mf.pid==="m1"&&JSON.parse(G.files["pokelearn-state.json"]).name==="Nico",mf.name+"/"+mf.pid);
 console.log(`\n${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();
