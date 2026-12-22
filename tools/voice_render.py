@@ -261,6 +261,23 @@ def voice(lang, g):
 
 
 cache = {}
+FIRST = {}      # first takes that were made together (see together)
+
+
+def together(items):
+    """Several sentences in one go: on a processor the model spends its time reading its weights from memory, and a group of sentences
+    reads them once – several times faster than one after the other. Every take is checked afterwards in synth, as always."""
+    items = [(clean(t, l), l, g) for t, l, g in items]
+    try:
+        torch.manual_seed(1234)
+        t0 = time.time()
+        ws, sr = TTS.generate_voice_clone(text=[t for t, _, _ in items], language=[LN[l] for _, l, _ in items],
+                                          voice_clone_prompt=[voice(l, g)[0] for _, l, g in items])
+        for (t, l, g), w in zip(items, ws):
+            FIRST[(l, g, t)] = (np.asarray(w, dtype=np.float32), sr)
+        print(f"  {len(items)} together: {sum(len(w) for w in ws) / sr:.0f} s of speech in {time.time() - t0:.0f} s", flush=True)
+    except Exception as e:
+        print("  together failed, one by one:", repr(e)[:300], flush=True)
 
 
 def synth(text, kind, lang, g):
@@ -275,8 +292,12 @@ def synth(text, kind, lang, g):
     best, best_sim, best_heard, best_end = None, -1, "", True
     words = len(norm(ct).split())
     for seed in (1234, 77, 4242):
-        torch.manual_seed(seed)
-        ws, sr = TTS.generate_voice_clone(text=ct, language=LN[lang], voice_clone_prompt=prompt)
+        ready = FIRST.pop((lang, g, ct), None) if seed == 1234 else None
+        if ready is not None:
+            ws, sr = [ready[0]], ready[1]
+        else:
+            torch.manual_seed(seed)
+            ws, sr = TTS.generate_voice_clone(text=ct, language=LN[lang], voice_clone_prompt=prompt)
         w = np.asarray(ws[0], dtype=np.float32)
         if sr != SR:
             w = librosa.resample(w, orig_sr=sr, target_sr=SR)
@@ -400,6 +421,7 @@ def say_sync():
     run = lambda *a: subprocess.run(["git", *a], check=False).returncode
     if not os.path.isdir(SAYDIR):
         run("fetch", "-q", "--depth", "1", "origin", "stimme")
+        run("worktree", "prune")
         run("worktree", "add", "-q", "--detach", SAYDIR, "FETCH_HEAD")
     else:
         subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", "stimme"], cwd=SAYDIR, check=False)
@@ -449,11 +471,20 @@ def record_says(poll=False):
     else:
         todo = jobs.get("says", [])
     todo = [x for x in todo if x["k"] not in SAID]
-    for b in range(0, len(todo), 6):
+    # the most urgent 24 at a time, in groups of eight of the same kind and similar length
+    groups = []
+    for a in range(0, len(todo), 24):
+        for kind in (True, False):
+            L = sorted((x for x in todo[a:a + 24] if (x["lang"] == "de") == kind), key=lambda x: len(x["t"]))
+            groups += [L[i:i + 8] for i in range(0, len(L), 8)]
+    for b, group in enumerate(groups):
         if time.time() - T0 > BUDGET:
             return
         t1, new, sec = time.time(), {}, 0
-        for x in todo[b:b + 6]:
+        FIRST.clear()
+        if len(group) > 1:
+            together([(x["t"], x["lang"], "t" + x["v"]) for x in group])
+        for x in group:
             SAID.add(x["k"])
             try:
                 w = synth(x["t"], "s", x["lang"], "t" + x["v"])
@@ -465,7 +496,7 @@ def record_says(poll=False):
         if new:
             say_save(new)
         print(f"recorded {len(new)} sentences of the language course ({sec:.0f} s of speech) in {time.time()-t1:.0f}s", flush=True)
-        if b and b % 24 == 0 and poll is False and SERVE:   # a newer lesson may have come in meanwhile
+        if b % 3 == 2 and poll is False and SERVE:   # a newer lesson may have come in meanwhile
             return
 
 
