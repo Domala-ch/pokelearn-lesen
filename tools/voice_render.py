@@ -9,7 +9,7 @@ Every clip is checked by speech recognition (faster-whisper); a clip that does n
 text (a known weakness of generative voices: skipped or repeated words) is generated again.
 Each finished text is committed and pushed right away, so a long run never loses work.
 """
-import difflib, json, os, re, subprocess, sys, time, unicodedata, wave
+import difflib, json, os, re, subprocess, sys, time, unicodedata, wave, zlib
 import numpy as np
 
 T0 = time.time()
@@ -20,8 +20,8 @@ GAP = 0.45
 MARGIN = 0.08
 SPEED = {"s": 1.0, "c": 1.0, "p": 1.0, "x": 1.0}   # natural speed; no time-stretching (it makes voices sound artificial)
 VOICES = {f"{l}_{g}": f"tools/voices/{l}_{g}.wav" for l in ("de", "fr", "en") for g in ("f", "m")}
-WLANG = {"de": "de", "fr": "fr", "en": "en"}
-LN = {"de": "German", "fr": "French", "en": "English"}
+WLANG = {"de": "de", "fr": "fr", "en": "en", "pt": "pt"}
+LN = {"de": "German", "fr": "French", "en": "English", "pt": "Portuguese"}
 REFTEXT = json.load(open("tools/voices/reftext.json"))
 SHARD, SHARDS = int(os.environ.get("SHARD", "0")), int(os.environ.get("SHARDS", "1"))
 
@@ -33,11 +33,13 @@ def load_jobs():
     j = json.load(open("jobs.json"))
     j["jobs"] = j["jobs"][SHARD::SHARDS]   # parallel runners each take every n-th text (the most urgent ones first)
     j["words"] = j.get("words", [])[SHARD::SHARDS]
+    # sentences of the language course: every runner always takes the same ones, whenever it looks
+    j["says"] = [x for x in j.get("says", []) if zlib.crc32(x["k"].encode()) % SHARDS == SHARD]
     return j
 
 
 jobs = load_jobs()
-if not SERVE and not jobs["jobs"] and not jobs["words"]:
+if not SERVE and not jobs["jobs"] and not jobs["words"] and not jobs["says"]:
     sys.exit(0)
 
 import torch, librosa
@@ -246,6 +248,13 @@ PROMPTS = {}
 def voice(lang, g):
     # the six voices were designed once with Qwen3-TTS VoiceDesign (tools/voices/design.py); every clip clones them
     k = f"{lang}_{g}"
+    if g[0] == "t":
+        # the tutor is one person in every language: the German dictation voice (f/m). In German it is cloned with its text; in another
+        # language only the timbre is taken over, so the pronunciation is that of a native speaker (checked with a phoneme recogniser:
+        # Portuguese as in Lisbon – «anos» with sh at the end, «Tiago» without tsh)
+        if k not in PROMPTS:
+            PROMPTS[k] = TTS.create_voice_clone_prompt(ref_audio=VOICES[f"de_{g[1]}"], ref_text=REFTEXT["de"], x_vector_only_mode=lang != "de")
+        return PROMPTS[k]
     if k not in PROMPTS:
         PROMPTS[k] = TTS.create_voice_clone_prompt(ref_audio=VOICES[k], ref_text=REFTEXT[lang])
     return PROMPTS[k]
@@ -258,6 +267,8 @@ def synth(text, kind, lang, g):
     ct = clean(text, lang)
     # a piece and the same words without the final mark share one recording
     key = (lang, g, norm(ct), kind if kind in ("s", "x") else "c")
+    if g[0] == "t":      # here the closing mark matters: a stretch that goes on ends with a comma (the voice stays up)
+        key = (lang, g, ct.lower(), "t")
     if key in cache:
         return cache[key]
     prompt = voice(lang, g)
@@ -298,7 +309,7 @@ def synth(text, kind, lang, g):
     return w
 
 
-def encode(wav, path):
+def encode(wav, path, rate="64k"):
     tmp = path + ".wav"
     with wave.open(tmp, "wb") as f:
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR)
@@ -306,7 +317,7 @@ def encode(wav, path):
     af = ("highpass=f=80,equalizer=f=3200:t=q:w=1.1:g=1.5,highshelf=f=8000:g=-1,"
           "acompressor=threshold=-20dB:ratio=2.2:attack=8:release=120:makeup=1.5,loudnorm=I=-16:TP=-1.5:LRA=7")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-af", af, "-ar", str(SR), "-ac", "1",
-                    "-c:a", "libmp3lame", "-b:a", "64k", path], check=True)
+                    "-c:a", "libmp3lame", "-b:a", rate, path], check=True)
     os.remove(tmp)
 
 
@@ -377,12 +388,91 @@ def record_words():
                 NEWW.add(w["k"])
             json.dump(idx, open(os.path.join(OUT, "index.json"), "w"), ensure_ascii=False)
             print(f"recorded {len(batch)} words ({lang}, {g}) in {time.time()-t1:.0f}s", flush=True)
+            record_says(poll=True)
             git_save(f"Stimme: {len(batch)} Wörter ({lang}, {'Frau' if g=='f' else 'Mann'})", [os.path.join(OUT, fn)])
+
+
+SAYDIR = os.environ.get("SAYDIR", "../stimme")
+
+
+def say_sync():
+    """newest state of the branch «stimme» (recordings of the language course) in its own folder"""
+    run = lambda *a: subprocess.run(["git", *a], check=False).returncode
+    if not os.path.isdir(SAYDIR):
+        run("fetch", "-q", "--depth", "1", "origin", "stimme")
+        run("worktree", "add", "-q", "--detach", SAYDIR, "FETCH_HEAD")
+    else:
+        subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", "stimme"], cwd=SAYDIR, check=False)
+        subprocess.run(["git", "reset", "-q", "--hard", "FETCH_HEAD"], cwd=SAYDIR, check=False)
+
+
+def say_save(new):
+    """new: {key: mp3 bytes}. Commits the files and the merged list; tries again when another runner was faster."""
+    os.makedirs(os.path.join(SAYDIR, "t"), exist_ok=True)
+    ip = os.path.join(SAYDIR, "t", "index.json")
+    want = set(json.load(open("jobs.json")).get("saywant", []))
+    for n in range(10):
+        if not os.environ.get("PL_NOGIT"):
+            say_sync()
+        idx = json.load(open(ip)) if os.path.exists(ip) else {"v": 1, "k": {}}
+        for k, b in new.items():
+            open(os.path.join(SAYDIR, "t", k + ".mp3"), "wb").write(b)
+            idx["k"][k] = int(time.time() // 86400)
+        # lessons that were spoken long ago are not needed any more
+        old = [k for k, d in idx["k"].items() if d < time.time() // 86400 - 60 and k not in want] if len(want) else []
+        for k in old:
+            idx["k"].pop(k)
+            try:
+                os.remove(os.path.join(SAYDIR, "t", k + ".mp3"))
+            except OSError:
+                pass
+        json.dump(idx, open(ip, "w"), separators=(",", ":"))
+        if os.environ.get("PL_NOGIT"):
+            return
+        g = lambda *a: subprocess.run(["git", *a], cwd=SAYDIR).returncode
+        g("add", "-A", "t"); g("commit", "-q", "-m", f"Sprachkurs: {len(new)} Aufnahmen")
+        if g("push", "-q", "origin", "HEAD:stimme") == 0:
+            return
+        time.sleep(1 + 2 * np.random.rand())
+    print("push of the language course failed", flush=True)
+
+
+SAID = set()
+
+
+def record_says(poll=False):
+    """the language course comes first: whoever waits for a lesson should not wait for dictations that are weeks away"""
+    global jobs
+    if poll and SERVE and not os.environ.get("PL_NOGIT"):
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_jobs.py")], check=False, stdout=subprocess.DEVNULL)
+        todo = load_jobs()["says"]
+    else:
+        todo = jobs.get("says", [])
+    todo = [x for x in todo if x["k"] not in SAID]
+    for b in range(0, len(todo), 6):
+        if time.time() - T0 > BUDGET:
+            return
+        t1, new, sec = time.time(), {}, 0
+        for x in todo[b:b + 6]:
+            SAID.add(x["k"])
+            try:
+                w = synth(x["t"], "s", x["lang"], "t" + x["v"])
+                tmp = f"/tmp/say{SHARD}.mp3"
+                encode(np.concatenate([np.zeros(int(.05 * SR), np.float32), w, np.zeros(int(.1 * SR), np.float32)]), tmp, "48k")
+                new[x["k"]] = open(tmp, "rb").read(); sec += len(w) / SR
+            except Exception as e:
+                print("  not recorded:", x["k"], repr(e)[:200], flush=True)
+        if new:
+            say_save(new)
+        print(f"recorded {len(new)} sentences of the language course ({sec:.0f} s of speech) in {time.time()-t1:.0f}s", flush=True)
+        if b and b % 24 == 0 and poll is False and SERVE:   # a newer lesson may have come in meanwhile
+            return
 
 
 def main():
     PW = jobs.get("punct", {})
     done = 0
+    record_says()
     record_words()
     for j in jobs["jobs"]:
         if time.time() - T0 > BUDGET:
@@ -443,6 +533,7 @@ def main():
         NEW.add(k); newfiles.append(os.path.join(OUT, fn))
         done += 1
         print(f"recorded {k} ({len(clips)} clips) in {time.time()-t1:.0f}s", flush=True)
+        record_says(poll=True)
         git_save(f"Diktat-Stimme: {j.get('title') or j['id']} ({lang}, {'Frau' if g=='f' else 'Mann'})", newfiles)
     print(f"{done} recorded in {time.time()-T0:.0f}s", flush=True)
 
@@ -452,6 +543,7 @@ def refresh():
     global jobs
     subprocess.run(["git", "fetch", "-q"], check=False)
     subprocess.run(["git", "reset", "-q", "--hard", "@{u}"], check=False)
+    say_sync()
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_jobs.py")], check=False,
                    stdout=subprocess.DEVNULL)
     jobs = load_jobs()
@@ -460,10 +552,10 @@ def refresh():
 if SERVE and not os.environ.get("PL_NOGIT"):
     while time.time() - T0 < BUDGET:
         refresh()
-        if jobs["jobs"] or jobs["words"]:
+        if jobs["jobs"] or jobs["words"] or [x for x in jobs["says"] if x["k"] not in SAID]:
             main()
         else:
-            time.sleep(45)
+            time.sleep(20)
     print("serve time over", flush=True)
 else:
     main()

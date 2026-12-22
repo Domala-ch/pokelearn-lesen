@@ -1,0 +1,14 @@
+// Writes audio/v/bank-says.json: the tutor's fixed lines (all languages, Lena and Leo), so they are recorded once for everybody.
+//   NODE_PATH=$(npm root -g) node tools/tutor/bank_says.js [url]      (after a change to SAY or UI in tutor/src/01-data.js)
+const {chromium}=require("playwright");const fs=require("fs"),path=require("path");
+(async()=>{const b=await chromium.launch({args:["--disable-dev-shm-usage"]});const p=await(await b.newContext()).newPage();
+await p.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");localStorage.setItem("lernquest.v1",JSON.stringify({name:"Xyzzy",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},deck:[]}))});
+await p.goto(process.argv[2]||"http://localhost:8770/index.html");await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");await p.evaluate(()=>new Promise(r=>{const s=document.createElement("script");s.src="tutor/tutor.js?bank";s.onload=r;document.head.appendChild(s)}));
+const items=await p.evaluate(()=>{const C=window.__TU_CORE,D=window.__TU_DATA,out=[],have=new Set();
+ for(const who of ["lena","leo"]){C.store().who=who;for(const from of D.LANGS){const to=D.LANGS.find(l=>l!==from);for(const va of from==="pt"?["","br"]:[""]){
+  const add=(x,l,p)=>{const R=C.recList(String(x),l,p,null);if(R)for(const r of R)if(!have.has(r.k)){have.add(r.k);out.push({k:r.k,lang:r.l,v:C.tutor().g,t:r.t})}};
+  // the lines in this language, as its native speaker hears them (A1) and as a learner of it hears them (A2)
+  for(const p of [Object.assign(C.mk("Xyzzy",false),{from,to,level:"A1"}),Object.assign(C.mk("Xyzzy",false),{from:to,to:from,level:"A2",va})])for(const k of ["greet","listen","check","words","practice","shadow","good","almost","again","bye","back"])C.fixedSay(p,k).forEach(([x,l])=>add(x,l,p));
+  const q=Object.assign(C.mk("Xyzzy",false),{from,to,level:"A1"}),U=D.UI[from];add(C.tx(U.welcome1)+" "+C.tx(U.welcome2),from,q);add(C.tx(U.welcome1),from,q);add(U.who,from,q);add(C.fixedSay(q,"greet")[0][0]+" "+U.who,from,q)}}}
+ return out});
+const f=path.join(__dirname,"../../audio/v/bank-says.json");fs.writeFileSync(f,JSON.stringify({items}));console.log(items.length,"stretches",JSON.stringify(items.filter(x=>x.v==="f").map(x=>x.lang+":"+x.t).slice(0,200)));await b.close()})();
