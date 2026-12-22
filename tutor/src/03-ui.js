@@ -66,7 +66,7 @@ function vWho(){TU.P=null;TU.edit=null;const st=store(),m=me(),ready=st.profiles
  // the newly chosen tutor introduces herself or himself; otherwise a greeting once
  if(TU.intro){TU.intro=0;TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say(tx(L.welcome1),lang)},300)}
  else if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say((m.name?tx(SAY[lang].greet).replace("{n}",m.name)+" ":"")+L.who,lang)},600)}}
-function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");try{C.warmLines()}catch(e){}}
+function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");try{C.recIndex(true).then(()=>{C.warmLines();C.sayPublish(p)});}catch(e){}}
 
 /* ================= profile ================= */
 function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e._new?L.setupT:L.edit);

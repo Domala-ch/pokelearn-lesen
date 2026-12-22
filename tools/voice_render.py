@@ -291,7 +291,8 @@ def synth(text, kind, lang, g):
     prompt = voice(lang, g)
     best, best_sim, best_heard, best_end = None, -1, "", True
     words = len(norm(ct).split())
-    for seed in (1234, 77, 4242):
+    # short sentences of the language course are heard often: up to five takes, compared letter by letter
+    for seed in (1234, 77, 4242, 9, 555) if g[0] == "t" else (1234, 77, 4242):
         ready = FIRST.pop((lang, g, ct), None) if seed == 1234 else None
         if ready is not None:
             ws, sr = [ready[0]], ready[1]
@@ -309,12 +310,14 @@ def synth(text, kind, lang, g):
             sim, heard = 0.0, "(too long)"
         else:
             sim, heard = similarity(w, ct, lang) if words >= 2 else (1.0, "")
+            if g[0] == "t" and heard:
+                sim = min(1.0, difflib.SequenceMatcher(None, heard, norm(ct), autojunk=False).ratio() - 0.03)
         # the model sometimes stops in the middle of the last sound («Länge-», «applaudiert-»): try another take
         clean_end = ends_clean(w)
         score = sim - (0 if clean_end else 0.1)
         if score > best_sim:
             best, best_sim, best_heard, best_end = w, score, heard, clean_end
-        if sim >= 0.85 and clean_end:
+        if sim >= (0.88 if g[0] == "t" else 0.85) and clean_end:
             break
     w = best
     fd = min(len(w) // 3, int(0.06 * SR))

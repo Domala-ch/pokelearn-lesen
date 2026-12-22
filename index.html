@@ -712,7 +712,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261222-0615";
+const APPV="20261222-1340";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -2920,13 +2920,20 @@ function vJobsList(){const out=[],have=new Set(),add=t=>{if(!t||!t.text)return;c
  return out.slice(0,120)}
 let vjTimer=0,vjBusy=false;
 function vjSchedule(){if(!STANDALONE)return;clearTimeout(vjTimer);vjTimer=setTimeout(vjPublish,4000)}
-async function vjPublish(){const c=SYNC.cfg&&SYNC.cfg();if(!c||!c.token||vjBusy)return;vjBusy=true;
- try{const body=JSON.stringify({version:1,punct:PW,jobs:vJobsList(),words:vWordsList()});const h=String(hashStr(body));let id=null,last=null;try{id=localStorage.getItem("pl-vgist");last=localStorage.getItem("pl-vjh")}catch(e){}
+async function vjPublish(){const c=SYNC.cfg&&SYNC.cfg();if(!c||!c.token)return;if(vjBusy){vjSchedule();return}vjBusy=true;
+ try{const mine=vSays(),main={version:1,punct:PW,jobs:vJobsList(),words:vWordsList()};const h=String(hashStr(JSON.stringify([main,mine])));let id=null,last=null;try{id=localStorage.getItem("pl-vgist");last=localStorage.getItem("pl-vjh")}catch(e){}
   if(h===last&&id)return;const hd={"Authorization":"Bearer "+c.token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
   if(!id){for(let page=1;page<=3&&!id;page++){const r=await fetch(`https://api.github.com/gists?per_page=100&page=${page}`,{headers:hd});if(!r.ok)break;const L=await r.json();const g=L.find(g=>g.files&&g.files[VJFILE]);if(g)id=g.id;if(L.length<100)break}}
+  // the sentences of the language course: every device adds its own and leaves those of the family's other devices in the list
+  let dev=null;try{dev=localStorage.getItem("pl-vdev");if(!dev)localStorage.setItem("pl-vdev",dev=Math.random().toString(36).slice(2,8))}catch(e){dev="x"}
+  const says={};if(id)try{const g=await(await fetch("https://api.github.com/gists/"+id,{headers:hd,cache:"no-store"})).json(),f=g&&g.files&&g.files[VJFILE];if(f){const t=f.truncated?await(await fetch(f.raw_url)).text():f.content,o=(JSON.parse(t)||{}).says||{};for(const k in o)if(k!==dev&&Date.now()-(o[k].at||0)<3*864e5)says[k]=o[k]}}catch(e){}
+  if(mine.length)says[dev]={at:Date.now(),items:mine};const body=JSON.stringify(Object.assign(main,{says}));
   let r=id?await fetch("https://api.github.com/gists/"+id,{method:"PATCH",headers:hd,body:JSON.stringify({files:{[VJFILE]:{content:body}}})}):null;
   if(!r||r.status===404){r=await fetch("https://api.github.com/gists",{method:"POST",headers:hd,body:JSON.stringify({description:"PokeLearn – Diktat-Texte für die Vorlese-Stimme (öffentlich, ohne persönliche Daten)",public:true,files:{[VJFILE]:{content:body}}})});if(r.ok)id=(await r.json()).id}
   if(r&&r.ok){try{localStorage.setItem("pl-vgist",id);localStorage.setItem("pl-vjh",h)}catch(e){}}}catch(e){}finally{vjBusy=false}}
+// what the language course says next, put together by the tutor (tutor/src/02-core.js, sayJobs): lessons of the courses on this device
+function vSays(){const out=[],have=new Set();try{const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("pl-says-")){const j=JSON.parse(localStorage.getItem(k)||"null");if(j&&Date.now()-j.at<3*864e5)L.push(j);else localStorage.removeItem(k)}}
+ L.sort((a,b)=>b.at-a.at).forEach(j=>(j.items||[]).forEach(x=>{if(x&&x.k&&!have.has(x.k)){have.add(x.k);out.push(x)}}))}catch(e){}return out.slice(0,900)}
 // words for the speaker buttons (word lists, reading): recorded in the same natural voice as the dictations
 const vSpoken=t=>String(t||"").replace(/\([^)]*\)/g," ").replace(/\s*\/\s*/g,", ").replace(/\s+/g," ").replace(/\s+([,.;:!?])/g,"$1").trim();
 const vWKey=(lang,text,g)=>`${lang}-${g||vGender(lang)}-${hashStr(vSpoken(text)).toString(36)}`;
@@ -3349,7 +3356,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="10";
+const TUV="11";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Einen Moment …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Der Sprachkurs konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachen lernen».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}
@@ -3635,7 +3642,8 @@ function lsAdvance(heard){const L=LS,N=L.expN.length,ear=L.eng==="ohr";
     if(kOn<0){const o=on();if(o){kOn=k;am+=o.s+1;k+=o.n-1;tries=1;continue}}                         // read on past the stop: not an attempt
     if(j>=0&&k===H-1&&lone(k,LSRUHOLD)){hold=true;break}                                             // may be the start of a run-up: what follows decides
     if(part(k,tok,e)){hold=true;continue}                                                            // still being written
-    if(wait(k,OHRHOLD))break;                                                                        // may still change
+    if(wait(k,OHRHOLD)){e2Ask(L,H,idx,k,false,"try");break}                                          // may still change
+    if(k===H-1&&e2Ask(L,H,idx,k,true,"try")){hold=true;break}                                        // the second opinion is on its way
     if(kOn>=0&&lone(k,LSRUHOLD)){hold=true;break}                                                    // an unclear word while reading on: the next word decides
     if(L.tArr[k]-tLast>=LSTRYGAP)tries++;tLast=L.tArr[k];kTry=k;mark(k,"bad")}                       // a wrong attempt (words in quick succession are one attempt)
    if(done)continue;
@@ -3646,21 +3654,22 @@ function lsAdvance(heard){const L=LS,N=L.expN.length,ear=L.eng==="ohr";
   const key=L.e0+":"+L.h0;if(L._subKey!==key){L._subKey=key;L._sc={}}
   const r=lsAlign(L.expN.slice(L.e0),heard.slice(L.h0),L._sc);
   // the first word that is not right: another word was heard in its place — or (ear) a longer word was not heard at all
-  let b=-1,gap=false;for(let m=Math.max(0,L.frz.length-L.e0);m<r.st.length;m++){if(r.st[m]==="bad"&&r.mh[m]!=null){b=m;break}if(ear&&(r.st[m]==="skip"||r.st[m]==="miss")&&lsMustHear(L.expN[L.e0+m],L.e0+m)){b=m;gap=true;break}}
-  if(b>=0&&!gap){const k=L.h0+r.mh[b];if(part(k,heard[k],L.expN[L.e0+b])||wait(k,OHRHOLD)){r.st=r.st.slice(0,b);b=-1}else{stopAt(L.e0+b,k,r.st,r.mh);continue}}
+  let b=-1,gap=false;for(let m=Math.max(0,L.frz.length-L.e0);m<r.st.length;m++){if(r.st[m]==="bad"&&r.mh[m]!=null){b=m;break}if(ear&&(r.st[m]==="skip"||r.st[m]==="miss")&&lsMustHear(L.expN[L.e0+m],L.e0+m)&&!(L.e2&&L.e2.gap.has(L.e0+m))){b=m;gap=true;break}}
+  if(b>=0&&!gap){const k=L.h0+r.mh[b],h=part(k,heard[k],L.expN[L.e0+b])||wait(k,OHRHOLD);if(e2Ask(L,H,L.e0+b,k,!h)||h){r.st=r.st.slice(0,b);b=-1}else{stopAt(L.e0+b,k,r.st,r.mh);continue}}
   if(b>=0){let m2=b+1;while(m2<r.st.length&&r.mh[m2]==null)m2++;let nOk=0;while(m2+nOk<r.st.length&&r.mh[m2+nOk]!=null)nOk++;
    // the words heard after the gap prove it: one longer word (or two words) for a single missing word, more when several are missing —
    // and the last of them must stand (a first guess of the recognizer sometimes jumps ahead for a moment)
    const run=m2-b,need=run>=3?3:run===2||L.expN[L.e0+m2]&&L.expN[L.e0+m2].length<4?2:1;
-   if(nOk<need||wait(L.h0+r.mh[m2+need-1],OHRHOLD)){r.st=r.st.slice(0,b);b=-1}else{stopAt(L.e0+b,L.h0+r.m0[m2],r.st,r.mh,true,m2-b-1);continue}}
+   if(nOk<need||wait(L.h0+r.mh[m2+need-1],OHRHOLD)||e2Ask(L,H,L.e0+b,L.h0+r.m0[m2],true,"gap")){r.st=r.st.slice(0,b);b=-1}else{stopAt(L.e0+b,L.h0+r.m0[m2],r.st,r.mh,true,m2-b-1);continue}}
   // a stray word at the end, where the next word should be: a misread too, even if it sounds nothing like it. The ear waits for what
   // follows (the next word proves it; a noise is then simply passed over) and only stops on its own when nothing else comes.
   else if(r.tail!=null){const k=L.h0+r.tail,w=L.e0+r.i,tok=heard[k];let stray=0;for(let q=k;q>k-r.tailN&&q>=0;q--)if(!LSFILL.test(heard[q][0]||""))stray++;
-   if(w<N&&!LSOOV.has(L.expN[w])&&!LSFILL.test(tok[0]||"")&&!(L.said&&tok.includes(L.said.w))&&![1,2,3,4,5,6].some(q=>w-q>=0&&good(tok,w-q))&&![1,2,3,4,5,6,7,8].some(q=>good(tok,w+q))&&!part(k,tok,L.expN[w])&&!(ear?lone(k,stray>=2?OHRHOLD:OHRTAIL):wait(k,OHRHOLD))){
+   if(w<N&&!LSOOV.has(L.expN[w])&&!LSFILL.test(tok[0]||"")&&!(L.said&&tok.includes(L.said.w))&&![1,2,3,4,5,6].some(q=>w-q>=0&&good(tok,w-q))&&![1,2,3,4,5,6,7,8].some(q=>good(tok,w+q))&&!part(k,tok,L.expN[w])&&!(ear?lone(k,stray>=2?OHRHOLD:OHRTAIL):wait(k,OHRHOLD))&&!e2Ask(L,H,w,k,true)){
     let t0=1;for(let q=k;q>k-r.tailN+1&&q>0;q--)if(L.tArr[q]-L.tArr[q-1]>=LSTRYGAP&&!LSFILL.test(heard[q-1][0]||""))t0++;     // several stray words, one after the other with pauses: so many attempts already
     stopAt(w,k,r.st,r.mh,false,0,Math.min(2,t0));continue}}
   L.cur=r.st;L.hvC=new Map();for(let m=0;m<r.st.length;m++)if(r.mh[m]!=null&&(r.st[m]==="ok"||r.st[m]==="bad"))for(let q=r.m0[m];q<=r.mh[m];q++)L.hvC.set(L.h0+q,r.st[m]);break}
  L.wst=[...L.fin.slice(0,L.e0),...(L.retry?[]:L.cur||[])];
+ if(L.e2)for(const j of L.e2.gap)if(L.wst[j]==="skip"||L.wst[j]==="miss"){L.wst[j]="ok";if(j<L.e0)L.fin[j]="ok"}
  L.pos=L.retry?L.retry.idx:Math.min(N,L.e0+((L.cur||[]).length));
  // Settled: a word the reader has left well behind keeps its colour, whatever the recognizer rewrites later (its final text for a long
  // sentence sometimes differs from what it showed while listening) — a word that was green does not turn red afterwards.
@@ -3873,7 +3882,7 @@ const OHR={st:"idle",err:"",p:null,model:null,lex:null,slow:false,blocked:ohrGua
    const model=await Vosk.createModel(base+"de-model.tar.gz",-1);
    this.lex=ohrLexParse(await lexP);this.model=model;return true})();
   const guard=new Promise((_,rej)=>setTimeout(()=>rej(new Error("Zeit abgelaufen")),180000));
-  this.p=Promise.race([work,guard]).then(()=>{this.st="ready";ohrGuard.ok();return true}).catch(e=>{this.st="failed";this.err=String(e&&e.message||e);ohrGuard.ok();return false}).then(r=>{try{lsEngineUI()}catch(e){}return r});
+  this.p=Promise.race([work,guard]).then(()=>{this.st="ready";ohrGuard.ok();setTimeout(()=>E2.load(),1500);return true}).catch(e=>{this.st="failed";this.err=String(e&&e.message||e);ohrGuard.ok();return false}).then(r=>{try{lsEngineUI()}catch(e){}return r});
   return this.p}};
 // strictness: how sure the ear must be before it reports a misreading (prior of the text : weight of a misreading).
 // Measured with real voices (2 900 words each): Normal ≈ 0.5 false stops per 100 words; Streng ≈ 1.1 and catches more small words.
@@ -3920,7 +3929,7 @@ async function ohrStart(L){const AC=window.AudioContext||window.webkitAudioConte
   if(!ok){const node=O.node=ctx.createScriptProcessor(2048,1,1);node.onaudioprocess=e=>ohrFeed(L,O,new Float32Array(e.inputBuffer.getChannelData(0)));src.connect(node);node.connect(sink)}
  }catch(e){console.error("ohr",e);ohrStop(L);return false}
  if(LS!==L||L.phase!=="reading"||L.ohr!==O){ohrStop(L,O);return true}
- L.eng="ohr";L.srLive=true;L.srNeedTap=false;lsMicUI();lrecBegin(L);if(L.recd)lrecEv(L,{e:"ohr",a:+O.rs.alpha.toFixed(3),who:S.lsWho||"kind"});
+ L.eng="ohr";L.srLive=true;L.srNeedTap=false;lsMicUI();lrecBegin(L);setTimeout(()=>{if(LS===L&&L.ohr===O)E2.load()},2500);if(L.recd)lrecEv(L,{e:"ohr",a:+O.rs.alpha.toFixed(3),who:S.lsWho||"kind"});
  O.wd=setInterval(()=>{if(LS!==L||L.ohr!==O||L.phase!=="reading"){clearInterval(O.wd);return}const t=performance.now()-O.t0;
   if(O.sent.length>30&&t>8000&&ohrRevive(L,O))return;                                                                    // it has stopped answering: start it afresh
   if((t>6000&&!O.chunks)||(O.sent.length>30&&t>8000)){clearInterval(O.wd);ohrGiveWay(L,O);return}                        // no sound reaches the ear, or it cannot be woken
@@ -3939,20 +3948,57 @@ function ohrNewRec(L,O){if(O.rec){try{O.rec.remove()}catch(e){}}O.fin=[];O.part=
  const got=()=>{const t=O.sent.shift();if(t){O.lag=performance.now()-t;
    // a device that cannot keep up (answers more than 2 s late, again and again) switches to the device's own recognizer
    if(O.lag>2000){if(++O.late>=6&&!O.dead&&O.rec===rec&&!ohrRevive(L,O))ohrGiveWay(L,O)}else O.late=0}};
- const show=()=>{if(LS!==L||L.ohr!==O||O.rec!==rec)return;const words=[...O.fin,...O.part];L.srFin=O.fin;L.srFinN=O.fin.length;L.srAlt=words.map(()=>OHRNOALT);L.srText=words.join(" ");
+ const show=L.e2show=()=>{if(LS!==L||L.ohr!==O||O.rec!==rec)return;const raw=L._e2raw=[...O.fin,...O.part],words=raw.map((w,k)=>e2Fix(L,w,k));L.srFin=words.slice(0,O.fin.length);L.srFinN=O.fin.length;L.srAlt=words.map(()=>OHRNOALT);L.srText=words.join(" ");
   const ta=document.getElementById("lsDict");if(ta){ta.value=L.srText;lsOnDict()}};
  const W=t=>String(t||"").split(/\s+/).filter(Boolean).map(w=>w==="[unk]"?OHRUNK:w);
  rec.on("partialresult",m=>{got();const p=W(m&&m.result&&m.result.partial);if(p.join(" ")!==O.part.join(" ")){if(!O.part.length)O.utt0=performance.now();O.tChg=performance.now();O.part=p;show()}});
  rec.on("result",m=>{got();const w=W(m&&m.result&&m.result.text);O.part=[];O.utt0=0;O.flush=0;if(w.length){O.fin=O.fin.concat(w)}show()});
  rec.on("error",m=>{console.error("ohr rec",m&&m.error)})}
 const OHRNOALT=new Set();
+// --- the second opinion (ohr/ear2.js) ---
+// The quick ear mixes up words that sound almost the same (führen/fühlen, Erde/Erbe). Before a reader is stopped, a stronger recogniser
+// listens to the last two seconds again and compares the expected word with the word the quick ear wrote. Only when it clearly hears the
+// expected word is the stop dropped and the word written as it was read. Measured with 24 voices (5 400 words): 35 → 18 false stops in
+// quiet rooms, 57 → 22 with higher, child-like voices; about 2 of 100 real mistakes are let through because of it.
+// It is only ever a help: not loaded yet, too slow or switched off → everything is decided exactly as without it.
+const E2WAIT=450,E2MIN=1,E2FIT=-20,E2SEC=2;
+const E2={w:null,st:"off",cb:new Map(),n:0,ms:[],key:"pl-ear2-guard",
+ allowed(){if(S.lsEar2===false||!OHRBASE||(navigator.deviceMemory||8)<3)return false;try{const g=JSON.parse(localStorage.getItem(this.key)||"null");if(g&&g.on&&Date.now()-g.t<7*864e5)return false}catch(e){}return true},   // «on» left behind: the page died while loading it
+ guard(on){try{on?localStorage.setItem(this.key,JSON.stringify({on:1,t:Date.now()})):localStorage.removeItem(this.key)}catch(e){}},
+ load(){if(this.st!=="off"||!this.allowed())return;this.st="loading";this.guard(true);
+  try{const w=this.w=new Worker(new URL(OHRBASE+"ear2.js?v=1",location.href),{type:"module"});w.onerror=()=>this.drop();
+   w.onmessage=e=>{const m=e.data||{};if(m.type==="ready"){this.st="ready";this.guard(false)}else if(m.type==="error")this.drop();else if(m.type==="answer"){const f=this.cb.get(m.id);this.cb.delete(m.id);if(m.ms){this.ms.push(m.ms);if(this.ms.length>=4&&this.ms.slice(-4).every(x=>x>1500))this.drop()}if(f)f(m.llr,m.fit)}};
+   w.postMessage({type:"load"})}catch(e){this.drop()}},
+ drop(){this.st="failed";this.guard(false);try{this.w&&this.w.terminate()}catch(e){}this.w=null;this.cb.clear()},
+ ready(){return this.st==="ready"},
+ ask(o,f){const id=++this.n;this.cb.set(id,f);this.w.postMessage({type:"ask",id,...o},[o.pcm.buffer])}};
+addEventListener("pagehide",()=>{if(E2.st==="loading")E2.guard(false)});
+const e2New=()=>({ov:new Map(),q:new Map(),gap:new Set(),yes:new Map(),buf:new Float32Array(16000*E2SEC),n:0});
+// the last seconds of sound, exactly as the quick ear gets them
+function e2Feed(L,y){const E=L.e2||(L.e2=e2New()),B=E.buf,m=y.length;if(m>=B.length){B.set(y.subarray(m-B.length));E.n=B.length;return}B.copyWithin(0,m);B.set(y,B.length-m);E.n=Math.min(B.length,E.n+m)}
+// the word as the second opinion has it (k: place in what was heard)
+function e2Fix(L,raw,k){const E=L.e2;if(!E)return raw;const o=E.ov.get(k);if(o&&o.raw===raw)return o.to;
+ const y=E.yes.get(raw);if(y&&lsNow()-y.t<3000&&Math.abs(y.k-k)<=2&&!(E.ov.get(y.k)&&L._e2raw&&L._e2raw[y.k]===raw)){E.ov.set(k,{raw,to:y.to});return y.to}return raw}   // the same word, moved by one place when the sentence was finished
+// true: the answer is on its way – wait a moment before deciding. due: without it the decision would be taken now.
+function e2Ask(L,H,w,k,due,kind){const E=L.e2,R=L._e2raw;if(!E||L.eng!=="ohr"||!E2.ready()||!R||R.length!==H||!E.n)return false;const raw=R[k],to=L.expN[w];if(!raw||raw===OHRUNK||/^\d+$/.test(to)||LSOOV.has(to))return false;
+ const key=(kind||"")+w+"|"+k+"|"+raw,now=lsNow();let q=E.q.get(key);
+ // asked early (the word has only just appeared) and not clearly answered: once more when the whole word has been heard
+ if(q&&q.st===2&&due&&q.early&&!q.again&&q.llr>-4){q.again=true;q.st=0;q.t0=now;q.early=false;send(q)}
+ if(!q){if(E.q.size>400)E.q.clear();q={st:0,t0:now,early:!due};E.q.set(key,q);send(q)}
+ if(q.st!==0)return false;if(now-q.t0>E2WAIT)return false;if(due)lsAgain(L,E2WAIT-(now-q.t0)+10);return true;
+ function send(q){let from=E.buf.length-E.n;if(kind==="try"&&L.retry)from=Math.max(from,E.buf.length-Math.round(16*Math.max(900,Math.min(E2SEC*1000,now-L.retry.t+200))));
+  const pcm=E.buf.slice(from);if(pcm.length<8000){q.st=2;q.llr=-99;return}
+  E2.ask({pcm,prev:kind==="try"||!w?"":L.expN[w-1],want:to,heard:[lsNorm(raw)]},(llr,fit)=>{if(LS!==L||q.st!==0)return;const late=lsNow()-q.t0>E2WAIT+400;q.llr=llr==null?-99:llr;q.st=q.llr>E2MIN&&fit>E2FIT&&!late?1:2;
+   if(L.recd)lrecEv(L,{e:"2",w,h:raw,l:Math.round(q.llr*10)/10});
+   if(q.st===1){if(kind==="gap")E.gap.add(w);else{E.ov.set(k,{raw,to});E.yes.set(raw,{to,k,t:lsNow()})}L._subKey=null;if(L.e2show)L.e2show()}
+   if(LS===L&&L.phase==="reading")lsUpdateFromHeard()})}}
 function ohrFeed(L,O,x){if(LS!==L||L.ohr!==O||!O.rec||O.dead)return;
  let pk=0;for(let i=0;i<x.length;i+=4){const v=x[i]<0?-x[i]:x[i];if(v>pk)pk=v}O.chunks++;O.tLast=performance.now();if(pk>O.peak)O.peak=pk;O.lvl=Math.max(O.lvl*.7,pk);
  const now=performance.now();if(now-O.tLvl>90){O.tLvl=now;document.documentElement.style.setProperty("--miclvl",Math.min(1,O.lvl*5).toFixed(2))}
  const f0=ohrPitch(O,x);if(f0){const a=ohrAlpha(f0);if(Math.abs(a-O.rs.alpha)>.03&&now-(O.tWarp||-1e9)>5000){O.tWarp=now;O.rs.setAlpha(a)}}   // adjust in clear steps only, not with every sentence melody
  O.spk=Math.max((O.spk||0)*.995,O.lvl);if(O.lvl<.22*O.spk){if(!O.quiet0)O.quiet0=now}else O.quiet0=0;
  if(O.part.length&&O.utt0&&!O.flush&&now-O.utt0>10000&&now-(O.tChg||0)>300&&O.quiet0&&now-O.quiet0>200){O.flush=now;try{O.rec.retrieveFinalResult()}catch(e){}}
- if(O.mute)return;const y=O.rs.push(x);if(L.recd)lrecFeed(L,y);if(!y.length)return;O.out.push(y);O.outN+=y.length;
+ if(O.mute){if(L.e2)L.e2.n=0;return}const y=O.rs.push(x);if(L.recd)lrecFeed(L,y);if(!y.length)return;e2Feed(L,y);O.out.push(y);O.outN+=y.length;
  // sound goes to the recognizer in 50 ms steps (words appear about 60 ms sooner); a device that falls behind gets 100 ms steps (less work)
  if(O.outN>=(O.lag<250&&O.sent.length<3?800:1600)){const c=new Float32Array(O.outN);let o=0;for(const p of O.out){c.set(p,o);o+=p.length}O.out=[];O.outN=0;
   if(O.sent.length>40)return;                                   // far behind: drop sound instead of queueing more
@@ -3966,7 +4012,7 @@ function ohrStop(L,O){O=O||(L&&L.ohr);if(!O)return;if(L&&L.ohr===O)L.ohr=null;if
 // status line on the reading start card
 function lsEngineUI(){const el=document.getElementById("lsEngSt");if(!el)return;if(!OHRBASE){el.textContent="";return}
  if(S.lsEngine==="dev"){el.textContent="Die Spracherkennung von Apple bzw. Google schreibt mit, was sie hört; der Ton geht dafür an deren Dienst.";return}
- const st=OHR.slow?"Auf diesem Gerät zu langsam – es hört die Erkennung des Geräts zu.":OHR.st==="ready"?"✓ bereit":OHR.st==="loading"?"wird geladen … (einmalig etwa 40 MB, danach sofort bereit; bis dahin hört die Erkennung des Geräts zu)":OHR.st==="failed"?"nicht verfügbar ("+OHR.err+") – es hört die Erkennung des Geräts zu.":"";
+ const st=OHR.slow?"Auf diesem Gerät zu langsam – es hört die Erkennung des Geräts zu.":OHR.st==="ready"?"✓ bereit":OHR.st==="loading"?"wird geladen … (einmalig etwa 80 MB, danach sofort bereit; bis dahin hört die Erkennung des Geräts zu)":OHR.st==="failed"?"nicht verfügbar ("+OHR.err+") – es hört die Erkennung des Geräts zu.":"";
  el.textContent="Kennt den Text und hört nur auf seine Wörter; der Ton bleibt auf dem Gerät. "+st}
 document.addEventListener("visibilitychange",()=>{const O=LS&&LS.ohr;if(O&&!document.hidden&&O.ctx&&O.ctx.state!=="running")try{O.ctx.resume()}catch(e){}
  if(document.hidden)ohrGuard.ease();else if(OHR.st==="loading"||(O&&!O.safe))ohrGuard.arm()});
