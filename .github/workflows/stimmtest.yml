@@ -3,7 +3,7 @@ on:
   push:
     branches: [stimm-test]
 permissions:
-  contents: read
+  contents: write
 jobs:
   t:
     runs-on: ubuntu-latest
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [clone, mix, design_f, design_m]
+        part: [clone_f, clone_m, mix, design_f, design_m]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,5 +28,6 @@ jobs:
           pip install -q qwen-tts==0.1.1 librosa soundfile
       - run: python tools/voices/test_pt.py ${{ matrix.part }}
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: "${{ matrix.part }}", path: out}
+        run: |
+          git config user.name pokelearn-bot; git config user.email pokelearn-bot@users.noreply.github.com
+          git checkout -q -b "stimm-out-${{ matrix.part }}"; git add -f out; git commit -qm "Test-Aufnahmen"; git push -qf origin "stimm-out-${{ matrix.part }}"
