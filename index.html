@@ -16,8 +16,13 @@
 
 <title>PokeLearn</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* the two typefaces come with the app (fonts/, SIL Open Font License): no request to another server, and they work offline */
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(fonts/fredoka.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:200 1000;font-display:swap;src:url(fonts/nunito-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1EFF}
+@font-face{font-family:Nunito;font-weight:200 1000;font-display:swap;src:url(fonts/nunito.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191-2193,U+2212,U+2215}
 /* Layout: one-screen app shell — sticky header (balance + goal ring), scrolling stage, bottom tab bar. Alpine-arcade look: cool blue-grey ground, white play surfaces, coral action, gold coins. */
 :root{
   --bg:#e9eff6; --surface:#ffffff; --surface-2:#f3f6fa; --ink:#15223a; --muted:#5b6b85; --line:#d6dee9;
@@ -38,13 +43,16 @@
   color-scheme:dark }
 *{box-sizing:border-box}
 html,body{height:100%}
+html{font-synthesis-weight:none}
+:where(.wrap) p{margin-block:6px}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;display:flex;flex-direction:column}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
-.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.eyebrow{font-size:14px;color:var(--muted);font-weight:700;margin:0}
+.lead{margin:6px 0 0;color:var(--muted)}
 .muted{color:var(--muted)}
 .num{font-variant-numeric:tabular-nums}
 
@@ -116,8 +124,9 @@ main{flex:1;overflow-y:auto;padding-block:18px 24px;padding-left:max(16px,env(sa
 .opt.dim{opacity:.5}
 .feedback{border-radius:14px;padding:12px 14px;display:none;gap:4px}
 .feedback.show{display:grid}
-.feedback.good{background:var(--good-bg);border-left:5px solid var(--good)}
-.feedback.bad{background:var(--bad-bg);border-left:5px solid var(--bad)}
+.feedback.good{background:var(--good-bg)}.feedback.good #fbTitle{color:var(--good)}
+.feedback.bad{background:var(--bad-bg)}.feedback.bad #fbTitle{color:var(--bad)}
+.feedback #fbText b{font-size:inherit;font-family:inherit;font-weight:800}
 .feedback b{font-family:var(--display);font-size:18px}
 .typein{font-size:22px;font-family:var(--display);padding:14px;text-align:center}
 .combo{font-family:var(--display);font-weight:700;color:var(--accent);font-size:14px}
@@ -132,9 +141,9 @@ main{flex:1;overflow-y:auto;padding-block:18px 24px;padding-left:max(16px,env(sa
 .tcard canvas{width:100%;height:62%;display:block}
 .tcard .meta{padding:8px 12px 10px;background:rgba(0,0,0,.28);position:absolute;inset:auto 0 0 0}
 .tcard .meta b{font-family:var(--display);font-size:16px;display:block}
-.tcard .meta small{display:block;font-size:11px;opacity:.9;line-height:1.3}
-.tcard .rar{position:absolute;top:8px;left:8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px}
-.tcard .no{position:absolute;top:8px;right:10px;font-size:11px;font-weight:800;opacity:.85}
+.tcard .meta small{display:block;font-size:12px;opacity:.9;line-height:1.3}
+.tcard .rar{position:absolute;top:8px;left:8px;font-size:12px;font-weight:800;background:rgba(0,0,0,.42);padding:2px 9px;border-radius:999px}
+.tcard .no{position:absolute;top:8px;right:10px;font-size:12px;font-weight:800;opacity:.85}
 .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
 .album .tcard{width:100%}
 .album .slot{aspect-ratio:5/7;border-radius:16px;border:2px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-family:var(--display);font-size:13px;text-align:center;padding:8px}
@@ -163,7 +172,7 @@ main{flex:1;overflow-y:auto;padding-block:18px 24px;padding-left:max(16px,env(sa
 .ctile .art.sm{width:78%}.ctile .artph.sm{width:50%}
 .ctile:hover,.ctile:focus-visible{border-color:var(--teal)}
 .ct-p{font-size:13px;font-weight:800;color:var(--good)}
-.ct-n{font-weight:800;font-size:14px;line-height:1.2;overflow-wrap:anywhere}.ct-s{font-size:12px;color:var(--muted)}.ct-r{font-size:11px;font-weight:800;color:var(--teal)}
+.ct-n{font-weight:800;font-size:14px;line-height:1.2;overflow-wrap:anywhere}.ct-s{font-size:12px;color:var(--muted)}.ct-r{font-size:12px;font-weight:800;color:var(--teal)}
 .cdet{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:14px;padding:12px;border-radius:16px;border:1.5px solid var(--teal);background:var(--surface)}
 @media (max-width:440px){.cdet{grid-template-columns:110px 1fr}}
 .pricebox{display:grid;gap:10px;padding:12px;border-radius:14px;background:var(--surface-2)}
@@ -219,7 +228,7 @@ main{flex:1;overflow-y:auto;padding-block:18px 24px;padding-left:max(16px,env(sa
 .ptwhy{font-size:14px;font-weight:700;color:var(--bad)}
 .ptprev{display:flex;gap:8px;flex-wrap:wrap}.ptprev img{width:96px;height:128px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .gapword{display:inline-block;margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:26px;letter-spacing:.18em;color:var(--teal)}
-.gradepill{font:inherit;font-weight:800;font-size:14px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--teal);background:var(--surface);color:var(--teal);cursor:pointer;white-space:nowrap}
+.gradepill{font:inherit;font-weight:800;font-size:14px;padding:6px 12px;min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
 .wsmodes{display:flex;flex-wrap:wrap;gap:6px}
 .vtab{width:100%;border-collapse:collapse;font-size:16px}.vtab th{text-align:left;font-size:12px;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}.vtab td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}.vtab td:first-child{font-weight:700}.vtab td.cov{color:transparent;background:var(--surface-2);border-radius:6px;cursor:pointer;user-select:none}.vtab td{position:relative}.vtab td.cov::after{content:"antippen";color:var(--muted);font-size:12px;font-weight:600;position:absolute;left:8px;top:9px}.vtab .qsay{font-size:18px;background:none;border:0;padding:2px 4px}
 .lvtile.focus{border:2px solid var(--gold);box-shadow:0 0 0 3px rgba(240,180,41,.18)}.focusbadge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.02em;background:var(--gold);color:var(--gold-ink);border-radius:999px;padding:2px 8px;vertical-align:middle;margin-right:2px}
@@ -227,7 +236,7 @@ main{flex:1;overflow-y:auto;padding-block:18px 24px;padding-left:max(16px,env(sa
 .gsheetin{width:min(560px,100%);display:grid;gap:12px;max-height:92vh;overflow:auto}
 .ggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .gbtn{display:grid;gap:2px;justify-items:center;padding:10px 4px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);font:inherit;color:var(--ink);cursor:pointer}
-.gbtn b{font-family:var(--display);font-size:24px}.gbtn small{font-size:11px;color:var(--muted)}
+.gbtn b{font-family:var(--display);font-size:24px}.gbtn small{font-size:12px;color:var(--muted)}
 .gbtn.on{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 12%,var(--surface))}
 .qsay{font:inherit;font-size:15px;font-weight:800;margin-left:8px;padding:4px 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;vertical-align:middle}
 .langseg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
@@ -242,8 +251,8 @@ a.btn{text-decoration:none}a.btn:not(.teal):not(.primary){color:var(--ink)}
 .wcard .wm{padding:0 10px 10px;display:grid;gap:6px}
 .wcard .wm b{font-family:var(--display);font-size:15px;line-height:1.2}
 .wcard .wm .meter{height:7px;border-radius:4px;background:var(--surface-2);overflow:hidden}.wcard .wm .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--accent))}
-.wcard .star{position:absolute;top:8px;right:8px;background:var(--gold);color:var(--gold-ink);font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px}
-.wcard .wait{position:absolute;top:8px;left:8px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;opacity:.85}
+.wcard .star{position:absolute;top:8px;right:8px;background:var(--gold);color:var(--gold-ink);font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px}
+.wcard .wait{position:absolute;top:8px;left:8px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;opacity:.85}
 .hero{display:grid;gap:12px;grid-template-columns:150px 1fr;align-items:start}
 @media (max-width:460px){.hero{grid-template-columns:1fr}}
 .energy{display:inline-flex;gap:6px}.energy i{width:22px;height:22px;border-radius:50%;display:inline-block}
@@ -339,7 +348,7 @@ html.i18n-wait body{visibility:hidden}
 .tuhome b{font-family:var(--display);font-size:20px;font-weight:600;display:block}.tuhome small{opacity:.92;font-size:13px;display:block}
 .lsstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
 .lsstats div{background:var(--surface);border-radius:14px;padding:8px 4px;box-shadow:var(--shadow)}
-.lsstats b{display:block;font-family:var(--display);font-size:22px;line-height:1.1}.lsstats small{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.lsstats b{display:block;font-family:var(--display);font-size:22px;line-height:1.1}.lsstats small{font-size:12px;color:var(--muted);font-weight:700}
 .lstext{font-size:21px;line-height:1.95;font-weight:600;overflow-wrap:anywhere;transition:filter .3s}
 .lstext.blur{filter:blur(7px);user-select:none;pointer-events:none}
 .lw{padding:2px 2px;border-radius:6px;cursor:pointer;transition:background .2s,color .2s}
@@ -393,7 +402,7 @@ html.i18n-wait body{visibility:hidden}
 /* Nav */
 nav{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;
   padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;font-size:11px;font-weight:800;color:var(--muted);border-radius:10px}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;font-size:12px;font-weight:800;color:var(--muted);border-radius:10px}
 nav button svg{width:24px;height:24px}
 nav button.on{color:var(--accent)}
 .view{display:none}.view.on{display:block}
@@ -409,7 +418,7 @@ nav button.on{color:var(--accent)}
 .toast.show{opacity:1}
 .bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:70px}
 .bars i{display:block;background:var(--teal);border-radius:3px 3px 0 0;min-height:3px}
-.dropzone{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;display:grid;gap:8px;justify-items:center}
+.dropzone{position:relative;border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;display:grid;gap:8px;justify-items:center}
 .preview{max-height:220px;border-radius:12px;max-width:100%}
 .spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--teal);border-radius:50%;animation:sp 1s linear infinite;display:inline-block;vertical-align:middle}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -503,6 +512,70 @@ details.esec[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
 details.esec>.esec-in{display:grid;gap:10px;padding:0 16px 16px}
 input[type=file]{font:inherit;font-size:14px;max-width:100%}
 input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 14px;margin-right:10px;background:var(--surface-2);color:var(--ink);cursor:pointer}
+/* ---------- the look of 22 Dec: calmer, denser, the same parts everywhere ---------- */
+button,label,summary,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ico{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.act{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:112px;padding:12px;border-radius:var(--r);color:#fff;text-align:left;box-shadow:var(--shadow);background:var(--a);transition:transform .12s}
+.act b{font-family:var(--display);font-size:17px;font-weight:600;line-height:1.15;display:block}
+.act small{display:none;font-size:14px;line-height:1.35;margin-top:4px}
+.act .dkicon{width:40px;height:40px;border-radius:12px}.act .dkicon svg{width:24px;height:24px}
+.act.a1{--a:linear-gradient(150deg,#0d8796,#3355cc)}.act.a2{--a:linear-gradient(150deg,#d94a17,#c9335a)}.act.a3{--a:linear-gradient(150deg,#3b5bdb,#7443cc)}
+@media (max-width:350px){.act{padding:10px}.act b{font-size:15px}}
+@media (min-width:700px){.act{min-height:150px;padding:16px}.act small{display:block}.act b{font-size:20px}}
+.act:active,.subject:active,.tphead:active,.wcard:active,.lvbtn:active,.opt:active:not(:disabled),.ixchip:active,.dkcard:active,.lvcard:active{transform:scale(.98)}
+.subject{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 10px;padding:12px;transition:transform .12s;min-height:76px}
+.subject .tag{grid-row:1/3;min-width:42px;width:auto;height:42px;padding:0 6px;font-size:16px}
+.subject h3{font-size:17px;align-self:end}.subject h3:last-child{align-self:center;grid-row:1/3}
+.subject .due{align-self:start;font-variant-numeric:tabular-nums}
+.goalcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow)}
+.goalcard .gt{width:46px;height:64px;border-radius:8px;overflow:hidden;background:var(--surface-2);flex:none;display:grid;place-items:center;color:var(--gold)}
+.goalcard .gm{flex:1;min-width:0;display:grid;gap:4px}.goalcard .gm b{font-family:var(--display);font-size:17px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.goalcard .wishbar{height:12px}
+.schhome .btn{border-radius:14px;padding:8px 14px}
+.lvtile{padding:0;gap:0;overflow:hidden}
+.tile.lvtile{gap:0}
+.tphead{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;min-height:64px}
+.tphead .bar{flex:1;min-width:0}.tphead small{display:block;font-size:13px;margin-top:2px}
+.lvdots{display:flex;gap:5px;flex:none}.lvdots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--line);background:var(--surface-2)}
+.lvdots i.tried{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 35%,var(--surface))}.lvdots i.done{border-color:var(--good);background:var(--good)}
+.tphead .car{width:9px;height:9px;border-right:2.5px solid var(--muted);border-bottom:2.5px solid var(--muted);transform:rotate(45deg);margin:-4px 4px 0 2px;flex:none;transition:transform .18s}
+.lvtile.open .car{transform:rotate(-135deg);margin-top:4px}
+.tpbody{display:none;gap:10px;padding:0 14px 14px}.lvtile.open .tpbody{display:grid}
+.linkcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink)}
+.linkcard>.ico{width:26px;height:26px;color:var(--teal)}.linkcard b{display:block;font-family:var(--display);font-weight:600;font-size:17px}.linkcard small{display:block;color:var(--muted);font-size:13px}
+/* a round has the whole screen: no tab bar, and «Weiter» always within reach of the thumb */
+body.playing nav{display:none}
+body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+#next{position:sticky;bottom:0;z-index:2;width:100%;min-height:52px}
+#check{min-width:120px}
+.opt{transition:transform .1s,background .15s,border-color .15s}
+.progress{background:var(--line)}
+.pack{padding:10px 0}.pack .tcard{width:176px;box-shadow:0 8px 24px rgba(21,34,58,.22)}
+.feedback .row:not(:has(>:not([hidden]))),#explainOut:empty{display:none}
+#propose{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px;padding:14px 16px;min-height:64px}#propose .pic{aspect-ratio:auto;width:auto;overflow:visible}#propose .pic::after{display:none}#propose .ph{padding:0;font-size:17px;text-align:left}#propose .wm{padding:0;margin-left:auto;text-align:right}#propose .wm small{font-size:13px}
+.sumtop{display:grid;gap:8px;justify-items:center;text-align:center}
+.sumact{position:sticky;bottom:-24px;z-index:2;padding:12px 0 14px;background:linear-gradient(transparent,var(--bg) 22%);flex-wrap:nowrap;align-items:stretch}.sumact .btn{flex:1;font-size:16px;line-height:1.2;min-width:0;padding-left:8px;padding-right:8px}
+.album{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.album .tcard{box-shadow:var(--shadow);cursor:pointer;display:block;padding:0;text-align:left}
+.album .tcard .meta small,.album .tcard .rar{display:none}.album .tcard canvas{height:78%}.album .tcard .meta{padding:6px 8px}.album .tcard .meta b{font-size:14px;overflow-wrap:anywhere}
+.album .tcard.locked{--c1:var(--line)!important;box-shadow:none;cursor:default;color:var(--muted)}.album .tcard.locked canvas{filter:grayscale(1) brightness(.62) contrast(.55);opacity:.4}.album .tcard.locked::before{display:none}
+.album .tcard.locked .meta{background:none}.album .tcard .cnt{position:absolute;top:6px;left:6px;font-size:12px;font-weight:800;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:1px 7px}
+.albbar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.albbar i{display:block;height:100%;background:var(--good)}
+.cardbig{position:fixed;inset:0;z-index:80;background:rgba(10,16,30,.72);display:grid;place-items:center;padding:20px}.cardbig .tcard{width:min(290px,80vw)}
+.cardbig .tcard .meta b{font-size:22px}.cardbig .tcard .meta small{font-size:14px}.cardbig .tcard .rar{font-size:12px}
+.dropzone input[type=file]{position:absolute;inset:0;width:100%;height:100%;max-width:none!important;opacity:0;cursor:pointer;padding:0;border:0}
+.dropzone input[type=file]::file-selector-button{height:100%;cursor:pointer}.dropzone:focus-within{outline:3px solid var(--teal);outline-offset:2px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.teal{color:#04252b}}:root[data-theme="dark"] .btn.teal{color:#04252b}
+.cgrid>p{grid-column:1/-1;margin:0}
+.btn.primary:disabled{opacity:1;background:var(--surface-2);color:var(--muted);border-color:var(--line)}
+@media (prefers-reduced-motion:no-preference){
+ .view.on,#topics,#summary,#play{animation:vin .16s ease-out}
+ @keyframes vin{from{opacity:0}to{opacity:1}}
+ .lvtile.open .tpbody,.feedback.show{animation:vup .18s ease-out}
+ @keyframes vup{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+}
+#v-lesen.on{animation:none}
 </style>
 </head>
 <body>
@@ -523,16 +596,17 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;bor
 <section class="view on" id="v-spielen">
   <div id="home" style="display:grid;gap:16px">
     <div>
-      <div class="row" style="justify-content:space-between;gap:8px"><p class="eyebrow" style="margin:0">Hallo <span id="homeName">Spieler</span></p><button class="gradepill" id="gradeBtn" aria-label="Klasse wählen">6. Klasse ▾</button></div>
+      <div class="row" style="justify-content:space-between;gap:8px"><p class="eyebrow">Hallo <span id="homeName">Spieler</span></p><button class="gradepill" id="gradeBtn" aria-label="Klasse wählen">6. Klasse ▾</button></div>
       <h1 style="font-size:28px">Was üben wir heute?</h1>
-      <p class="muted" id="homeHint">Fällige Wörter zuerst, dann Neues. Jede Runde bringt Geld fürs Sparziel und ein Kartenpack.</p>
     </div>
-    <button class="dkhome" id="dkHome"><span class="dkicon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></svg></span><span style="min-width:0"><b>Diktat üben</b><small>Zuhören, ins Heft schreiben, Foto machen. Jeder Fehler wird markiert und erklärt.</small></span><span style="margin-left:auto;font-size:22px">›</span></button>
-    <button class="lshome" id="lsHome"><span class="dkicon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg></span><span style="min-width:0"><b>Lesen üben</b><small>Laut vorlesen, Lesetempo messen, Fragen zum Text beantworten.</small></span><span style="margin-left:auto;font-size:22px">›</span></button>
-    <button class="tuhome" id="tuHome" hidden><span class="dkicon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span><span style="min-width:0"><b>Sprachen lernen</b><small>Mit Lena oder Leo sprechen, schreiben und Grammatik üben: Französisch, Englisch, Deutsch, Portugiesisch.</small></span><span style="margin-left:auto;font-size:22px">›</span></button>
+    <button class="goalcard" id="wishHome"></button>
+    <div class="acts">
+     <button class="act a1" id="dkHome"><span class="dkicon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></svg></span><span><b>Diktat üben</b><small>Zuhören, ins Heft schreiben, Foto machen. Jeder Fehler wird markiert und erklärt.</small></span></button>
+     <button class="act a2" id="lsHome"><span class="dkicon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg></span><span><b>Lesen üben</b><small>Laut vorlesen, Lesetempo messen, Fragen zum Text beantworten.</small></span></button>
+     <button class="act a3" id="tuHome" hidden><span class="dkicon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span><span><b>Sprachen lernen</b><small>Mit Lena oder Leo sprechen, schreiben und Grammatik üben: Französisch, Englisch, Deutsch, Portugiesisch.</small></span></button>
+    </div>
     <div class="card" id="schoolHome" hidden style="display:grid;gap:8px"></div>
-    <div class="grid2" id="subjects"></div>
-    <div class="card" id="wishHome" hidden></div>
+    <div class="grid2" id="subjects" style="gap:10px"></div>
   </div>
 
   <div id="topics" style="display:none;gap:12px;flex-direction:column">
@@ -557,8 +631,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;bor
 <!-- KARTEN -->
 <section class="view" id="v-karten">
   <div style="display:grid;gap:12px">
-    <div><p class="eyebrow">Sammelalbum</p><h1 style="font-size:28px">Deine Karten</h1><p class="muted">24 Fabelwesen aus den Alpen. Jede fertige Runde öffnet ein Pack. Doppelte bringen einen kleinen Bonus.</p></div>
-    <div class="row" id="rarCounts"></div>
+    <div><div class="row" style="justify-content:space-between"><h1 style="font-size:28px">Deine Karten</h1><b class="num" id="albN" style="font-family:var(--display);font-size:20px;color:var(--good)"></b></div><p class="lead">Jede fertige Runde öffnet ein Pack. Doppelte bringen einen kleinen Bonus.</p></div>
+    <div class="albbar"><i id="albBar"></i></div>
+    <div class="row" id="rarCounts" style="gap:6px"></div>
     <div class="album" id="album"></div>
   </div>
 </section>
@@ -571,12 +646,12 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;bor
 <!-- HEFT -->
 <section class="view" id="v-heft">
   <div style="display:grid;gap:12px">
-    <div><p class="eyebrow">Aus dem Schulheft</p><h1 style="font-size:28px">Heft fotografieren</h1><p class="muted">Fotografiere eine Wörterliste oder eine Regelseite. Claude liest sie und macht daraus Übungen für dein eigenes Deck.</p></div>
+    <div><h1 style="font-size:28px">Heft fotografieren</h1><p class="lead">Fotografiere eine Wörterliste oder eine Regelseite. Claude liest sie und macht daraus Übungen für dein eigenes Deck.</p></div>
     <div class="card" id="heftCard" style="display:grid;gap:12px">
       <div class="dropzone" id="drop">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-        <div><b>Foto wählen oder aufnehmen</b><br><span class="muted" style="font-size:13px">JPG, PNG oder HEIC-Export · eine Seite pro Foto</span></div>
-        <input type="file" id="photo" accept="image/*" capture="environment" style="max-width:260px">
+        <span class="btn teal" aria-hidden="true">Foto aufnehmen oder wählen</span><span class="muted" style="font-size:13px">eine Seite pro Foto</span>
+        <input type="file" id="photo" accept="image/*" aria-label="Foto aufnehmen oder wählen">
       </div>
       <img id="photoPrev" class="preview" hidden alt="Vorschau des Fotos">
       <label class="f">Welches Fach? <select id="heftSubject"><option value="auto">Fach automatisch erkennen</option><option value="de">Deutsch</option><option value="fr">Französisch</option><option value="en">Englisch</option><option value="ma">Mathe</option></select></label>
@@ -585,8 +660,8 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;bor
       <div id="scanResult" style="display:none;gap:10px;flex-direction:column"></div>
     </div>
     <div class="card ptentry" style="display:grid;gap:8px">
-      <div class="row" style="gap:12px;align-items:center"><span class="ptico" aria-hidden="true">✍️</span><div style="flex:1;min-width:0"><h2 style="font-size:20px">Vokabeln auf Papier</h2><p class="muted" style="margin:2px 0 0;font-size:14px">Arbeitsblatt drucken (Deutsch, Französisch, Englisch, gemischt oder Diktat) – oder die Wörter am Bildschirm anschauen. Dann das Blatt fotografieren: Claude zeigt dir jeden Fehler und übt ihn mit dir.</p></div></div>
-      <button class="btn primary" data-ptopen>Arbeitsblatt oder Test starten</button>
+      <h2 style="font-size:20px">Vokabeln auf Papier</h2><p class="muted" style="margin:0;font-size:14px">Test drucken oder am Bildschirm · Foto prüfen lassen · Wörter lernen</p>
+      <button class="btn" data-ptopen>Arbeitsblatt oder Test starten</button>
     </div>
     <div class="card" style="display:grid;gap:10px">
       <div class="row"><h2 style="font-size:20px">Mein Deck</h2><span class="pill" id="deckCount">0 Einträge</span><button class="btn small" id="addManual" style="margin-left:auto">+ von Hand</button></div>
@@ -637,7 +712,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;bor
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261220-2012";
+const APPV="20261222-0615";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -1545,8 +1620,20 @@ let freshTok=0;
 async function startFresh(subj,topic,level){const tok=++freshTok,n=RLV[level].n,sk=subj+":"+topic.key,qk=sk+"|"+level;R=null;
  const seen=()=>qSeenSet(sk);let items=((S.qQueue||{})[qk]||[]).filter(it=>!seen().has(qhash(it.q)));
  const deGen=subj==="de"&&!!DEGEN[topic.key];   // German: start instantly, the rest of the round comes from the built-in generator
- if(items.length<n&&sample&&!deGen){show("play");document.getElementById("qbar").style.width="0%";document.getElementById("qTopic").textContent=topic.name+" · "+RLV[level].label;
-  document.getElementById("qPrompt").innerHTML='<span class="spin"></span> Claude schreibt dir neue Aufgaben …';document.getElementById("qBody").innerHTML='<p class="muted">Jede Runde ist neu und wird vor dem Spielen noch einmal überprüft. Das dauert beim ersten Mal etwa 20 Sekunden.</p>';document.getElementById("next").hidden=true;document.getElementById("fb").className="feedback";
+ // French and English: as long as the built-in collection has enough tasks that were never shown, the round starts with those at
+ // once, and Claude writes the next round in the background
+ const ready=!topic.ai&&!deGen&&topic.ids.filter(id=>{const q=questionFor(id);return q&&!seen().has(qhash(q.q.replace(/<span class="gap"><\/span>/,"___")))}).length+items.length>=n;
+ // topics that only Claude can write: four tasks are enough to begin, the rest follows while they are being solved
+ const few=topic.ai&&!items.length;let failed=false;
+ if(few&&sample&&qBusy[qk]){show("play");roundWait(topic.name+" · "+RLV[level].label);for(let w=0;w<240&&qBusy[qk];w++){await new Promise(r=>setTimeout(r,250));if(tok!==freshTok)return}items=((S.qQueue||{})[qk]||[]).filter(it=>!seen().has(qhash(it.q)))}
+ if(topic.ai&&items.length>=4&&items.length<n&&sample||few&&sample&&!items.length){let got=items;
+  if(!got.length){show("play");roundWait(topic.name+" · "+RLV[level].label);try{got=await qMake(subj,topic,level,4)}catch(e){}if(tok!==freshTok)return}
+  if(got.length&&got.length<n){const mark=L=>{genStore(L);const q=L.map(it=>it.q);qMarkSeen(sk,q.map(qhash));qRemember(sk,q)};S.qQueue={...(S.qQueue||{}),[qk]:[]};mark(got);save();
+   const r=R={subj,topic,level,seq:shuffle(got).map(it=>it.id),n,i:0,correct:0,first:0,combo:0,best:0,coins:0,log:[]};
+   r.more=qMake(subj,topic,level,n-got.length).then(L=>{const sn=seen();L=L.filter(it=>!sn.has(qhash(it.q)));const add=L.slice(0,n-got.length);if(R===r){mark(add);r.seq.push(...add.map(it=>it.id))}S.qQueue={...(S.qQueue||{}),[qk]:R===r?L.slice(add.length):L};save()}).catch(()=>{}).then(()=>{r.more=null;if(R===r&&r.wait){r.wait=false;nextQ()}qPrefetch(subj,topic,level)});
+   show("play");nextQ();return}
+  items=got;failed=!got.length}
+ if(items.length<n&&sample&&!deGen&&!ready&&!failed){show("play");roundWait(topic.name+" · "+RLV[level].label);
   try{const more=await qMake(subj,topic,level,n);items=[...items,...more].filter((it,i,a)=>a.findIndex(x=>x.id===it.id)===i)}catch(e){}
   if(tok!==freshTok)return}
  S.qQueue={...(S.qQueue||{}),[qk]:items.slice(n)};items=items.slice(0,n);
@@ -1581,17 +1668,24 @@ function fbSay(q){const w=q&&(q.sayAfter||q.say);if(!w||!w.t)return;const fb=doc
  fb.insertAdjacentHTML("beforeend",` <button class="qsay" data-fbsay aria-label="Anhören: ${esc(w.t)}">🔊 ${esc(vSpoken(w.t))}</button>`);fb.querySelector("[data-fbsay]").onclick=()=>sayWord(w.t,w.lang)}
 function qSpeak(q){try{const tx=q.q.replace(/<span class="gap"><\/span>|_{3,}/g," Lücke ").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim()+(q.kind==="mc"&&q.opts?". "+q.opts.map(o=>String(o).replace(/<[^>]+>/g,"")).join(", oder "):"");
  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(tx);const v=dkVoice("de");if(v)u.voice=v;u.lang=v?v.lang:"de-DE";u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+const motionOK=()=>!matchMedia("(prefers-reduced-motion: reduce)").matches;
+function roundWait(topicLine){document.body.classList.add("playing");if(topicLine){document.getElementById("qbar").style.width="0%";document.getElementById("qTopic").textContent=topicLine}
+ document.getElementById("qPrompt").innerHTML='<span class="spin"></span> Claude schreibt dir neue Aufgaben …';document.getElementById("qBody").innerHTML='<p class="muted">Jede Aufgabe ist neu und wird vor dem Spielen noch einmal überprüft.</p>';document.getElementById("next").hidden=true;document.getElementById("fb").className="feedback"}
+// after an answer: the explanation is in view, Enter or a tap goes on, and the money visibly lands in the header
+function afterAnswer(ok){const n=document.getElementById("next"),f=document.getElementById("fb"),mo=motionOK();setTimeout(()=>{if(n.hidden)return;try{n.focus({preventScroll:true})}catch(e){}f.scrollIntoView({block:"center",behavior:mo?"smooth":"auto"})},60);
+ const c=document.querySelector(".coin");if(ok&&mo&&c&&c.animate)c.animate([{transform:"scale(1)"},{transform:"scale(1.14)"},{transform:"scale(1)"}],{duration:320,easing:"ease-out"})}
 function nextQ(){
   if(typeof ixViewportLock==="function")ixViewportLock(false);
-  if(R.i>=R.seq.length)return endRound();
+  if(R.i>=R.seq.length){if(!R.more)return endRound();R.wait=true;roundWait("");return}   // the rest of the round is still being written
   const q=questionFor(R.seq[R.i]);if(!q){R.i++;return nextQ()}R.q=q;R.tries=0;
-  document.getElementById("qbar").style.width=(R.i/R.seq.length*100)+"%";
+  document.getElementById("qbar").style.width=(R.i/Math.max(R.n||0,R.seq.length)*100)+"%";
   document.getElementById("qTopic").textContent=q.topic+(q.note?" · "+q.note:"");
   document.getElementById("qPrompt").innerHTML=q.q+(q.say&&q.say.t?`<button class="qsay" id="qSayW" aria-label="Anhören">🔊</button>`:gradeOf()<=3&&ttsOK()?`<button class="qsay" id="qSay" aria-label="Vorlesen">🔊</button>`:"");
   const qs=document.getElementById("qSay");if(qs){qs.onclick=()=>qSpeak(q);if(gradeOf()<=2)setTimeout(()=>qSpeak(q),250)}
   const qw=document.getElementById("qSayW");if(qw)qw.onclick=()=>sayWord(q.say.t,q.say.lang);
   {const ws={};R.seq.slice(R.i,R.i+5).forEach(id=>{const x=qWordOf(id);if(x)(ws[x[1]]=ws[x[1]]||[]).push(x[0])});Object.entries(ws).forEach(([l,w])=>wordsWarm(w,l))}
-  const body=document.getElementById("qBody");body.innerHTML="";
+  const body=document.getElementById("qBody");body.innerHTML="";document.querySelector("main").scrollTop=0;
+  if(R.i&&motionOK())["qPrompt","qBody"].forEach(x=>{const e=document.getElementById(x);if(e.animate)e.animate([{opacity:0,transform:"translateX(14px)"},{opacity:1,transform:"none"}],{duration:170,easing:"ease-out"})});
   const fb=document.getElementById("fb");fb.className="feedback";document.getElementById("explainOut").textContent="";document.getElementById("explainBtn").hidden=true;
   document.getElementById("next").hidden=true;
   if(q.check){ixRender(q,body)}
@@ -1625,7 +1719,7 @@ function answer(val,btn){
     }
     save();
   }
-  document.getElementById("combo").textContent=R.combo>=2?"Kombo ×"+R.combo:"";
+  document.getElementById("combo").textContent=R.combo>=2?"Kombo ×"+R.combo:"";document.getElementById("qbar").style.width=((R.i+1)/Math.max(R.n||0,R.seq.length)*100)+"%";afterAnswer(ok);
 }
 async function explain(q,yours){
   const out=document.getElementById("explainOut");const eb=document.getElementById("explainBtn");eb.disabled=true;out.innerHTML='<span class="spin"></span> Claude überlegt…';
@@ -1643,19 +1737,19 @@ function endRound(){
   save();show("summary");
   const s=document.getElementById("summary");
   const pct=Math.round(R.correct/R.seq.length*100);
-  s.innerHTML=`<div class="card" style="text-align:center;display:grid;gap:6px"><p class="eyebrow">Runde geschafft</p><div class="big num">${R.correct}/${R.seq.length}</div><p class="muted">${R.first} beim ersten Versuch · beste Kombo ×${R.best}</p><div class="coin" style="justify-self:center"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>${gainTxt(R.coins)}</div></div>
-  ${R.level&&R.subj!=="mix"?`<div class="card" style="text-align:center"><p class="eyebrow">${esc(R.topic.name)} · ${RLV[R.level].label}</p><b style="font-size:17px">${pct>=DONEPCT?(R.newDone?"✓ Stufe geschafft!":"✓ Stufe geschafft"):`Noch nicht geschafft – ab ${DONEPCT} % zählt die Stufe`}</b></div>`:""}
+  s.innerHTML=`<div class="card sumtop"><p class="eyebrow">Runde geschafft</p><div class="big num">${R.correct}/${R.seq.length}</div>${R.best>1?`<p class="muted" style="margin:0">Beste Kombo ×${R.best}</p>`:""}<div class="coin" style="justify-self:center"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>${gainTxt(R.coins)}</div>
+  ${R.level&&R.subj!=="mix"?`<div><p class="eyebrow">${esc(R.topic.name)} · ${RLV[R.level].label}</p><b style="font-size:17px${pct>=DONEPCT?";color:var(--good)":""}">${pct>=DONEPCT?(R.newDone?"✓ Stufe geschafft!":"✓ Stufe geschafft"):`Noch nicht geschafft – ab ${DONEPCT} % zählt die Stufe`}</b></div>`:""}</div>
   <div class="card"><p class="eyebrow" style="text-align:center">Dein Kartenpack</p><div class="pack" id="pack" data-t></div><p class="muted" style="text-align:center" id="packNote"></p></div>
-  <div class="card"><h3 style="font-size:17px;margin-bottom:8px">Das übst du nochmal</h3><div class="list" id="wrongList"></div></div>
-    <div class="row">${R.level&&pct>=DONEPCT&&R.level!=="schwer"&&R.subj!=="mix"?`<button class="btn primary" id="nextLv" style="flex:1">Weiter: ${RLV[LEVELS[LEVELS.indexOf(R.level)+1]].label}</button>`:""}<button class="btn ${R.level&&pct>=DONEPCT&&R.level!=="schwer"?"":"primary"}" id="again" style="flex:1">Nochmal</button><button class="btn" data-go="home" style="flex:1">Zur Übersicht</button></div>`;
+  <div class="card" id="wrongCard"><h3 style="font-size:17px;margin-bottom:8px">Das übst du nochmal</h3><div class="list" id="wrongList"></div></div>
+    <div class="row sumact">${R.level&&pct>=DONEPCT&&R.level!=="schwer"&&R.subj!=="mix"?`<button class="btn primary" id="nextLv" style="flex:1">Weiter: ${RLV[LEVELS[LEVELS.indexOf(R.level)+1]].label}</button>`:""}<button class="btn ${R.level&&pct>=DONEPCT&&R.level!=="schwer"?"":"primary"}" id="again" style="flex:1">Nochmal</button><button class="btn" id="sumBack">${FROM&&FROM.k?"Zu den Themen":"Zur Übersicht"}</button></div>`;s.querySelector("#sumBack").onclick=leaveRound;
   const pk=document.getElementById("pack");const el=cardEl(card,"reveal");pk.appendChild(el);
   document.getElementById("packNote").textContent=dup?`Doppelt: ${card.name} hast du schon → ${gainTxt(5)}`:`Neu im Album: ${card.name} (${card.rar})`;
   const wl=document.getElementById("wrongList");const wrong=R.log.filter(l=>!l.ok);
-  if(!wrong.length)wl.innerHTML='<p class="muted">Alles richtig. Nichts nachzuholen!</p>';
+  if(!wrong.length)document.getElementById("wrongCard").hidden=true;
   wrong.forEach(l=>{const q=l.q?{q:l.q,a:[l.a]}:questionFor(l.id);if(!q)return;const d=document.createElement("div");d.className="item";d.innerHTML=`<div class="t">${q.q.replace(/<[^>]+>/g,"")}<small>Richtig: ${q.a[0]}${l.yours?" · deine Antwort: "+l.yours:""}</small></div>`;wl.appendChild(d)});
   document.getElementById("again").onclick=()=>R.topic&&R.topic.again?R.topic.again():startRound(R.subj,R.topic,R.level);
   const nl=document.getElementById("nextLv");if(nl)nl.onclick=()=>startRound(R.subj,R.topic,LEVELS[LEVELS.indexOf(R.level)+1]);
-  if(perfect)setTimeout(()=>celebrate("Perfekte Runde!",`${R.seq.length} von ${R.seq.length} beim ersten Versuch. ${gainTxt(15)} extra.`),900);
+  if(perfect)setTimeout(()=>celebrate("Perfekte Runde!",`${R.seq.length} von ${R.seq.length} richtig. ${gainTxt(15)} extra.`),900);
   else if(card.rar==="legendär"||card.rar==="episch")setTimeout(()=>celebrate(card.rar==="legendär"?"Legendär!":"Episch!",`${card.name} ist in deinem Pack.`),900);
   const g=goalWish();if(g&&S.coins>=g.cost&&S.coins-R.coins<g.cost)setTimeout(()=>celebrate("Ziel erreicht!",`Du hast genug gespart für ${g.title}. Hol dir die Freigabe!`),perfect?5000:900);
 }
@@ -1744,15 +1838,22 @@ function langSync(){try{if(langHold&&document.getElementById("famOv"))return;lan
  const l=I18N.NAMES[S.lang]?S.lang:"de";if(localStorage.getItem("pl-lang-"+id)!==l&&(l!=="de"||localStorage.getItem("pl-lang-"+id)))I18N.keep(l,id);if(I18N.lang()!==l)I18N.use(l)}catch(e){}}
 function renderHud(){langSync();document.getElementById("coins").textContent=money(S.coins);document.getElementById("streakN").textContent=S.streak;setTimeout(hudFit,0);
   const d=S.history[today()]?.c||0;const f=Math.min(1,d/S.dailyGoal);document.getElementById("ringArc").style.strokeDashoffset=94.2*(1-f);document.getElementById("ringTxt").textContent=d}
+// line icons, all drawn the same way (24 px grid, 2 px line)
+const ICO=(()=>{const i=(p,x="")=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${x}>${p}</svg>`;return{
+ pen:i('<path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/>'),book:i('<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>'),
+ play:i('<path d="M8 5v14l11-7z"/>'),mic:i('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),cam:i('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>'),
+ img:i('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.500"/><path d="M4 18l5-4 3 2 4-5 5 6"/>'),hand:i('<path d="M9 12V5a1.800 1.800 0 0 1 3.600 0v6M12.600 11V9.500a1.700 1.700 0 0 1 3.400 0V12a1.700 1.700 0 0 1 3.400 0v3c0 4-2.500 6-6 6-3 0-4.600-1.300-6-3.500L5 14.500a1.700 1.700 0 0 1 2.800-1.800L9 14"/>'),
+ star:i('<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',' style="width:28px;height:28px"')}})();
 function renderHome(){try{schoolHomeRender()}catch(e){}if(STANDALONE&&typeof SYNC!=="undefined"&&!R)SYNC.idle();if(STANDALONE)setTimeout(homeHint,0);document.getElementById("homeName").textContent=S.name;const g=document.getElementById("subjects");g.innerHTML="";
   const gb=document.getElementById("gradeBtn");if(gb)gb.innerHTML=`${gradeOf()}. Klasse <span aria-hidden="true">▾</span>`;
   if(stateReady&&!gradeKnown()&&!document.getElementById("gradeSheet")&&!document.getElementById("standSheet"))setTimeout(()=>{if(stateReady&&!gradeKnown()&&!document.getElementById("gradeSheet")&&!document.getElementById("standSheet"))gradeChooser(true)},300);
   const order=[...gradeSubjects(),"heft","mix"];order.forEach(k=>{if(k==="mix"&&gradeOf()!==6&&!topicsFor("ma").some(t=>t.gen)&&!S.deck.length)return;const ts=topicsFor(k);const ids=ts.flatMap(t=>t.gen?[]:t.ids);const due=dueCount(ids),nw=newCount(ids);
     const b=document.createElement("button");b.className="subject";
-    const sub=k==="ma"||k==="de"||ts.some(t=>t.ai)?"Immer neue Aufgaben":k==="mix"?"Alles durcheinander":k==="heft"?(S.deck.length?`${S.deck.length} Einträge`:"Noch leer – fotografiere dein Heft"):`<b>${due}</b> fällig · ${nw} neu`;const lvT=ts.length*3,lvD=ts.reduce((s,t)=>s+tdDoneCount(k,t),0);
-    b.innerHTML=`<span class="tag" style="background:${SUBJ[k].color}">${SUBJ[k].short}</span><h3>${SUBJ[k].name}</h3><span class="due">${sub}</span>${!["heft","mix"].includes(k)&&lvT?`<span class="due" style="color:var(--good);font-weight:800">✓ ${lvD}/${lvT} Stufen</span>`:""}`;
+    const sub=k==="mix"?"Alles durcheinander":k==="heft"?(S.deck.length?`${S.deck.length} Einträge`:"Noch leer"):"";const lvT=ts.length*3,lvD=ts.reduce((s,t)=>s+tdDoneCount(k,t),0);
+    b.innerHTML=`<span class="tag" style="background:${SUBJ[k].color}">${SUBJ[k].short}</span><h3>${SUBJ[k].name}</h3>${sub?`<span class="due">${sub}</span>`:lvT?`<span class="due"${lvD?' style="color:var(--good);font-weight:800"':""}>${lvD?"✓ ":""}${lvD}/${lvT} Stufen</span>`:""}`;
     b.onclick=()=>{if(k==="mix")return startRound("mix",{name:"Mix"});openTopics(k)};g.appendChild(b)});
-  const w=document.getElementById("wishHome");const gw=goalWish();if(gw){w.hidden=false;const f=Math.min(1,S.coins/gw.cost);w.innerHTML=`<div class="row" style="align-items:flex-start"><div style="width:64px;height:90px;border-radius:8px;overflow:hidden;background:var(--surface-2);flex:none;display:grid;place-items:center">${wishThumb(gw)}</div><div style="flex:1;min-width:0"><p class="eyebrow">Dein Sparziel</p><b style="font-family:var(--display);font-size:18px">${esc(gw.title)}</b><div class="wishbar" style="margin-top:8px"><i style="width:${f*100}%"></i></div><span class="muted num" style="font-size:13px">${money(S.coins)} von ${money(gw.cost)}${f>=1?" · bereit zum Einlösen!":""}</span></div></div>`}else w.hidden=true}
+  const w=document.getElementById("wishHome"),gw=goalWish();w.onclick=()=>showView("wunsch");if(gw){const f=Math.min(1,S.coins/gw.cost);w.innerHTML=`<span class="gt">${wishThumb(gw)}</span><span class="gm"><span class="eyebrow">Dein Sparziel</span><b data-nt>${esc(gw.title)}</b><span class="wishbar"><i style="width:${f*100}%"></i></span><span class="muted num" style="font-size:13px">${money(S.coins)} von ${money(gw.cost)}${f>=1?" · bereit zum Einlösen!":""}</span></span>`}
+  else w.innerHTML=`<span class="gt">${ICO.star}</span><span class="gm"><b>Wähle dein Sparziel</b><span class="muted" style="font-size:14px">Karte, Booster oder Box</span></span><span class="chev" aria-hidden="true">›</span>`}
 function ringInfo(){const d=(S.history[today()]||{c:0}).c,g=S.dailyGoal||20;toast(d>=g?`Tagesziel geschafft: ${d} richtige Antworten heute!`:`Tagesziel: ${d} von ${g} richtigen Antworten heute – noch ${g-d}.`)}
 const goalWish=()=>S.wishes.find(x=>x.id===S.goal&&x.ok&&x.cost)||S.wishes.find(x=>x.ok&&x.cost)||null;
 const PIX="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -1767,17 +1868,17 @@ const shopUrl=w=>w.url||(w.card?cardLinks(w.card)[w.shop==="tcgplayer"?"tcgplaye
 const shopLinks=(q,id)=>`<div class="row" style="gap:8px">${Object.entries(SHOPS).map(([k,s])=>`<a class="btn small ${k==="cardmarket"?"":"teal"}" href="${q?s.search(q):s.home}" target="_blank" rel="noopener" data-shoplink="${k}" ${id?`data-for="${id}"`:""}>${s.name} ↗</a>`).join("")}</div>`;
 const schSR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function schoolCard(k,l){const g=gradeOf(),mine=((S.school||{})[k])||[],c=document.createElement("div");c.className="card schoolcard";let pend=null,rec=null;
- c.innerHTML=`<p class="eyebrow" style="margin:0">Was hast du gerade in der Schule?</p><p class="muted" style="font-size:13px;margin:0">Schreib es, sag es oder fotografiere die Buchseite oder den Wochenplan. Die Aufgaben dazu stehen dann zuoberst.</p>
+ c.innerHTML=`<h3 style="font-size:17px">Was hast du gerade in der Schule?</h3><p class="muted" style="font-size:13px;margin:0">Schreib es, sag es oder fotografiere die Buchseite oder den Wochenplan. Die Aufgaben dazu stehen dann zuoberst.</p>
   ${mine.length?`<div class="row" style="flex-wrap:wrap;gap:6px">${mine.map(x=>`<span class="schchip"><span data-nt>${esc(x.name)}</span><button data-schdel="${x.id}" aria-label="${esc(x.name)} entfernen">✕</button></span>`).join("")}</div>`:""}
-  <div class="row" style="gap:8px"><input class="faminp" id="schIn" maxlength="120" autocomplete="off" placeholder="z. B. passé composé, Brüche kürzen, Unité 5" style="flex:1;min-width:0">${schSR?'<button class="btn small" id="schMic" aria-label="Thema sagen">🎤</button>':""}<label class="btn small" aria-label="Foto machen" style="cursor:pointer">📷<input type="file" accept="image/*" id="schPhoto" hidden></label></div>
-  <p class="muted" id="schSt" style="font-size:13px;margin:0" hidden></p><button class="btn teal" id="schAdd">Thema hinzufügen</button>`;
+  <input class="faminp" id="schIn" maxlength="120" autocomplete="off" placeholder="z. B. passé composé, Brüche kürzen, Unité 5" ><div class="row" style="gap:8px;flex-wrap:nowrap">${schSR?`<button class="btn small" id="schMic" aria-label="Thema sagen">${ICO.mic}</button>`:""}<label class="btn small" aria-label="Foto machen" style="cursor:pointer">${ICO.cam}<input type="file" accept="image/*" id="schPhoto" hidden></label><button class="btn teal" id="schAdd" style="flex:1;min-width:0">Thema hinzufügen</button></div>
+  <p class="muted" id="schSt" style="font-size:13px;margin:0" hidden></p>`;
  l.appendChild(c);const inp=c.querySelector("#schIn"),st=c.querySelector("#schSt"),say=t=>{st.textContent=t||"";st.hidden=!t},names=topicsBase(k).filter(t=>!t.heft).slice(0,70).map(t=>t.key+" = "+t.name).join("; ");
  const jsonRule=`Antworte nur mit JSON: {"name":"kurzer Titel, höchstens 40 Zeichen","desc":"1–2 Sätze: was genau geübt wird, mit den wichtigsten Regeln, Wörtern oder 2–3 Beispielen, passend zur ${g}. Klasse","match":[höchstens 3 Schlüssel der App-Themen unten, die dasselbe üben; sonst leer]}\nApp-Themen (Schlüssel = Name): ${names}`;
  const store=(o,raw)=>{const name=String((o&&o.name)||raw||"").replace(/ß/g,"ss").trim().slice(0,60);if(!name)return false;const id=Math.random().toString(36).slice(2,8),keys=new Set(topicsBase(k).map(t=>t.key));S.school=S.school||{};S.focus=S.focus||{};
   const m=(Array.isArray(o&&o.match)?o.match:[]).filter(x=>keys.has(x)&&!S.focus[x]).slice(0,3);(S.school[k]=S.school[k]||[]).unshift({id,name,desc:String((o&&o.desc)||raw||name).replace(/ß/g,"ss").slice(0,500),m,at:Date.now()});
   // at most six topics per subject: the oldest makes room, and with it goes what it had switched on
   S.school[k].slice(6).forEach(x=>{delete S.focus["sch_"+x.id];(x.m||[]).forEach(key=>{delete S.focus[key]})});S.school[k]=S.school[k].slice(0,6);
-  S.focus["sch_"+id]=true;m.forEach(x=>{S.focus[x]=true});save();toast("Gespeichert – die Aufgaben dazu stehen jetzt zuoberst.");openTopics(k);return true};
+  S.focus["sch_"+id]=true;m.forEach(x=>{S.focus[x]=true});save();toast("Gespeichert – die Aufgaben dazu stehen jetzt zuoberst.");openTopics(k);schoolWarm();return true};
  c.querySelector("#schAdd").onclick=async()=>{const raw=inp.value.trim();if(!raw)return inp.focus();if(rec)try{rec.stop()}catch(e){}if(pend&&pend.name===raw)return store(pend,raw);
   if(!sample)return store(null,raw);say("Einen Moment …");let o=null;try{o=await sample.json(`Ein Kind der ${g}. Klasse in der Schweiz (Lehrplan 21) nennt sein aktuelles Schulthema im Fach ${SUBJ[k].long||SUBJ[k].name}: «${raw}». Mach daraus ein Übungsthema für die App. Den Titel so nennen, wie das Kind es nennt. Alles muss fachlich stimmen: Nenne nur Regeln und Beispiele, die sicher richtig sind. Schweizer Rechtschreibung (ss, nie ß).\n${jsonRule}`,{maxTokens:500})}catch(e){}store(o,raw)};
  inp.onkeydown=e=>{if(e.key==="Enter")c.querySelector("#schAdd").click()};
@@ -1790,23 +1891,36 @@ function schoolCard(k,l){const g=gradeOf(),mine=((S.school||{})[k])||[],c=docume
 // the current school topics on the home page: one tap starts a round on exactly this topic
 function schoolHomeRender(){const el=document.getElementById("schoolHome");if(!el)return;const L=[];for(const k of Object.keys(S.school||{})){if(!SUBJ[k])continue;for(const t of schoolTopics(k))L.push([k,t])}el.hidden=!L.length;if(!L.length){el.innerHTML="";return}
  el.innerHTML=`<p class="eyebrow" style="margin:0">Jetzt in der Schule</p><div class="schhome">${L.map(([k,t],i)=>`<button class="btn" data-i="${i}"><small>${esc(SUBJ[k].name)}</small><span data-nt>${esc(t.name)}\u00a0›</span></button>`).join("")}</div>`;
- el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const[k,t]=L[+b.dataset.i];startRound(k,t,"mittel")})}
-function openTopics(k){setTimeout(()=>{if(!["heft","de","fr","en"].includes(k))return;const l=document.getElementById("topicList");if(!l||l.querySelector("[data-ptopen]"))return;const b=document.createElement("button");b.className="btn teal";b.dataset.ptopen="1";b.dataset.ptsubj=k;b.style.cssText="display:grid;gap:2px;justify-items:start;text-align:left";
-  b.innerHTML=`<span>✍️ Vokabeln auf Papier${k==="heft"?"":" – "+SUBJ[k].name}</span><small style="font-weight:600;opacity:.85;font-size:13px">Test drucken oder am Bildschirm · Foto prüfen lassen · Wörter lernen</small>`;l.prepend(b)},0);document.getElementById("topicsTitle").textContent=SUBJ[k].name;const l=document.getElementById("topicList");l.innerHTML="";
-  const ts=topicsFor(k);if(!ts.length){l.innerHTML='<p class="muted">Dein Heft-Deck ist noch leer. Geh zu «Heft» und fotografiere eine Seite.</p>'}
-  if(ts.length){const tot=ts.length*3,dn=ts.reduce((s,t)=>s+tdDoneCount(k,t),0);const hd=document.createElement("p");hd.className="muted";hd.style.cssText="margin:0 0 4px;font-size:14px";
-   hd.innerHTML=`<b style="color:var(--ink)">${dn} von ${tot} Stufen geschafft.</b> Grün = geschafft (ab ${DONEPCT} % richtig), gelb = geübt, aber noch nicht geschafft.`;l.appendChild(hd)}
+ el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const[k,t]=L[+b.dataset.i];FROM=null;startRound(k,t,"mittel")})}
+// school topics have no built-in tasks: the first round is written as soon as a topic is entered (and once per topic when the
+// app opens and none is waiting), so that it can start without a wait
+const schoolAsked=new Set();
+function schoolWarm(){if(!sample)return;for(const k of Object.keys(S.school||{})){if(!SUBJ[k])continue;const t=schoolTopics(k)[0];if(!t)continue;const id=k+":"+t.key;if(schoolAsked.has(id)||((S.qQueue||{})[id+"|mittel"]||[]).length>=4)continue;schoolAsked.add(id);qPrefetch(k,t,"mittel")}}
+// where a round was started from: leaving it leads back to the same place in the subject's list
+let FROM=null;
+function leaveRound(){freshTok++;R=null;const f=FROM;FROM=null;if(!f||!f.k)return show("home");openTopics(f.k,f.key);document.querySelector("main").scrollTop=f.y}
+function openTopics(k,openKey){document.getElementById("topicsTitle").textContent=SUBJ[k].name;const l=document.getElementById("topicList");l.innerHTML="";
+  if(["heft","de","fr","en"].includes(k)){const b=document.createElement("button");b.className="linkcard";b.dataset.ptopen="1";b.dataset.ptsubj=k;
+   b.innerHTML=`${ICO.pen}<span style="flex:1;min-width:0"><b>Vokabeln auf Papier${k==="heft"?"":" – "+SUBJ[k].name}</b><small>Test drucken oder am Bildschirm · Foto prüfen lassen · Wörter lernen</small></span><span class="chev" aria-hidden="true">›</span>`;l.appendChild(b)}
+  const ts=topicsFor(k);if(!ts.length)l.insertAdjacentHTML("beforeend",'<p class="muted">Dein Heft-Deck ist noch leer. Geh zu «Heft» und fotografiere eine Seite.</p>');
   if(k!=="heft"&&k!=="mix")try{schoolCard(k,l)}catch(e){}
-  focusSort(ts).forEach(t=>{const b=document.createElement("div");b.className="tile lvtile"+(isFocus(t.key)?" focus":"");const fr=t.gen||t.ai;const m=fr?null:masteryPct(t.ids);const due=fr?0:dueCount(t.ids);const dc=tdDoneCount(k,t);
-    b.innerHTML=`<div class="bar"><div class="row" style="justify-content:space-between;gap:8px"><h3>${isFocus(t.key)?'<span class="focusbadge" title="Aktuelles Schulthema">Jetzt in der Schule</span> ':""}<span data-nt>${t.school?esc(t.name):t.name}</span>${k!=="heft"&&k!=="mix"&&ixList(k,t.key)?` <span class="ixbadge" title="Mit Aufgaben zum Antippen, Ziehen, Zeichnen oder Programmieren">${IXHEAVY.has(ixBase(t.key))||IXONLY.has(ixBase(t.key))?"🤖":"🖐️"}</span>`:""}</h3><span class="lvdone">${dc===3?"★ alle 3 geschafft":dc?`✓ ${dc}/3`:""}</span></div>${(!fr&&vocabRows(t).length)?`<div class="row" style="gap:6px;margin-top:4px"><button class="btn small ghost" data-vlist>📖 Wörterliste ansehen</button><button class="btn small ghost" data-ptlist>✍️ Auf Papier</button></div>`:""}<small class="muted">${fr?(t.desc?esc(t.desc.length>110?t.desc.slice(0,108)+" …":t.desc):"Immer neue Aufgaben"):`${t.ids.length} Einträge · ${due} fällig · ${m} % gelernt`}</small>${fr?"":`<div class="meter"><i style="width:${m}%"></i></div>`}</div>
-     <div class="lvrow">${LEVELS.map(lv=>{const r=tdGet(k,t,lv),ok=r&&r.best>=DONEPCT;return`<button class="lvbtn ${ok?"done":r?"tried":""}" data-tlv="${lv}" aria-label="${t.name} ${RLV[lv].label}${ok?", geschafft":r?", geübt":""}"><b>${ok?"✓ ":""}${RLV[lv].label}</b><small>${r?`${r.best} %${r.n>1?` · ${r.n}×`:""}`:"offen"}</small></button>`}).join("")}</div>`;
-    b.querySelectorAll("[data-tlv]").forEach(x=>x.onclick=()=>startRound(k,t,x.dataset.tlv));const vl=b.querySelector("[data-vlist]");if(vl)vl.onclick=()=>vocabSheet(t,k);const pl=b.querySelector("[data-ptlist]");if(pl)pl.onclick=()=>ptOpen({ids:t.ids,subj:k==="heft"?null:k,from:k});l.appendChild(b)});
+  if(ts.length){const tot=ts.length*3,dn=ts.reduce((s,t)=>s+tdDoneCount(k,t),0);const hd=document.createElement("p");hd.className="muted";hd.style.cssText="margin:4px 2px;font-size:14px";
+   hd.innerHTML=`<b style="color:var(--ink)">${dn} von ${tot} Stufen geschafft.</b> Grün = geschafft (ab ${DONEPCT} % richtig), gelb = geübt, aber noch nicht geschafft.`;l.appendChild(hd)}
+  // one line per topic; a tap opens its three levels. Open from the start: what is on at school, else what was begun last, else the first
+  const list=focusSort(ts),begun=list.find(t=>{const n=tdDoneCount(k,t);return n<3&&LEVELS.some(lv=>tdGet(k,t,lv))}),first=openKey?null:(list.some(t=>isFocus(t.key))?null:begun||list[0]);
+  list.forEach((t,ti)=>{const b=document.createElement("div"),op=openKey?t.key===openKey:first?t===first:isFocus(t.key)&&ti<2;b.className="tile lvtile"+(isFocus(t.key)?" focus":"")+(op?" open":"");const fr=t.gen||t.ai;const m=fr?null:masteryPct(t.ids);const due=fr?0:dueCount(t.ids);const dc=tdDoneCount(k,t),bid="tp"+k+ti;
+    b.innerHTML=`<button class="tphead" aria-expanded="${op}" aria-controls="${bid}"><span class="bar"><h3>${isFocus(t.key)?'<span class="focusbadge" title="Aktuelles Schulthema">Jetzt in der Schule</span> ':""}<span data-nt>${t.school?esc(t.name):t.name}</span></h3><small class="muted">${fr?(t.desc?esc(t.desc.length>110?t.desc.slice(0,108)+" …":t.desc):"Immer neue Aufgaben"):m||due?`${t.ids.length} Einträge · ${due} fällig · ${m} % gelernt`:`${t.ids.length} Einträge`}</small></span><span class="lvdots" role="img" aria-label="${dc}/3">${LEVELS.map(lv=>{const r=tdGet(k,t,lv);return`<i class="${r&&r.best>=DONEPCT?"done":r?"tried":""}"></i>`}).join("")}</span><span class="car" aria-hidden="true"></span></button>
+     <div class="tpbody" id="${bid}"><div class="lvrow">${LEVELS.map(lv=>{const r=tdGet(k,t,lv),ok=r&&r.best>=DONEPCT;return`<button class="lvbtn ${ok?"done":r?"tried":""}" data-tlv="${lv}" aria-label="${t.name} ${RLV[lv].label}${ok?", geschafft":r?", geübt":""}"><b>${ok?"✓ ":""}${RLV[lv].label}</b><small>${r?`${r.best} %${r.n>1?` · ${r.n}×`:""}`:"offen"}</small></button>`}).join("")}</div>${(!fr&&vocabRows(t).length)?`<div class="row" style="gap:8px"><button class="btn small" data-vlist>${ICO.book}<span>Wörterliste ansehen</span></button><button class="btn small" data-ptlist>${ICO.pen}<span>Auf Papier</span></button></div>`:""}</div>`;
+    const hb=b.querySelector(".tphead");hb.onclick=()=>hb.setAttribute("aria-expanded",b.classList.toggle("open"));
+    b.querySelectorAll("[data-tlv]").forEach(x=>x.onclick=()=>{FROM={k,key:t.key,y:document.querySelector("main").scrollTop};startRound(k,t,x.dataset.tlv)});const vl=b.querySelector("[data-vlist]");if(vl)vl.onclick=()=>vocabSheet(t,k);const pl=b.querySelector("[data-ptlist]");if(pl)pl.onclick=()=>ptOpen({ids:t.ids,subj:k==="heft"?null:k,from:k});l.appendChild(b)});
   const all=document.createElement("button");all.className="btn teal";all.textContent=k==="de"?"Deutsch-Mix: alle Themen durcheinander":"Alles Fällige in "+SUBJ[k].name;all.onclick=()=>startRound(k,{name:"Alles",ids:k==="de"?Object.keys(DEGEN).map(x=>"de:"+x):ts.flatMap(t=>t.gen?[]:t.ids)});if(ts.length&&k!=="ma"&&(k==="heft"||(gradeOf()===6&&["de","fr","en"].includes(k))))l.appendChild(all);
   show("topics")}
 function renderAlbum(){const a=document.getElementById("album");a.innerHTML="";const own=Object.keys(S.cards).length;
-  const rc=document.getElementById("rarCounts");rc.innerHTML=Object.keys(RARW).map(r=>`<span class="pill">${r}: ${CARDS.filter(c=>c.rar===r&&S.cards[c.id]).length}/${CARDS.filter(c=>c.rar===r).length}</span>`).join("")+`<span class="pill good">${own}/24</span>`;
-  CARDS.forEach(c=>{if(S.cards[c.id]){const el=cardEl(c);if(S.cards[c.id]>1){const x=document.createElement("span");x.className="no num";x.style.top="30px";x.textContent="×"+S.cards[c.id];el.appendChild(x)}a.appendChild(el)}
-    else{const s=document.createElement("div");s.className="slot";s.innerHTML=`#${String(c.id+1).padStart(2,"0")}<br><span style="font-weight:400">${c.rar}</span>`;a.appendChild(s)}})}
+  document.getElementById("albBar").style.width=own/CARDS.length*100+"%";document.getElementById("albN").textContent=own+"/"+CARDS.length;
+  document.getElementById("rarCounts").innerHTML=Object.keys(RARW).map(r=>`<span class="pill">${r}: ${CARDS.filter(c=>c.rar===r&&S.cards[c.id]).length}/${CARDS.filter(c=>c.rar===r).length}</span>`).join("");
+  const f=document.createDocumentFragment();CARDS.forEach(c=>{const n=S.cards[c.id],el=cardEl(c,n?"":"locked");if(n){el.tabIndex=0;el.setAttribute("role","button");el.onclick=()=>cardBig(c);el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();cardBig(c)}};if(n>1)el.insertAdjacentHTML("beforeend",`<span class="cnt num">×${n}</span>`)}
+    else el.querySelector(".meta").innerHTML=`<b>?</b>`;f.appendChild(el)});a.appendChild(f)}
+function cardBig(c){const o=document.createElement("div");o.className="cardbig";o.setAttribute("role","dialog");o.setAttribute("aria-label",c.name);const el=cardEl(c,"reveal");o.appendChild(el);const x=()=>{o.remove();removeEventListener("keydown",k)},k=e=>{if(e.key==="Escape")x()};o.onclick=x;addEventListener("keydown",k);document.body.appendChild(o)}
 /* ---- Echte Karten: Katalog aller englischen Sets (Name, Set, Nummer, Seltenheit), Pokémon-Bilder, Preise ---- */
 let CAT=null,CATP=null;
 function catLoad(){if(CATP)return CATP;CATP=fetch("cards/cards.json").then(r=>{if(!r.ok)throw new Error("http "+r.status);return r.json()}).then(j=>{
@@ -1923,7 +2037,7 @@ function priceForget(w){const k=wkey(w);if(!db||!k)return;if((S.wishes||[]).some
 function wishCardHtml(w){const f=w.cost?Math.min(1,S.coins/w.cost):0;
   return `<button class="wcard ${w.id===S.goal?"goal":""}" data-w="${w.id}"><div class="pic">${wishPic(w)}</div>${w.id===S.goal&&w.ok?'<span class="star">Sparziel</span>':""}${w.ok?"":'<span class="wait">wartet auf Eltern</span>'}<div class="wm"><b>${esc(w.title)}</b>${w.ok&&w.cost?`<div class="meter"><i style="width:${f*100}%"></i></div><small class="muted num">${money(Math.min(S.coins,w.cost))} von ${money(w.cost)}</small>`:wkey(w)?"":'<small class="muted">Preis legen die Eltern fest</small>'}${wkey(w)?priceHtml(w,false):""}</div></button>`}
 function renderWish(sel){curWish=sel||null;const v=document.getElementById("wishView");if(!sel)setTimeout(()=>requestPrices(false),50);const chf=(S.coins/S.rate).toFixed(2);
-  let h=`<div><p class="eyebrow">Wunschliste</p><h1 style="font-size:28px">Karten, Booster und Boxen</h1><p class="muted">Du hast <b>${money(S.coins)}</b> gespart. Tippe auf einen Wunsch, um ihn als Sparziel zu wählen oder einzulösen.</p></div>`;
+  let h=`<div><h1 style="font-size:28px">Deine Wünsche</h1><p class="lead">Du hast <b>${money(S.coins)}</b> gespart. Tippe auf einen Wunsch, um ihn als Sparziel zu wählen oder einzulösen.</p></div>`;
   if(sel){const w=S.wishes.find(x=>x.id===sel);if(w){const rem=w.cost?Math.max(0,w.cost-S.coins):0;const f=w.cost?Math.min(1,S.coins/w.cost):0;
     h+=`<div class="card hero"><div class="wcard" style="box-shadow:none;border:0"><div class="pic">${wishPic(w)}</div></div><div style="display:grid;gap:10px;min-width:0"><button class="btn small ghost" data-wsel="" style="justify-self:start">← alle Wünsche</button><b style="font-family:var(--display);font-size:24px">${esc(w.title)}</b>${w.card?`<span class="muted" style="font-size:14px">${esc([w.card.de&&w.card.de!==w.card.name.split(" ")[0]?w.card.de:"",w.card.rar,w.card.series,w.card.rel?w.card.rel.slice(0,4):""].filter(Boolean).join(" · "))}</span>${priceHtml(w,true)}`:w.prod?`<span class="muted" style="font-size:14px">${esc([(PTYPES[w.prod.type]||PTYPES.other).sub,PLANG[w.prod.lang],w.prod.series,w.prod.rel?w.prod.rel.slice(0,4):""].filter(Boolean).join(" · "))}</span>${priceHtml(w,true)}`:""}
     ${w.ok&&w.cost?`<div class="wishbar"><i style="width:${f*100}%"></i></div><span class="num">${money(S.coins)} von ${money(w.cost)}</span><span class="muted" style="font-size:14px">${rem?`noch ${money(rem)}, etwa ${Math.ceil(rem/3)} richtige Antworten oder ${Math.ceil(rem/40)} Runden`:"Du hast genug gespart!"}</span>
@@ -1945,7 +2059,7 @@ function renderWish(sel){curWish=sel||null;const v=document.getElementById("wish
    <div id="pPhoto" style="display:grid;gap:10px" hidden><p class="muted" style="margin:0;font-size:14px">Fotografiere eine Karte, einen Booster oder eine Box (oder lade ein Bild hoch). Claude erkennt, was es ist, findet es und setzt es mit dem günstigsten Preis auf deine Wunschliste.</p>
     <input type="file" id="cPhoto" accept="image/*"><div id="cPhotoSt" class="muted" hidden></div><div id="cPhotoRes" class="cgrid"></div></div></div>`;
   if(S.done.length)h+=`<div class="card"><h3 style="font-size:17px;margin-bottom:8px">Schon verdient</h3><div class="list">${S.done.map(d=>`<div class="item"><div class="t">${esc(d.title)}<small>${d.date}${d.chf?" · "+cur().fmt(+d.chf):""}</small></div>${d.url?`<a class="btn small" href="${esc(d.url)}" target="_blank" rel="noopener">Shop</a>`:""}</div>`).join("")}</div></div>`;
-  h+=`<div class="card"><h3 style="font-size:17px;margin-bottom:6px">So sparst du</h3><div class="list"><div class="item"><div class="t">Richtige Antwort beim 1. Versuch<small>beim 2. Versuch ${gainTxt(1)}</small></div><span class="pill good">${gainTxt(3)}</span></div><div class="item"><div class="t">Kombo ×5, ×10, ×15 …</div><span class="pill good">${gainTxt(5)}</span></div><div class="item"><div class="t">Runde fertig<small>+ 1 Kartenpack</small></div><span class="pill good">${gainTxt(10)}</span></div><div class="item"><div class="t">Perfekte Runde (alles beim 1. Versuch)</div><span class="pill good">${gainTxt(15)}</span></div><div class="item"><div class="t">Tagesziel (${S.dailyGoal} richtige)</div><span class="pill good">${gainTxt(20)}</span></div><div class="item"><div class="t">Heftseite fotografiert</div><span class="pill good">${gainTxt(5)}</span></div></div><p class="muted" style="font-size:13px;margin:8px 0 0">Für 1 ${cur().name} brauchst du etwa ${Math.round((S.rate||100)/3)} richtige Antworten.</p></div>`;
+  h+=`<div class="card"><h3 style="font-size:17px;margin-bottom:6px">So sparst du</h3><div class="list"><div class="item"><div class="t">Richtige Antwort</div><span class="pill good">${gainTxt(3)}</span></div><div class="item"><div class="t">Kombo ×5, ×10, ×15 …</div><span class="pill good">${gainTxt(5)}</span></div><div class="item"><div class="t">Runde fertig<small>+ 1 Kartenpack</small></div><span class="pill good">${gainTxt(10)}</span></div><div class="item"><div class="t">Perfekte Runde (alles richtig)</div><span class="pill good">${gainTxt(15)}</span></div><div class="item"><div class="t">Tagesziel (${S.dailyGoal} richtige)</div><span class="pill good">${gainTxt(20)}</span></div><div class="item"><div class="t">Heftseite fotografiert</div><span class="pill good">${gainTxt(5)}</span></div></div><p class="muted" style="font-size:13px;margin:8px 0 0">Für 1 ${cur().name} brauchst du etwa ${Math.round((S.rate||100)/3)} richtige Antworten.</p></div>`;
   v.innerHTML=h;
   v.onclick=async e=>{const t=e.target;
     const wc=t.closest(".wcard[data-w]");if(wc){renderWish(wc.dataset.w);return}
@@ -2113,9 +2227,17 @@ function redeem(w){const v=document.getElementById("elternView");
     v.innerHTML=`<div class="card" style="display:grid;gap:12px;text-align:center"><p class="eyebrow">Freigegeben</p><h2 style="font-size:24px">${esc(w.title)} ist verdient!</h2><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Im Shop öffnen ↗</a><button class="btn ghost" id="backW">Zur Wunschliste</button></div>`;
     v.querySelector("#backW").onclick=()=>showView("wunsch");celebrate("Verdient!",`${w.title} gehört bald dir.`)}}
 let unlocked=false;
+// ---- the app opens from the device (sw.js); local test servers run without it unless a test asks for it ----
+(function(){if(!STANDALONE||!("serviceWorker" in navigator))return;let on=location.protocol==="https:";try{if(localStorage.getItem("pl-sw")==="test")on=true;if(localStorage.getItem("pl-sw")==="off")on=false}catch(e){}if(!on)return;
+ const go=()=>setTimeout(()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{}),1500);document.readyState==="complete"?go():addEventListener("load",go)})();
+// ---- in a quiet moment: what will probably be needed next ----
+if(STANDALONE)setTimeout(()=>{try{schoolWarm()}catch(e){}try{if(!((S.tutor||{}).profiles||[]).length||(navigator.connection||{}).saveData)return;["tutor.js?v="+TUV,"face.js?v=4"].forEach(f=>fetch("tutor/"+f).catch(()=>{}))}catch(e){}},4000);
 // ---- Neue Version? version.txt nennt die aktuelle Fassung; weicht sie ab und läuft gerade nichts, lädt die Seite neu ----
 (function(){if(!STANDALONE)return;const idle=()=>!R&&!(typeof DKS!=="undefined"&&DKS&&!["ready","submit","result"].includes(DKS.phase))&&!(typeof LS!=="undefined"&&LS&&LS.phase==="reading")&&!(document.getElementById("v-tutor")?.classList.contains("on")&&window.TUTOR&&TUTOR._&&!["who","home"].includes(TUTOR._.TU.screen))&&!document.querySelector("#famOv,#gradeSheet,#standSheet,.tu-prep,.tu-wait")&&!(typeof speechSynthesis!=="undefined"&&speechSynthesis.speaking)&&!(typeof PEL!=="undefined"&&PEL&&!PEL.paused)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")&&!document.querySelector("input[type=file]:focus");
- async function check(){try{const r=await fetch("version.txt?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(!v||v===APPV||v.length>40||!idle())return;let tried="";try{tried=sessionStorage.getItem("pl-upd")||""}catch(e){}if(tried===v)return;try{sessionStorage.setItem("pl-upd",v)}catch(e){}location.reload()}catch(e){}}
+ async function check(){try{const r=await fetch("version.txt?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(!v||v===APPV||v.length>40||!idle())return;let tried="";try{tried=sessionStorage.getItem("pl-upd")||""}catch(e){}if(tried===v)return;
+  if(navigator.serviceWorker&&navigator.serviceWorker.controller){const p=await fetch("index.html?u="+v,{cache:"no-store"}),t=p.ok?await p.text():"";if(!t.includes('const APPV="'+v+'"')||!/<\/html>\s*$/.test(t)||!idle())return;   // not everywhere yet: next time
+   const c=await caches.open("pokelearn-app-1");await c.put(new URL("index.html",location.href.split("?")[0]).href,new Response(t,{headers:{"content-type":"text/html; charset=utf-8"}}))}
+  try{sessionStorage.setItem("pl-upd",v)}catch(e){}location.reload()}catch(e){}}
  setTimeout(check,5000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check()});setInterval(()=>{if(document.visibilityState==="visible")check()},600000)})();
 // ---- Familie: wer ist angemeldet, Profil wechseln, neues Profil, Übersicht für die Eltern ----
 const famHue=n=>{let x=0;for(const c of String(n||""))x=(x*31+c.charCodeAt(0))%360;return x};
@@ -2779,7 +2901,7 @@ function recPlay(file,seg,rate,pad){return recPlaySeq([{file,seg}],rate,pad)}
 const VREPO="https://raw.githubusercontent.com/Domala-ch/pokelearn-lesen/main/",VJFILE="pokelearn-voice-jobs.json";
 let VIDX={texts:{},punct:{}},vidxAt=0;
 function vidxLoad(force){if(!STANDALONE)return;if(!force&&Date.now()-vidxAt<60000)return;vidxAt=Date.now();
- fetch(VREPO+"audio/v/index.json?t="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.texts){const n=Object.keys(VIDX.texts).length;VIDX=j;
+ fetch(VREPO+"audio/v/index.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.texts){const n=Object.keys(VIDX.texts).length;VIDX=j;
   if(Object.keys(j.texts).length!==n&&DKS&&DKS.phase==="ready"){recPreload(DKS.text);dkRender()}}}).catch(()=>{})}
 const vGender=lang=>{const p=(S.dkVoices||{})[lang],u=p&&(typeof p==="string"?p:p.uri);return u==="live-m"||/^st:(m|M)/.test(u||"")?"m":"f"};
 function vHash(t){return hashStr((t.text||"")+"|"+CHUNKV).toString(36)}
@@ -3025,7 +3147,7 @@ function dkList(v){vidxLoad();vjSchedule();const lang=S.dkLang||"de",rec=dkRecom
  const left=dkBankLeft(lang,sel).length,queued=((S.dkQueue||{})[qkey(lang,sel)]||[]).length;
  const hist=(S.diktate||[]).filter(d=>d.lang===lang).slice(0,5);const custom=(S.customDiktate||[]).filter(c=>c.lang===lang);
  v.innerHTML=`<div class="row"><button class="btn small ghost" data-a="home">← Zurück</button></div>
- <div><p class="eyebrow">Diktat</p><h1 style="font-size:28px">Neues Diktat</h1><p class="muted" style="max-width:62ch">PokeLearn liest den Text in kleinen Stücken vor, je zweimal. Du schreibst ins Heft, fotografierst die Seite, und jeder Fehler wird markiert und erklärt. Du bekommst nie zweimal dasselbe Diktat.</p></div>
+ <div><h1 style="font-size:28px">Neues Diktat</h1><p class="lead" style="max-width:62ch">PokeLearn liest vor, du schreibst ins Heft und fotografierst die Seite. Jeder Fehler wird markiert und erklärt.</p></div>
  <div class="row">${Object.keys(LANGN).map(l=>`<button class="btn small ${l===lang?"teal":""}" data-dlang="${l}">${LANGN[l]}</button>`).join("")}</div>
  <div style="display:grid;gap:8px"><p class="eyebrow" style="margin:0">Schwierigkeit wählen</p>
   <div class="lvgrid">${LEVELS.map(l=>`<button class="lvcard ${l===sel?"on":""}" data-lvl="${l}"><span class="row" style="gap:6px;justify-content:space-between"><b>${l[0].toUpperCase()+l.slice(1)}</b>${l===rec.level?'<span class="pill good">Empfohlen</span>':""}</span><small class="muted">${LVINFO[lang][l]}</small>${(n=>n?`<span class="lvdone">✓ ${n} geschrieben</span>`:"")((S.diktate||[]).filter(d=>d.lang===lang&&dkLevelOf(d)===l).length)}</button>`).join("")}</div>
@@ -3252,7 +3374,7 @@ function lsStop(){if(!LS)return;clearInterval(LS._poll);lsStopSR(LS);if(LS.recd)
 function lsRender(){const v=document.getElementById("lsView");if(!v)return;if(!LS||LS.phase==="list")return lsList(v);if(LS.phase==="board")return lsBoard(v);if(LS.phase==="quiz")return lsQuiz(v);if(LS.phase==="result")return lsResult(v);lsReader(v)}
 function lsList(v){const rec=lsRecommend(),sel=S.lsLevel||rec.level,left=lsBankLeft(sel).length,H=(S.lsHist||[]).slice(0,4);
  v.innerHTML=`<div class="row"><button class="btn small ghost" data-la="home">← Zurück</button><button class="btn small" data-la="board" style="margin-left:auto">Bestenliste</button></div>
- <div><p class="eyebrow">Lesen üben</p><h1 style="font-size:28px">Lies laut vor!</h1><p class="muted" style="max-width:62ch">Lies den Text laut vor. Der Satz, bei dem du gerade bist, leuchtet. Nach jedem Satz tippst du auf «Satz gelesen». Danach beantwortest du vier Fragen zum Text. Punkte gibt es für jedes gelesene Wort, für richtige Antworten und für gutes Tempo.</p></div>
+ <div><h1 style="font-size:28px">Lies laut vor!</h1><p class="lead" style="max-width:62ch">Lies den Text laut vor und beantworte danach vier Fragen. Punkte gibt es für gelesene Wörter, richtige Antworten und gutes Tempo.</p></div>
  <div style="display:grid;gap:8px"><p class="eyebrow" style="margin:0">Schwierigkeit wählen</p>
   <div class="lvgrid">${LEVELS.map(l=>`<button class="lvcard ${l===sel?"on":""}" data-lslvl="${l}"><span class="row" style="gap:6px;justify-content:space-between"><b>${l[0].toUpperCase()+l.slice(1)}</b>${l===rec.level?'<span class="pill good">Empfohlen</span>':""}</span><small class="muted">${LSINFO[l]} · Ziel ${LSTARGET[l]} Wörter/Min.</small>${(n=>n?`<span class="lvdone">✓ ${n} gelesen</span>`:"")((S.lsHist||[]).filter(x=>x.level===l).length)}</button>`).join("")}</div>
   <p class="muted" style="margin:0;font-size:14px"><b data-t>Empfehlung:</b> ${esc(rec.why)}</p></div>
@@ -4116,7 +4238,7 @@ document.getElementById("lsView").addEventListener("click",e=>{const L=LS;
 document.getElementById("lsHome").onclick=()=>{LS={phase:"list"};showView("lesen")};
 
 /* ========== NAV ========== */
-function show(id){["home","topics","play","summary"].forEach(x=>document.getElementById(x).style.display=x===id?"flex":"none");if(id==="home"){document.getElementById("home").style.display="grid";renderHome()}document.querySelector("main").scrollTop=0}
+function show(id){document.body.classList.toggle("playing",id==="play");if(id==="home")FROM=null;["home","topics","play","summary"].forEach(x=>document.getElementById(x).style.display=x===id?"flex":"none");if(id==="home"){document.getElementById("home").style.display="grid";renderHome()}document.querySelector("main").scrollTop=0}
 /* ========== VOKABELTEST AUF PAPIER ==========
    1 Wortliste wählen · 2 Wörter nacheinander zeigen, das Kind schreibt sie auf ein Blatt · 3 Foto · 4 Claude liest die Handschrift
    genau ab (ohne zu korrigieren), die App vergleicht Buchstabe für Buchstabe · 5 Fehler mit eigenen Übungen trainieren */
@@ -4172,7 +4294,7 @@ function ptRender(){const v=document.getElementById("ptView");if(!v)return;if(!P
   const last=pick0||(S.ptKey&&keys.includes(S.ptKey)?S.ptKey:keys.filter(k=>U[k].heft).pop()||keys[0]);
   v.innerHTML=`${back}<div class="card" style="display:grid;gap:14px"><div><p class="eyebrow">Vokabeln auf Papier${only?" · "+SUBJ[only].name:""}</p><h1 style="font-size:26px">Welche Wörter?</h1></div>
    <label class="f">Wörterliste <select id="ptKey">${opt}</select></label>${allBtn}
-   <div class="row" style="gap:8px;margin-top:-4px"><button class="btn small" id="ptVl">📖 Wörterliste</button><button class="btn small" id="ptLearn">🎮 Wörter lernen</button></div>
+   <div class="row" style="gap:8px;margin-top:-4px"><button class="btn small" id="ptVl">${ICO.book}<span>Wörterliste</span></button><button class="btn small" id="ptLearn">${ICO.play}<span>Wörter lernen</span></button></div>
    <div class="f"><span>Was steht da – was schreibst du?</span><div class="wsmodes" id="ptModes" role="radiogroup"></div></div><p class="muted" id="ptHint" style="margin:-8px 0 0;font-size:14px"></p>
    <label class="f">Wie viele Wörter? <select id="ptN"></select></label>
    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="ptShuf" style="width:auto;flex:none" ${S.ptShuf!==false?"checked":""}><span>Reihenfolge mischen</span></label>
@@ -4214,7 +4336,7 @@ function ptRender(){const v=document.getElementById("ptView");if(!v)return;if(!P
    ${PT.printed?`<p class="muted" style="margin:0">Das Arbeitsblatt (PDF) ist bereit zum Drucken. Diese Seite merkt sich den Test – du kannst später hierher zurückkommen (Heft › Vokabeln auf Papier).</p><div class="row" style="gap:8px"><button class="btn small" data-ptpdf>🖨️ Arbeitsblatt nochmals öffnen</button></div>`:""}
    ${D?`<div class="pricebox" style="gap:6px"><b>Diktat: PokeLearn liest vor</b><div class="row" style="gap:6px;flex-wrap:wrap">${PT.list.map((t,i)=>`<button class="btn small" data-ptsay="${i}">${i+1} 🔊</button>`).join("")}</div></div>`:""}
    <p class="muted" style="margin:0">Leg das Blatt flach hin, gutes Licht, alle Nummern sichtbar${PT.printed&&PT.key?" – das Lösungsblatt nicht mitfotografieren":""}. ${imgMax>1?`Passt es nicht auf ein Foto, kannst du bis zu ${imgMax} Fotos machen.`:""}</p>
-   <div class="dropzone"><div><b>Foto aufnehmen oder wählen</b></div><input type="file" id="ptPhoto" accept="image/*" capture="environment" ${imgMax>1?"multiple":""}></div>
+   <div class="dropzone"><span class="btn teal" aria-hidden="true">Foto aufnehmen oder wählen</span><input type="file" id="ptPhoto" accept="image/*" aria-label="Foto aufnehmen oder wählen" ${imgMax>1?"multiple":""}></div>
    <div class="ptprev" id="ptPrev">${ptFiles.map(f=>`<img src="${URL.createObjectURL(f)}" alt="Foto deines Blatts">`).join("")}</div>
    <button class="btn primary" id="ptCheck" ${ptFiles.length?"":"disabled"}>Von Claude prüfen lassen</button><div id="ptSt" class="muted" hidden></div>
    ${D?"":`<details><summary class="muted" style="font-size:14px">Wörter nochmals ansehen</summary><div class="ptlist" style="margin-top:8px">${PT.list.map((t,i)=>`<div><b>${i+1}.</b><span>${esc(t.prompt)}</span></div>`).join("")}</div></details>`}</div>`;
@@ -4697,11 +4819,11 @@ function ixInject(seq,subj,topic){if(!seq.length)return seq;const out=[...seq];
  if(subj!=="mix"&&topic&&ixList(subj,topic.key))(ixList(subj,topic.key)||[]).filter(g=>/^map_/.test(g)).forEach(g=>ixMapLoad(g.slice(4)).catch(()=>{}));
  return out}
 
-function showView(name){if(typeof ixViewportLock==="function")ixViewportLock(false);if(name!=="diktat")dkStop();else dkRender();if(name!=="lesen")lsStop();else lsRender();if(name!=="tutor"&&window.TUTOR)TUTOR.leave();document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+name));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.view===name));
+function showView(name){document.body.classList.toggle("playing",name==="spielen"&&!!R&&document.getElementById("play").style.display==="flex");if(typeof ixViewportLock==="function")ixViewportLock(false);if(name!=="diktat")dkStop();else dkRender();if(name!=="lesen")lsStop();else lsRender();if(name!=="tutor"&&window.TUTOR)TUTOR.leave();document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+name));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.view===name));
   if(name==="karten")renderAlbum();if(name==="wunsch")renderWish();if(name==="eltern")renderEltern();if(name==="heft")renderDeck();if(name==="ptest")ptRender();if(name==="spielen"&&!R)show("home");document.querySelector("main").scrollTop=0}
 document.querySelector("nav").onclick=e=>{const b=e.target.closest("[data-view]");if(b)showView(b.dataset.view)};
-document.body.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){R=null;show(b.dataset.go)}});
-document.getElementById("quit").onclick=()=>{R=null;show("home")};
+document.body.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){freshTok++;R=null;show(b.dataset.go)}});
+document.getElementById("quit").onclick=leaveRound;
 document.getElementById("next").onclick=()=>{R.i++;R.done=false;nextQ()};
 let tT;function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(tT);tT=setTimeout(()=>t.classList.remove("show"),2200)}
 function renderAll(){renderHud();renderHome();renderDeck()}

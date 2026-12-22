@@ -17,7 +17,7 @@ for(const k of ["fr","en"]){
  if(k==="fr")await p.locator("#ptView").screenshot({path:"qa/wpdf/subj_fr_setup.png"});
  await p.click("[data-ptback]");await p.waitForTimeout(300);T(`${k}: back → subject page`,await p.evaluate(()=>document.getElementById("v-spielen").classList.contains("on")&&document.getElementById("topics").style.display==="flex"));
  // one word list → «Auf Papier» with that list chosen
- const tile=p.locator("#topicList .lvtile",{has:p.locator("[data-ptlist]")}).nth(1);const nm=(await tile.locator("h3").textContent()).trim();await tile.locator("[data-ptlist]").click();await p.waitForTimeout(300);
+ const tile=p.locator("#topicList .lvtile",{has:p.locator("[data-ptlist]")}).nth(1);const nm=(await tile.locator("h3").textContent()).trim();if(!(await tile.locator("[data-ptlist]").isVisible()))await tile.locator(".tphead").click();await tile.locator("[data-ptlist]").click();await p.waitForTimeout(300);
  const sel=await p.evaluate(()=>{const s=document.querySelector("#ptKey");return s.options[s.selectedIndex].textContent});T(`${k}: «Auf Papier» on a list chooses that list`,sel.includes(nm.replace(/\s*[🖐️🤖]+$/u,"").trim().slice(0,12)),nm+" → "+sel);
  await p.click("[data-ptback]");await p.waitForTimeout(200)}
 // German: lists from the notebook (Merkwörter), Diktat / Abschreiben
