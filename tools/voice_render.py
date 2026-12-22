@@ -306,7 +306,7 @@ def synth(text, kind, lang, g):
         w = trim(w)
         w = lead_trim(w)
         # a clip far too long for its words has babble or repetitions
-        if len(w) / SR > 1.5 + words * 0.8:
+        if len(w) / SR > (0.8 + 0.11 * len(ct) if g[0] == "t" else 1.5 + words * 0.8):
             sim, heard = 0.0, "(too long)"
         else:
             sim, heard = similarity(w, ct, lang) if words >= 2 else (1.0, "")
