@@ -6,8 +6,7 @@ def br(t, soft=False):
         x = m.group(0); low = x.lower(); cap = x[0] != low[0]
         y = re.sub(r"d(?=[ií])", D, low); y = re.sub(r"(?<!s)t(?=[ií])", T, y) if not soft else y
         y = re.sub(r"(?<=[a-zà-ü])de(s?)$", lambda q: D + "i" + q.group(1), y); y = re.sub(r"(?<=[a-zà-ü])te(s?)$", lambda q: T + "i" + q.group(1), y)
-        if low == "de": y = D + "i"
-        if low == "te": y = T + "i"
+        if low in ("de", "te"): y = low[0] + "i"      # alone, «dji» would be read like a word of its own
         return y[0].upper() + y[1:] if cap else y
     return re.sub(r"[A-Za-zÀ-ÿ]+", w, t)
 if __name__ == "__main__":
