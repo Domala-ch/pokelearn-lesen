@@ -6,6 +6,7 @@ Beim lauten Lesen hört die App mit einem eigenen Erkenner zu, der **den Text ke
 |---|---|---|
 | `vosk.js` | [vosk-browser](https://github.com/ccoreilly/vosk-browser) 0.0.8 – Vosk/Kaldi als WebAssembly, läuft in einem Web Worker | Apache-2.0 |
 | `de-model.tar.gz` | deutsches Akustikmodell [vosk-model-small-de-0.15](https://alphacephei.com/vosk/models) (Alpha Cephei). Ohne das eingebaute Sprachmodell (`Gr.fst` ist leer, die Wortliste liegt als `graph/words.txt` bei), weil die App für jeden Text eine eigene Grammatik baut | Apache-2.0, siehe `LICENSE-vosk-model.txt` |
+| `hear.js`, `hear/` | der zweite, starke Erkenner: [NVIDIA FastConformer Hybrid Large pc](https://huggingface.co/nvidia/stt_de_fastconformer_hybrid_large_pc) für Deutsch, Französisch, Portugiesisch und Englisch (CTC-Zweig, 115 Mio. Gewichte), für den Browser auf 4 Bit umgerechnet (`tools/ohr/make_hear.py`), 75 MB je Sprache | CC BY 4.0, © NVIDIA; verändert (umgerechnet) |
 | `de-lex.txt` | die Wörter, die das Modell kennt, nach Häufigkeit sortiert (erste Zeile: Anzahl häufiger Wörter). Häufigkeiten nach [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) | CC BY-SA 4.0 |
 
 ## So arbeitet es
@@ -40,6 +41,21 @@ Die Zeile «Ich höre» zeigt, was das Ohr geschrieben hat; jedes Wort darin tr�
 
 Mit der Erkennung des Geräts (Apple/Google) bleibt der Vergleich nachsichtiger (Endungen langer Wörter, ein einzelnes fehlendes Wort),
 weil sie den Text nicht kennt und öfter danebenliegt.
+
+## Der zweite Erkenner (`hear.js`)
+
+* **Beim Lesen** hört er nach, bevor die App anhält: Das schnelle Ohr verwechselt Wörter, die fast gleich klingen (führen/fühlen).
+  Er vergleicht in den letzten drei Sekunden das erwartete Wort mit dem gehörten. Nur wenn klar das erwartete Wort zu hören ist,
+  fällt der Stopp weg. Ist er nicht geladen, zu langsam oder auf diesem Gerät abgestürzt, entscheidet das Ohr allein.
+* **Im Sprachkurs** schreibt er auf, was gesagt wird – statt der Erkennung des Telefons. Der Ton wird ab dem ersten Moment behalten,
+  auch während das Modell noch lädt. Beim Nachsprechen und Übersetzen prüft er zusätzlich, wie gut der erwartete Satz zum Klang passt,
+  damit ein Akzent nicht als Fehler zählt. Das Ende merkt er an der Stille, nicht an einer festen Zeit.
+* Immer nur eine Sprache im Speicher (etwa 200 MB); beim Lesen läuft daneben keine Stimme auf dem Gerät.
+
+Gemessen an Stimmen, die beim Einstellen nicht dabei waren (je 100 richtig gelesene Wörter falsche Stopps, ohne → mit):
+klare Stimmen 0.61 → 0.26, kinderähnlich hohe 1.21 → 0.37; mit Lärm 0.70 → 0.17. Echte Verleser werden fast gleich oft erkannt
+(kleine Wörter 74 → 69 %, ähnliche 70 → 69 %, andere 98 → 97 %). Falsch geschriebene Wörter bei freien Sätzen (FLEURS):
+pt 4.9 %, de 5.5 %, en 6.4 %, fr 8.3 %.
 
 ## Auf die Stimmen der Familie abstimmen
 

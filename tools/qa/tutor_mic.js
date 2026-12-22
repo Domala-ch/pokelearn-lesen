@@ -20,7 +20,7 @@ await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");window.
  if(localStorage.getItem("lernquest.v1"))return;localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:10,deck:[],
  tutor:{v:1,cur:null,profiles:[{id:"k1",name:"Nico",kid:false,from:"de",to:"pt",va:"br",level:"A1",lv0:false,setup:true,placed:true,why:"",interests:"",mins:10,unit:0,units:{},srs:[],errs:[],gr:[],sk:{},dial:0,hs:2,rec:[],est:[],streak:0,last:"",lessons:0,next:null,slow:true,mute:true,day:{k:"",pts:0}}]}}))});
 const p=await ctx.newPage();p.on("pageerror",e=>{console.log("PAGEERR",e.message);fail++});p.on("dialog",d=>d.accept());await p.route("**/ohr/**",r=>r.abort());await p.route("**/voice/**",r=>r.abort());
-await p.goto(process.argv[2]||"http://localhost:8770/index.html");await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");await p.evaluate(`sample=(${require("./tutor_mock.js").toString()})();LIVE.fail("x")`);
+await p.goto(process.argv[2]||"http://localhost:8770/index.html");await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");await p.evaluate(()=>{HEAR.can=()=>false});await p.evaluate(`sample=(${require("./tutor_mock.js").toString()})();LIVE.fail("x")`);
 await p.locator("#tuHome").click();await p.waitForSelector(".tu-p[data-id]",{timeout:30000});await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuLs",{timeout:20000});
 const sleep=ms=>p.waitForTimeout(ms),say=l=>p.evaluate(l=>window.__sr.say(l),l),field=()=>p.inputValue("#tuIn"),micOn=()=>p.evaluate(()=>document.getElementById("tuMicA").classList.contains("on"));
 // one task "say it in Portuguese", fresh for every way a device behaves

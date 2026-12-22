@@ -66,7 +66,7 @@ function vWho(){TU.P=null;TU.edit=null;const st=store(),m=me(),ready=st.profiles
  // the newly chosen tutor introduces herself or himself; otherwise a greeting once
  if(TU.intro){TU.intro=0;TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say(tx(L.welcome1),lang)},300)}
  else if(!TU.hello){TU.hello=1;setTimeout(()=>{if(TU.screen==="who"&&!P())say((m.name?tx(SAY[lang].greet).replace("{n}",m.name)+" ":"")+L.who,lang)},600)}}
-function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");try{C.warmLines()}catch(e){}}
+function pickP(p){TU.P=p;store().cur=p.id;TU.support=false;keep();go("home");setTimeout(()=>{if(P()===p)try{if(HEAR.can(p.to))HEAR.load(p.to)}catch(e){}},1500);try{C.recIndex(true).then(()=>{C.warmLines();C.sayPublish(p)});}catch(e){}}
 
 /* ================= profile ================= */
 function vSetup(){const e=TU.edit,L=UI[e.from],locked=!e._new&&e.lessons>0;bar(e._new?L.setupT:L.edit);
@@ -127,9 +127,14 @@ function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;{co
  lessonBox();
  if(TU.greeted[p.id]!==C.dayKey()){TU.greeted[p.id]=C.dayKey();sayLine("greet")}}
 // the lesson button: ready, being prepared, or what is missing
+// The lesson has just been written: the recorder needs a few minutes for its sentences. Until then the box shows how far it is; whoever does
+// not want to wait starts at once (then the voice on the device speaks). After ten minutes the lesson is offered in any case.
+let rwT=0;function recWaits(p,again,skip){clearTimeout(rwT);if(!C.recComing()||p.mute||!p.next||TU.noWait===p.next.key)return false;const r=C.recReady(p);if(r>=.97)return false;const t0=p.next.at||0;if(Date.now()-t0>10*60000)return false;
+ const el=$("tuLs");el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b>${esc(fill(t("recNow"),{n:Math.round(r*100)}))}</b><small>${esc(t("recSub"))}</small></div></div><p class="tu-c"><button class="tu-link" id="tuNow">${esc(t("recSkip"))}</button></p>`;
+ $("tuNow").onclick=()=>{TU.noWait=p.next.key;skip()};rwT=setTimeout(()=>C.recIndex(true).then(again),12000);return true}
 function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
- if(!hasKey()){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
- const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=()=>{if(!here())return;const pos=p.next.pos;try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les)}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
+ if(!hasKey()&&!C.hasCourse(p)){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
+ const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=force=>{if(!here())return;const pos=p.next.pos;if(force!==true&&!pos&&recWaits(p,()=>{if(here())ready()},()=>ready(true)))return;try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les)}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
  if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;
@@ -213,12 +218,12 @@ function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip
    // «show the words»: the cards appear under the field; a tap writes the word into the sentence
    if(hw)hw.onclick=()=>{x._help=true;hw.remove();const d=deck(),bx=$("tuWp");bx.innerHTML=shuf([...d.ws,...d.extra]).map(w=>`<button class="tu-chip">${esc(w)}</button>`).join("");bx.hidden=false;
     bx.querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{const v=el.value.trim();el.value=(v?v+" ":"")+b.textContent;b.disabled=true})};
-   if(mb)mb.onclick=async()=>{if(on)return stopListen();on=true;mb.classList.add("on");$("tuSt").textContent=t("speakOn");
+   if(mb)mb.onclick=async()=>{if(on)return stopListen();on=true;
     // Building a sentence in a new language takes pauses: the microphone stays on until it is tapped again, «check» is tapped,
     // or nothing was said for a good while. What is heard is added to what already stands in the field – tapping the microphone
     // once more goes on with the sentence instead of wiping it.
     const before=el.value.trim(),put=s=>{el.value=(before&&s?before+" ":before)+s};
-    const r=await listen({code:codeOf(p.to),phrases:x.a.flatMap(words),onText:put,quietMs:5000,finalMs:5000,maxMs:60000});on=false;if(!alive()||cur!==x)return;mb.classList.remove("on");$("tuSt").textContent=r.err==="denied"?t("micDenied"):"";if(r.text)put(r.text)};
+    const r=await listen({code:codeOf(p.to),phrases:x.a.flatMap(words),expect:x.a,tol:.5,onState:window.__TU_MODES.micState(mb,$("tuSt"),t("speakOn")),onText:put,quietMs:4000,finalMs:5000,maxMs:60000});on=false;if(!alive()||cur!==x)return;mb.classList.remove("on","busy");$("tuSt").textContent=r.err==="denied"?t("micDenied"):"";if(r.text)put(r.text)};
    $("tuCheck").onclick=chk;if(dict){$("tuPl").onclick=play;setTimeout(()=>{if(alive()&&cur===x&&left===3)play()},350)}return}
   next()}
  next();return{stop:()=>{live=false}}}

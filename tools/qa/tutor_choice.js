@@ -8,7 +8,7 @@ async function open(tutor,setup){const ctx=await b.newContext({viewport:{width:3
  const p=await ctx.newPage();p.errs=[];p.got=[];p.on("pageerror",e=>{p.errs.push(e.message);console.log("PAGEERR",e.message)});p.on("request",r=>p.got.push(r.url()));p.on("dialog",d=>d.accept());await p.route("**/ohr/**",r=>r.abort());await p.route("**/voice/**",r=>r.abort());
  await p.goto(APP);await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");
  // the voice on the device is replaced by a recorder: which voice was asked for
- await p.evaluate(`sample=(${require("./tutor_mock.js").toString()})();window.__voices=[];LIVE.ok=()=>true;LIVE.synth=async(t,l,s,v)=>{__voices.push(v);return null};LIVE.warm=(L,l,s,pr,v)=>{__voices.push(v)}`);
+ await p.evaluate(`sample=(${require("./tutor_mock.js").toString()})();window.__TU_NOREC=true;window.__voices=[];LIVE.ok=()=>true;LIVE.synth=async(t,l,s,v)=>{__voices.push(v);return null};LIVE.warm=(L,l,s,pr,v)=>{__voices.push(v)}`);
  if(setup)await p.evaluate(setup);await p.locator("#tuHome").click();await p.waitForSelector("#tuRoot .tu-body *",{timeout:30000});await p.waitForTimeout(300);return p}
 const txt=(p,s)=>p.evaluate(s=>{const e=document.querySelector(s);return e?e.innerText.replace(/\s+/g," ").trim():""},s);
 const calls=(p,needle)=>p.evaluate(n=>sample.log.filter(x=>x.p.includes(n)).length,needle);

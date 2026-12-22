@@ -5,7 +5,7 @@ const T=(n,ok,x)=>console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""));
 const mk=async(state,routes)=>{const ctx=await b.newContext({viewport:{width:390,height:844},permissions:["microphone"]});
  await ctx.addInitScript(st=>localStorage.setItem("lernquest.v1",JSON.stringify(Object.assign({name:"Leo",grade:6,gradeSet:true,region:"ost",deck:[],wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234"},st))),state||{});
  await ctx.addInitScript(`window.__srInst=[];class SR{constructor(){window.__srInst.push(this)}start(){this.started=1}stop(){}abort(){}}window.webkitSpeechRecognition=SR;window.SpeechRecognition=SR;`);
- const p=await ctx.newPage();p.on("pageerror",e=>console.log("PAGEERR",e.message));await p.route("**/fonts.googleapis.com/**",r=>r.abort());if(routes)await routes(p);
+ await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");localStorage.setItem("pl-fix-2212","1")});const p=await ctx.newPage();p.on("pageerror",e=>console.log("PAGEERR",e.message));await p.route("**/fonts.googleapis.com/**",r=>r.abort());if(routes)await routes(p);
  await p.goto("http://localhost:8770/index.html");await p.waitForTimeout(1200);await p.evaluate(()=>{const e=document.getElementById("standSheet");if(e)e.remove()});return{ctx,p}};
 const read=p=>p.evaluate(()=>{showView("lesen");lsStart({id:"f"+Math.random(),level:"mittel",title:"T",text:"Am Morgen gehen die Kinder in den Wald.",lang:"de",q:[["?",["a","b","c"]]]})});
 // 1) first time: the ear is not loaded yet → the device recognizer listens now, the ear loads for next time
