@@ -16,7 +16,7 @@ tx={"es":br,"ez":lambda t:z(br(t))}
 for a in(0,8):
     for tag,l in(("es","Spanish"),("ez","Spanish")):
         torch.manual_seed(1234);t0=time.time();X=[tx[tag](t) for t in T[a:a+8]]
-        w,sr=M.generate_voice_clone(text=X,language=[l]*8,voice_clone_prompt=[p]*8)
+        w,sr=M.generate_voice_clone(text=X,language=[l]*8,voice_clone_prompt=[p]*8,max_new_tokens=110)
         for i,x in enumerate(w): sf.write(f"out/{n}-{tag}_{a+i:02d}.wav",x,sr)
         print(n,tag,X[:2],round(sum(map(len,w))/sr,1),"s in",round(time.time()-t0),flush=True)
         subprocess.run('git config user.name pokelearn-bot; git config user.email pokelearn-bot@users.noreply.github.com; git add -f out; git commit -qm Test-Aufnahmen; git push -qf origin HEAD:refs/heads/stimm-br-j-'+n,shell=True)
