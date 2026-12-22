@@ -16,7 +16,7 @@ await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");window.
  const W0=window.Worker;window.__sent=[];window.Worker=class extends W0{constructor(u,o){super(u,o);this.__v=/st3/.test(String(u))}postMessage(m,t){if(this.__v)try{window.__sent.push(JSON.parse(JSON.stringify(m)))}catch(e){}return t?super.postMessage(m,t):super.postMessage(m)}};
  if(localStorage.getItem("lernquest.v1"))return;localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",wishes:[],progress:{},cards:{},history:{},coins:10,deck:[],
  tutor:{v:1,cur:null,profiles:[{id:"k1",name:"Nico",kid:false,from:"de",to:"fr",va:"",level:"A1",lv0:false,setup:true,placed:true,why:"",interests:"",mins:10,unit:0,units:{},srs:[],errs:[],gr:[],sk:{},dial:0,rec:[],est:[],streak:0,last:"",lessons:0,next:null,slow:true,mute:false,day:{k:"",pts:0}}]}}))});
-const p=await ctx.newPage();p.on("pageerror",e=>{console.log("PAGEERR",e.message);fail++});p.on("dialog",d=>d.accept());await p.route("**/ohr/**",r=>r.abort());await p.route("**/raw.githubusercontent.com/**",r=>r.abort());
+const p=await ctx.newPage();p.on("pageerror",e=>{console.log("PAGEERR",e.message);fail++});p.on("dialog",d=>d.accept());await p.route("**/ohr/**",r=>r.abort());
 await p.route("**/voice/**",r=>/st3\.js/.test(r.request().url())?r.fulfill({contentType:"text/javascript",body:FAKE}):r.abort());
 const URL=process.argv[2]||"http://localhost:8770/index.html";
 const open=async()=>{await p.goto(URL);await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");await p.evaluate(`sample=(${require("./tutor_mock.js").toString()})()`);
@@ -27,9 +27,9 @@ const settle=async()=>{let n=-1;for(let i=0;i<80;i++){const m=await p.evaluate((
 await open();
 const L=await p.evaluate(()=>window.TUTOR._.P().next.les),say=await p.evaluate(()=>{const C=window.TUTOR._;return C.lessonSay(C.P().next.les,C.P())});
 let s=await sent();const atCheck=await p.evaluate(()=>window.__atCheck||[]);
-T("while the lesson is still being checked, its sentences are already being made",atCheck.length>=20&&atCheck.includes("Tu viens d'où?")&&atCheck.some(t=>t.includes("Zoé")),atCheck.length+" sentences asked for before the check was over");
-const sp=[...new Set(backs(s).map(m=>m.speed))];T("they are made at the speed they will be spoken at (the new language 0.82 for a beginner, the learner's own at a natural pace), with the tutor's voice",sp.length===2&&backs(s).every(m=>m.voice==="F3"&&m.speed===(m.lang==="de"?1:.82)),JSON.stringify(sp));
-const fr=backs(s).filter(m=>m.lang==="fr").flatMap(m=>m.items.map(i=>i.text)),ix=t=>fr.indexOf(t),o=[ix("Tu viens d'où?"),ix(L.vocab[0].t),ix(L.grammar.examples[0].t),fr.findIndex(t=>t.includes("Zoé"))];
+T("while the lesson is still being checked, its sentences are already being made",atCheck.length>=20&&atCheck.includes("Tu viens d'où ?")&&atCheck.some(t=>t.includes("Zoé")),atCheck.length+" sentences asked for before the check was over");
+const sp=[...new Set(backs(s).map(m=>m.speed))];T("they are made at the speed they will be spoken at (0.82 for a slow A1 voice), with the tutor's voice",sp.length===1&&sp[0]===.82&&backs(s).every(m=>m.voice==="F3"),JSON.stringify(sp));
+const fr=backs(s).filter(m=>m.lang==="fr").flatMap(m=>m.items.map(i=>i.text)),ix=t=>fr.indexOf(t),o=[ix("Tu viens d'où ?"),ix(L.vocab[0].t),ix(L.grammar.examples[0].t),fr.findIndex(t=>t.includes("Zoé"))];
 T("in the order of the lesson: dialogue, words, grammar … the role-play last",o[0]>=0&&o[0]<o[1]&&o[1]<o[2]&&o[2]<o[3],JSON.stringify(o));
 const want=[...new Set(say.flatMap(x=>x[1].split(/(?<=[.!?…])\s+/)))].length;const n1=await settle();
 T("every text of the lesson is made (dialogue, words and examples, grammar, solutions, the tutor's own lines)",n1>=say.length*.9&&texts(await sent()).includes(L.vocab[2].ex)&&texts(await sent()).some(t=>/Sparziel|Ziel|Hör|Wörter/.test(t)),`${n1} made for ${say.length} texts`);
@@ -43,15 +43,15 @@ T("an unforeseen sentence is computed at once, at the same speed",ns.length===1&
 await p.evaluate(()=>{window.__sent.length=0});await p.evaluate(()=>window.TUTOR._.say("Ça, c'est une phrase nouvelle.","fr",{sub:false}));T("and not a second time",synths(await sent()).length===0);
 // ---- the step the learner is in comes first
 await p.evaluate(()=>{const C=window.TUTOR._;C.P().slow=false;window.__sent.length=0;window.__made.length=0;C.warmLesson(C.P().next.les,C.P(),{step:"practice"})});await p.waitForTimeout(500);s=await sent();
-const pr=f=>{const m=backs(s).find(m=>m.items.some(i=>f(i.text)));return m?m.prio:-1},late=pr(t=>t.includes("Zoé")),early=pr(t=>t==="Enchanté!");
-T("at the other speed everything is made again (0.92), the current step and what follows first",backs(s).length>0&&backs(s).filter(m=>m.lang==="fr").every(m=>m.speed===.92)&&late>early&&early>0,JSON.stringify({"role-play (still to come)":late,"dialogue (already heard)":early}));
+const pr=f=>{const m=backs(s).find(m=>m.items.some(i=>f(i.text)));return m?m.prio:-1},late=pr(t=>t.includes("Zoé")),early=pr(t=>t==="Enchanté !");
+T("at the other speed everything is made again (0.92), the current step and what follows first",backs(s).length>0&&backs(s).every(m=>m.speed===.92)&&late>early&&early>0,JSON.stringify({"role-play (still to come)":late,"dialogue (already heard)":early}));
 await settle();
 // ---- muted: nothing is made
 const mu=await p.evaluate(()=>{const C=window.TUTOR._;C.P().mute=true;window.__sent.length=0;const n=C.warmLesson(C.P().next.les,C.P());C.P().mute=false;C.P().slow=true;C.keep();return n});await p.waitForTimeout(300);
 T("with the sound off nothing is made",mu===0&&(await sent()).length===0);
 // ---- kept on the device: after the app was closed, nothing is made again
 await p.waitForTimeout(600);await open();await p.waitForTimeout(1200);s=await sent();
-T("after closing and opening the app the lesson's sentences are not made again",texts(s).filter(t=>say.some(x=>x[1].replace(/[\s\u00a0]+([?!])/g,"$1").includes(t))).length===0,texts(s).length+" asked for again: "+texts(s).slice(0,3).join(" | "));
+T("after closing and opening the app the lesson's sentences are not made again",texts(s).filter(t=>say.some(x=>x[1].includes(t))).length===0,texts(s).length+" asked for again: "+texts(s).slice(0,3).join(" | "));
 await p.evaluate(()=>{window.__sent.length=0});await p.locator("#tuStart").click();await p.waitForSelector("#tuGo");await p.waitForTimeout(600);
 const d2=await p.evaluate(async say=>{const C=window.TUTOR._,r=[];for(const x of say.slice(0,14))r.push(await Promise.race([C.say(x[1],x[2],{sub:false}),new Promise(z=>setTimeout(()=>z("slow"),4000))]));return[...new Set(r)]},say);
 T("and they are spoken from the device's store",synths(await sent()).length===0&&d2.join()==="ok",synths(await sent()).length+" computed; "+d2);

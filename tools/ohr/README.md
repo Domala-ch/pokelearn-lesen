@@ -17,11 +17,8 @@ sie entstanden sind, und müssen beim Wiederverwenden angepasst werden.
 * `sjudge2.js` – wie `sjudge.js`, dazu die Übereinstimmung von Farbe und Text des Erkenners (grün, obwohl nicht geschrieben / rot, obwohl
   geschrieben), ausgelassene und eingefügte Wörter · `dbg2.js` – der Verlauf einer einzelnen Aufnahme Schritt für Schritt
 * `judge.js`, `evk.js` – Vergleich ohne Zeitverlauf, auch für offene Erkenner (Kroko, Whisper)
-* `second.py` – zweite Meinung an jedem Stopp (Python) · `sjudge4.js` – wie `sjudge3.js`, dazu `ear2.js` der App im Browser (E2=1),
-  mit dem Ton der Aufnahme und 0.22 s Antwortzeit · `make_ear2.py` – baut `ohr/ear2.onnx`
 
 **Tests im Browser**
-* `ear2_unit.js` – wann die zweite Meinung gefragt wird und was Ja, Nein, zu spät und «nicht geladen» bewirken
 * `e2e1.js` – die App in Chromium, eine Aufnahme als Mikrofon (`--use-file-for-fake-audio-capture`); `mk_retry.py` baut Aufnahmen
   mit eingefügten falschen Wörtern (ein Fehlversuch / drei Fehlversuche)
 * `cmp_unit.js` – der Vergleich gehört ↔ geschrieben als Wortströme mit eigener Uhr (ohne Ton): genaue Beurteilung, nicht Gehörtes,

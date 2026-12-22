@@ -7,7 +7,6 @@ Beim lauten Lesen hört die App mit einem eigenen Erkenner zu, der **den Text ke
 | `vosk.js` | [vosk-browser](https://github.com/ccoreilly/vosk-browser) 0.0.8 – Vosk/Kaldi als WebAssembly, läuft in einem Web Worker | Apache-2.0 |
 | `de-model.tar.gz` | deutsches Akustikmodell [vosk-model-small-de-0.15](https://alphacephei.com/vosk/models) (Alpha Cephei). Ohne das eingebaute Sprachmodell (`Gr.fst` ist leer, die Wortliste liegt als `graph/words.txt` bei), weil die App für jeden Text eine eigene Grammatik baut | Apache-2.0, siehe `LICENSE-vosk-model.txt` |
 | `de-lex.txt` | die Wörter, die das Modell kennt, nach Häufigkeit sortiert (erste Zeile: Anzahl häufiger Wörter). Häufigkeiten nach [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) | CC BY-SA 4.0 |
-| `ear2.js`, `ear2.onnx`, `ear2-pieces.json` | die zweite Meinung (siehe unten): [Citrinet 512 Deutsch](https://huggingface.co/neongeckocom/stt_de_citrinet_512_gamma_0_25) von NeonGecko, mit NVIDIA NeMo trainiert; Gewichte als int8 (`tools/ohr/make_ear2.py`), 38 MB | BSD-3-Clause |
 
 ## So arbeitet es
 
@@ -19,14 +18,6 @@ Beim lauten Lesen hört die App mit einem eigenen Erkenner zu, der **den Text ke
    (aus der gemessenen Stimmhöhe), damit sie den Erwachsenenstimmen gleichen, mit denen das Modell gelernt hat.
 3. **Sofort beurteilen.** Etwa 0.2 s nach einem Wort steht es beim Erkenner; richtige Wörter werden sofort grün,
    ein falsches wird rot, sobald es eine Viertelsekunde stehen geblieben ist.
-4. **Zweite Meinung vor dem Anhalten** (seit 22. Dezember 2026). Das schnelle Ohr verwechselt fast gleich klingende Wörter
-   (führen/fühlen, Erde/Erbe, wird/werd). Bevor der Text anhält oder ein Versuch zählt, hört ein stärkerer Erkenner die letzten zwei
-   Sekunden nochmals und vergleicht, ob das Wort des Textes oder das geschriebene besser passt. Nur wenn er das Wort des Textes klar
-   hört, wird weitergelesen. Er hilft nur: noch nicht geladen, zu langsam oder abgeschaltet → alles läuft wie vorher.
-   Gemessen (falsche Stopps je 100 richtig gelesene Wörter, ohne → mit): ruhiger Raum 0.65 → 0.33, Rauschen 0.70 → 0.35, hohe
-   kindähnliche Stimmen 1.05 → 0.48; mit 24 anderen Sprechern, an denen nichts eingestellt wurde: 0.61 → 0.28 und 1.21 → 0.54.
-   Erkannte Verleser: Grammatikwörter 70 → 70 %, ähnliche Wörter 74 → 73 %, ganz andere Wörter 97 → 95 %, ausgelassene Wörter
-   96 → 93 %. Ein Stopp kommt im Mittel 0.27 s später.
 
 ## Der Vergleich: gehört ↔ geschrieben
 

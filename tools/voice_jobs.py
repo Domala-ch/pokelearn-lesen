@@ -6,7 +6,7 @@ dictation pieces, plus the chosen voice) in a public gist file
 with audio/v/index.json and writes the open jobs to jobs.json.
 Output for GitHub Actions: todo=<number of open jobs>.
 """
-import json, os, re, sys, urllib.request
+import json, os, sys, urllib.request
 
 OWNER = os.environ.get("PL_OWNER") or os.environ.get("GITHUB_REPOSITORY_OWNER", "Domala-ch")
 FILE = "pokelearn-voice-jobs.json"
@@ -29,7 +29,7 @@ def find_jobs():
     # once found, the gist is read through its «latest raw» address (no API rate limit while polling)
     if os.path.exists(CACHE):
         try:
-            return json.loads(get(open(CACHE).read().strip() + "?t=" + str(int(__import__("time").time() // 20))))
+            return json.loads(get(open(CACHE).read().strip() + "?t=" + str(int(__import__("time").time() // 60))))
         except Exception:
             os.remove(CACHE)
     for page in range(1, 6):
@@ -89,26 +89,11 @@ def main():
     for w in (data or {}).get("words", []) + bankw:
         if w.get("lang") in ("de", "fr", "en") and w.get("v") in ("f", "m") and w.get("k") not in have and w.get("k") not in wseen:
             wseen.add(w["k"]); words.append(w)
-    # the language course: stretches in one language each (tutor/src/02-core.js, sayJobs). Every device of the family has its own list;
-    # the newest first, then the tutor's fixed lines in all languages. Recordings lie on the branch «stimme» (SAYDIR/t/index.json).
-    says, sseen = [], set()
-    sidx = os.path.join(os.environ.get("SAYDIR", "../stimme"), "t", "index.json")
-    done = json.load(open(sidx)).get("k", {}) if os.path.exists(sidx) else {}
-    lists = sorted(((data or {}).get("says") or {}).values(), key=lambda d: -(d.get("at") or 0))
-    banks = json.load(open("audio/v/bank-says.json")).get("items", []) if os.path.exists("audio/v/bank-says.json") else []
-    want = [x for d in lists for x in (d.get("items") or [])][:2000]
-    for x in want + banks:
-        k, t = str(x.get("k", "")), str(x.get("t", "")).strip()
-        if not re.fullmatch(r"(de|fr|en|pt)-[fm]-[a-z0-9]{3,14}", k) or not t or len(t) > 260 or k in sseen:
-            continue
-        sseen.add(k)
-        if k not in done:
-            says.append({"k": k, "lang": k[:2], "v": k[3], "t": t})
-    json.dump({"punct": punct, "jobs": todo, "words": words, "says": says, "saywant": [x.get("k") for x in want + banks]}, open("jobs.json", "w"), ensure_ascii=False)
-    print(f"{len(todo)} dictation(s) and {len(words)} word(s) and {len(says)} sentence(s) of the language course to record", [key(j) for j in todo][:10])
+    json.dump({"punct": punct, "jobs": todo, "words": words}, open("jobs.json", "w"), ensure_ascii=False)
+    print(f"{len(todo)} dictation(s) and {len(words)} word(s) to record", [key(j) for j in todo][:10])
     if out:
         with open(out, "a") as f:
-            f.write(f"todo={len(todo) + len(words) + len(says)}\n")
+            f.write(f"todo={len(todo) + len(words)}\n")
 
 
 if __name__ == "__main__":
