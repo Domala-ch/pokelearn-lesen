@@ -1,0 +1,21 @@
+// Reading with Safari's rule for the microphone: refused while the sound session is «playback», and ended when it is set to that.
+// The ear must get the microphone, keep it while the app says a word, go on reading afterwards, and give the session back at the end.
+//   node tools/qa/read_mic.js <base url> <recording.wav> "<its text>"
+const {chromium}=require("playwright");
+(async()=>{const base=process.argv[2]||"http://localhost:8770",WAV=process.argv[3],TEXT=process.argv[4];let pass=0,fail=0;const T=(n,ok,x)=>{ok?pass++:fail++;console.log((ok?"PASS":"FAIL")+" "+n+(x?" – "+x:""))};
+const b=await chromium.launch({args:["--disable-dev-shm-usage","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream","--use-file-for-fake-audio-capture="+WAV+"%noloop","--autoplay-policy=no-user-gesture-required"]});
+const ctx=await b.newContext({viewport:{width:390,height:844},permissions:["microphone"]});
+await ctx.addInitScript(()=>{localStorage.setItem("pl-family-asked","1");localStorage.setItem("lernquest.v1",JSON.stringify({name:"Nico",grade:6,gradeSet:true,region:"ost",deck:[],wishes:[],progress:{},cards:{},history:{},coins:10,pin:"1234"}));
+ let ty="auto",live=[];window.__m={refused:0,cut:0,ty:[]};Object.defineProperty(navigator,"audioSession",{configurable:true,value:{get type(){return ty},set type(v){if(v!==ty)__m.ty.push(v);ty=v;if(v!=="auto"&&v!=="play-and-record"){live.forEach(t=>{if(t.readyState==="live"){__m.cut++;t.stop();t.dispatchEvent(new Event("ended"))}});live=[]}}}});
+ const g=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async c=>{if(ty!=="auto"&&ty!=="play-and-record"){__m.refused++;throw new DOMException("AudioSession category is not compatible with audio capture.","InvalidStateError")}const s=await g(c);live.push(...s.getTracks());return s}});
+const p=await ctx.newPage();p.on("pageerror",e=>{console.log("PAGEERR",e.message);fail++});await p.route("**/version.txt*",r=>r.abort());await p.goto(base+"/index.html");await p.waitForFunction("typeof stateReady!=='undefined'&&stateReady");
+await p.evaluate(()=>OHR.load());await p.evaluate(t=>{showView("lesen");lsStart({id:"rm",level:"mittel",title:"Test",text:t,lang:"de",q:[["?",["a","b","c"]]]})},TEXT);await p.waitForTimeout(300);await p.click("button[data-la=mic]");await p.waitForTimeout(9000);
+let s=await p.evaluate(()=>({m:__m,eng:LS.eng,ear:!!LS.ohr,pos:LS.pos,ty:navigator.audioSession.type,n:LS.ohr?LS.ohr.chunks:0}));T("the ear gets the microphone",s.ear&&s.eng==="ohr"&&s.m.refused===0,JSON.stringify(s));T("words are being followed",s.pos>0,s.pos+" words");
+// the app says a word, as after three wrong tries
+await p.evaluate(()=>{window.__said=0;const f=recPlay;recPlay=(...a)=>{window.__said++;return f(...a)};lsSayWord(Math.max(0,LS.pos))});await p.waitForTimeout(5000);
+s=await p.evaluate(()=>({m:__m,ear:!!LS.ohr,mute:LS.ohr&&LS.ohr.mute,tap:LS.srNeedTap,pos:LS.pos,n:LS.ohr?LS.ohr.chunks:0,ty:navigator.audioSession.type}));const n1=s.n;T("the microphone stays while the app says a word",s.ear&&!s.mute&&!s.tap&&s.m.cut===0&&s.ty==="play-and-record",JSON.stringify(s));
+await p.waitForTimeout(3000);const s2=await p.evaluate(()=>({n:LS.ohr?LS.ohr.chunks:0,pos:LS.pos,heard:(document.getElementById("lsDict")||{}).value}));T("it goes on listening afterwards",s2.n>n1||s2.pos>s.pos,JSON.stringify(s2).slice(0,200));
+await p.evaluate(()=>{const e=document.querySelector("button[data-la=micExit]");if(e)e.click();else lsStop()});await p.waitForTimeout(500);s=await p.evaluate(()=>({ty:navigator.audioSession.type,k:MICSES,live:__m.cut}));T("afterwards the loud voice is back and the microphone is off",s.ty==="playback"&&s.k===0&&s.live===0,JSON.stringify(s));
+// a second reading in the same visit
+await p.evaluate(t=>{lsStart({id:"rm2",level:"mittel",title:"Test",text:t,lang:"de",q:[["?",["a","b","c"]]]})},TEXT);await p.waitForTimeout(300);await p.click("button[data-la=mic]");await p.waitForTimeout(2500);s=await p.evaluate(()=>({m:__m,ear:!!LS.ohr,k:MICSES}));T("a second reading gets it too",s.ear&&s.m.refused===0&&s.k===1,JSON.stringify(s));
+console.log(`\n${pass} passed, ${fail} failed`);await b.close();process.exit(fail?1:0)})();

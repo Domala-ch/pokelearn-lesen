@@ -712,7 +712,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261223-0848";
+const APPV="20261223-0858";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -3915,13 +3915,19 @@ function ohrPitch(O,x){const P=O.pit||(O.pit={dec:Math.max(1,Math.round(O.fs/800
  if(P.fresh&&P.nv>=60&&!(P.nv%30)){P.fresh=false;const s=[...P.f0].sort((a,b)=>a-b),m=s[s.length>>1];O.f0=m;return m}return 0}   // about two seconds of voiced sound before the first estimate
 const ohrAlpha=f0=>!f0||f0<=185?1:f0>=300?1.2:1+(f0-185)/115*.2;
 // --- start listening (called from the tap on the microphone)
-async function ohrStart(L){const AC=window.AudioContext||window.webkitAudioContext;let ctx;try{ctx=new AC({latencyHint:"interactive"})}catch(e){try{ctx=new AC()}catch(e2){return false}}
+// which recogniser listened to the last reading (shown in Eltern › Spracherkennung prüfen)
+const ohrLast=x=>{try{if(x)localStorage.setItem("pl-read-by",x);else return localStorage.getItem("pl-read-by")||"-"}catch(e){return "-"}};
+async function ohrStart(L){const AC=window.AudioContext||window.webkitAudioContext;let ctx;acType("play-and-record");try{ctx=new AC({latencyHint:"interactive"})}catch(e){try{ctx=new AC()}catch(e2){acPlayback();return false}}
  try{ctx.resume()}catch(e){}
  ohrGuard.arm();
  const O=L.ohr={ctx,fs:ctx.sampleRate,fin:[],part:[],mute:false,out:[],outN:0,sent:[],lag:0,late:0,dead:false,chunks:0,peak:0,lvl:0,tLvl:0,t0:performance.now()};
- try{O.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
- catch(e){ohrStop(L);return false}
+ // iPhone: the microphone is only given, and only stays, while the sound session is not «playback» – also when the app says a word (see MICSES)
+ O.ses=true;MICSES++;
+ const ask=()=>navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+ try{O.stream=await ask().catch(e=>{if(!e||e.name!=="InvalidStateError")throw e;acType("auto");return ask()})}
+ catch(e){ohrLast("phone "+(e&&e.name||""));ohrStop(L);return false}
  if(LS!==L||L.phase!=="reading"||L.ohr!==O){ohrStop(L,O);return true}
+ try{if(ctx.state!=="running"){const r=ctx.resume();if(r&&r.catch)r.catch(()=>{})}}catch(e){}
  try{O.stream.getAudioTracks().forEach(t=>{t.onended=()=>{if(LS===L&&L.ohr===O&&L.phase==="reading"){ohrStop(L);L.srLive=false;L.srNeedTap=true;lsMicUI()}}})}catch(e){}
  try{const g=O.g=ohrGrammar(OHR.lex,L.expN);LSOOV=new Set(g.oov.map(i=>L.expN[i]));LSALIAS=g.alias;L._subKey=null;
   ohrNewRec(L,O);
@@ -3935,7 +3941,7 @@ async function ohrStart(L){const AC=window.AudioContext||window.webkitAudioConte
   if(!ok){const node=O.node=ctx.createScriptProcessor(2048,1,1);node.onaudioprocess=e=>ohrFeed(L,O,new Float32Array(e.inputBuffer.getChannelData(0)));src.connect(node);node.connect(sink)}
  }catch(e){console.error("ohr",e);ohrStop(L);return false}
  if(LS!==L||L.phase!=="reading"||L.ohr!==O){ohrStop(L,O);return true}
- L.eng="ohr";L.srLive=true;L.srNeedTap=false;lsMicUI();lrecBegin(L);try{localStorage.setItem("pl-ear2-run","1")}catch(e){}if(HEAR.ready("de"))HEAR.arm();setTimeout(()=>{if(LS===L&&L.ohr===O)E2.load()},2500);if(L.recd)lrecEv(L,{e:"ohr",a:+O.rs.alpha.toFixed(3),who:S.lsWho||"kind"});
+ ohrLast("ear");L.eng="ohr";L.srLive=true;L.srNeedTap=false;lsMicUI();lrecBegin(L);try{localStorage.setItem("pl-ear2-run","1")}catch(e){}if(HEAR.ready("de"))HEAR.arm();setTimeout(()=>{if(LS===L&&L.ohr===O)E2.load()},2500);if(L.recd)lrecEv(L,{e:"ohr",a:+O.rs.alpha.toFixed(3),who:S.lsWho||"kind"});
  O.wd=setInterval(()=>{if(LS!==L||L.ohr!==O||L.phase!=="reading"){clearInterval(O.wd);return}const t=performance.now()-O.t0;
   if(O.sent.length>30&&t>8000&&ohrRevive(L,O))return;                                                                    // it has stopped answering: start it afresh
   if((t>6000&&!O.chunks)||(O.sent.length>30&&t>8000)){clearInterval(O.wd);ohrGiveWay(L,O);return}                        // no sound reaches the ear, or it cannot be woken
@@ -3949,7 +3955,7 @@ async function ohrStart(L){const AC=window.AudioContext||window.webkitAudioConte
 // keeps listening; the words read so far stay. Only when that happens again and again in one reading is the device too slow for it.
 function ohrRevive(L,O){const now=performance.now();if(O.dead||(O.revN||0)>=3)return false;O.revN=(O.revN||0)+1;O.revT=now;O.late=0;
  const keep=O.fin.concat(O.part);try{ohrNewRec(L,O)}catch(e){return false}O.fin=keep;L.srFin=O.fin;L.srFinN=keep.length;return true}
-function ohrGiveWay(L,O){if(L.recd)lrecEv(L,{e:"geraet"});O.dead=true;OHR.slow=true;ohrStop(L);if(LS===L&&L.phase==="reading"){L.srLive=false;L.eng="";toast("Das PokeLearn-Ohr kommt auf diesem Gerät nicht nach – jetzt hört die Erkennung des Geräts zu.");lsStartSR();lsMicUI()}}
+function ohrGiveWay(L,O){ohrLast("phone slow");if(L.recd)lrecEv(L,{e:"geraet"});O.dead=true;OHR.slow=true;ohrStop(L);if(LS===L&&L.phase==="reading"){L.srLive=false;L.eng="";toast("Das PokeLearn-Ohr kommt auf diesem Gerät nicht nach – jetzt hört die Erkennung des Geräts zu.");lsStartSR();lsMicUI()}}
 function ohrNewRec(L,O){if(O.rec){try{O.rec.remove()}catch(e){}}O.fin=[];O.part=[];O.sent=[];O.out=[];O.outN=0;
  const rec=O.rec=new OHR.model.KaldiRecognizer(16000,JSON.stringify(ohrPhrases(OHR.lex,O.g,ohrOpts())));
  const got=()=>{const t=O.sent.shift();if(t){O.lag=performance.now()-t;
@@ -4001,7 +4007,7 @@ let MICX=null;async function micOpen(on){const AC=window.AudioContext||window.we
  try{await go}catch(e){M.stop();throw e}return M}
 // Parents' area: is the listening good on this device? Speak a sentence, see what was written, how fast, and whether the ears are on.
 const hearCard=()=>!STANDALONE||!OHRBASE?"":`<div class="card" style="display:grid;gap:10px"><p class="eyebrow">Spracherkennung prüfen</p><p class="muted" style="font-size:13px;margin:0">Sprich einen Satz und schau, was die App versteht. Der Ton bleibt auf dem Gerät. Beim ersten Mal werden pro Sprache etwa 75 MB geladen.</p><div class="row"><select id="hcL" aria-label="Sprache" style="flex:1;min-width:140px"><option value="de">Deutsch</option><option value="pt">Portugiesisch</option><option value="fr">Französisch</option><option value="en">Englisch</option></select><button class="btn teal" id="hcGo">Sprechen</button></div><p id="hcT" style="margin:0;font-size:18px;min-height:1.4em" aria-live="polite"></p><p class="muted" id="hcS" style="margin:0;font-size:12px" data-nt></p></div>`;
-const hearInfo=()=>`v${APPV} | ear ${OHR.blocked?"blocked":OHR.st}${OHR.err?" "+OHR.err:""}${OHR.slow?" slow":""} | hear ${HEAR.blocked()?"blocked":HEAR.st}${HEAR.lang?" "+HEAR.lang:""}${HEAR.err?" "+String(HEAR.err).slice(0,60):""} | 2nd ${E2.off?"slow":E2.allowed()?"on":"off"}`;
+const hearInfo=()=>`v${APPV} | ear ${OHR.blocked?"blocked":OHR.st}${OHR.err?" "+OHR.err:""}${OHR.slow?" slow":""} | hear ${HEAR.blocked()?"blocked":HEAR.st}${HEAR.lang?" "+HEAR.lang:""}${HEAR.err?" "+String(HEAR.err).slice(0,60):""} | 2nd ${E2.off?"slow":E2.allowed()?"on":"off"} | last read: ${ohrLast()}`;
 let hcRun=null;async function hearCheck(){const b=document.getElementById("hcGo"),T=document.getElementById("hcT"),I=document.getElementById("hcS"),l=document.getElementById("hcL").value;if(hcRun)return hcRun();
  let stop=false,M=null,n=0;const B=[],here=()=>document.body.contains(T);hcRun=()=>{stop=true};b.textContent="Fertig";T.textContent="…";I.textContent=hearInfo();
  const end=(t,x)=>{hcRun=null;try{M&&M.stop()}catch(e){}if(!here())return;b.textContent="Sprechen";T.textContent=t;I.textContent=(x?x+" | ":"")+hearInfo()};
@@ -4062,7 +4068,7 @@ function ohrStop(L,O){O=O||(L&&L.ohr);if(!O)return;if(L&&L.ohr===O)L.ohr=null;if
  if(L&&L.recd)lrecEv(L,{e:"aus",f0:O.f0?Math.round(O.f0):0});
  try{O.node&&(O.node.port?(O.node.port.onmessage=null):(O.node.onaudioprocess=null))}catch(e){}
  try{O.src&&O.src.disconnect()}catch(e){}try{O.node&&O.node.disconnect()}catch(e){}
- try{O.stream&&O.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{O.rec&&O.rec.remove()}catch(e){}O.rec=null;clearInterval(O.wd);try{O.ctx&&O.ctx.close()}catch(e){}document.documentElement.style.removeProperty("--miclvl")}
+ try{O.stream&&O.stream.getTracks().forEach(t=>t.stop())}catch(e){}if(O.ses){O.ses=false;MICSES=Math.max(0,MICSES-1);acPlayback()}try{O.rec&&O.rec.remove()}catch(e){}O.rec=null;clearInterval(O.wd);try{O.ctx&&O.ctx.close()}catch(e){}document.documentElement.style.removeProperty("--miclvl")}
 // status line on the reading start card
 function lsEngineUI(){const el=document.getElementById("lsEngSt");if(!el)return;if(!OHRBASE){el.textContent="";return}
  if(S.lsEngine==="dev"){el.textContent="Die Spracherkennung von Apple bzw. Google schreibt mit, was sie hört; der Ton geht dafür an deren Dienst.";return}
