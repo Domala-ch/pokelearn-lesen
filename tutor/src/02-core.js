@@ -343,7 +343,7 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
   if(e>Math.max(floor*3,peak*.06,.0012)){run++;if(run>=2)voice=n-(y.length-m)}else run=0}};
  state("wait");faceState("listening");const loading=HEAR.load(lang);
  const bye=r=>{if(REC===me)REC=null;try{M&&M.stop()}catch(e){}faceState("idle");return r};
- try{M=await micOpen(y=>{B.push(y);n+=y.length;ear(y)})}catch(e){const nm=e&&e.name;return bye({text:"",err:nm==="NotAllowedError"||nm==="SecurityError"?"denied":"nomic"})}
+ try{M=await micOpen(y=>{B.push(y);n+=y.length;ear(y)})}catch(e){const nm=e&&e.name;const no=nm==="NotAllowedError"||nm==="SecurityError";try{console.warn("mic",nm,e&&e.message)}catch(x){}bye();TU.micErr=String(nm||e&&e.message||"?");if(!no&&!stop&&SRC&&!srBlocked)return srListen(o);return {text:"",err:no?"denied":"nomic"}}
  if(!HEAR.ready(lang)){state("load");let ok=null;loading.then(r=>{ok=r},()=>{ok=false});while(ok===null&&!stop){state("load");await sleep(200)}if(!ok){bye();return stop?{text:"",err:""}:SRC&&!srBlocked?srListen(o):{text:"",err:"nomic"}}}
  if(!stop)state("on");
  const pcm=()=>{const a=new Float32Array(n-off);let at=0,pos=0;for(const b of B){const from=Math.max(0,off-pos);if(from<b.length){a.set(from?b.subarray(from):b,at);at+=b.length-from}pos+=b.length}return a};

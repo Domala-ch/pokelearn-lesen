@@ -712,7 +712,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261222-2319";
+const APPV="20261223-0848";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -2880,9 +2880,12 @@ function livePrefetch(s){if(!s||!LIVE.wanted(s.text.lang)||dkRecFor(s.text))retu
  s.chunks.forEach(ch=>{LIVE.warm([joinPlain(ch)],lang,tp.rate,1);LIVE.warm([S.dkPunct===false?joinPlain(ch):spokenChunk(ch,lang,true)],lang,tp.rate,1)})}
 // ---- Audio: one shared AudioContext, decoding of recordings ----
 let AC=null;const RECBUF={};
-function acGet(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}try{AC=new C()}catch(e){return null}}return AC}
+// iPhone: «playback» lets the voice be heard with the silent switch on, but in that mode Safari refuses the microphone, and setting it
+// ends a microphone that is running. The microphone of the language course (micOpen) therefore holds the session as long as it listens.
+let MICSES=0;const acType=t=>{try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}},acPlayback=()=>{if(!MICSES)acType("playback")};
+function acGet(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;acPlayback();try{AC=new C()}catch(e){return null}}return AC}
 let acKeep=null;
-function acUnlock(){pelUnlock();const c=acGet();if(!c)return;try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}try{if(c.state!=="running")c.resume().catch(()=>{})}catch(e){}try{const b=c.createBuffer(1,1,22050),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0)}catch(e){}
+function acUnlock(){pelUnlock();const c=acGet();if(!c)return;acPlayback();try{if(c.state!=="running")c.resume().catch(()=>{})}catch(e){}try{const b=c.createBuffer(1,1,22050),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0)}catch(e){}
  // iPhone/iPad suspend an idle audio context – a silent loop keeps it awake while the voice is still being computed
  try{if(!acKeep){const b=c.createBuffer(1,c.sampleRate,c.sampleRate),s=c.createBufferSource(),g=c.createGain();g.gain.value=0;s.buffer=b;s.loop=true;s.connect(g);g.connect(c.destination);s.start(0);acKeep=s}}catch(e){}}
 function recLoad(file){if(RECBUF[file])return RECBUF[file];const c=acGet();if(!c)return Promise.reject(new Error("noaudio"));
@@ -3359,7 +3362,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="12";
+const TUV="13";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Einen Moment …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Der Sprachkurs konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachen lernen».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}
@@ -3968,14 +3971,14 @@ const HEAR={w:null,lang:"",st:"off",p:null,cb:new Map(),n:0,pct:0,err:"",note:nu
  arm(){const g=this.guard();g.on=1;g.t=Date.now();try{localStorage.setItem(this.key,JSON.stringify(g))}catch(e){}},
  calm(ok){const g=this.guard();if(!g.on&&!ok)return;g.on=0;if(ok)g.n=0;try{localStorage.setItem(this.key,JSON.stringify(g))}catch(e){}},
  blocked(){if(this._b===undefined){const g=this.guard();if(g.on){g.on=0;g.n=(g.n||0)+1;g.t=Date.now();try{localStorage.setItem(this.key,JSON.stringify(g))}catch(e){}}this._b=g.n>=2&&Date.now()-g.t<4*864e5}return this._b},
- can(l){try{return STANDALONE&&!!OHRBASE&&S.hear!==false&&["de","fr","pt","en"].includes(l||"de")&&typeof Worker==="function"&&typeof WebAssembly==="object"&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!!(window.AudioContext||window.webkitAudioContext)&&!this.blocked()&&this.st!=="failed"}catch(e){return false}},
+ can(l){try{return STANDALONE&&!!OHRBASE&&S.hear!==false&&["de","fr","pt","en"].includes(l||"de")&&typeof Worker==="function"&&typeof WebAssembly==="object"&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!!(window.AudioContext||window.webkitAudioContext)&&!this.blocked()&&(this.st!=="failed"||Date.now()-(this.tf||0)>20000)}catch(e){return false}},
  load(l){if(!this.can(l))return Promise.resolve(false);if(this.lang===l&&this.p)return this.p;this.lang=l;this.st="loading";this.pct=0;this.arm();
   return this.p=new Promise(res=>{let done=false;const end=ok=>{if(done)return;done=true;if(this.lang===l){this.st=ok?"ready":"failed";if(!ok)this.drop(this.err);setTimeout(()=>{if(this.lang===l&&this.st==="ready")this.calm(true)},6000)}try{if(this.note)this.note()}catch(e){}res(ok)};
    try{if(!this.w){const w=this.w=new Worker(new URL(OHRBASE+"hear.js?v="+HEARV,location.href),{type:"module"});w.onerror=e=>{this.err=String(e&&e.message||"Worker");this.drop(this.err)};
      w.onmessage=e=>{const m=e.data||{};if(m.type==="answer"){const f=this.cb.get(m.id);this.cb.delete(m.id);if(f)f(m)}else if(m.lang!==this.lang)return;else if(m.type==="progress"){this.pct=Math.round(100*m.got/(m.all||75e6));try{if(this.note)this.note()}catch(x){}}else if(m.type==="ready")this.end&&this.end(true);else if(m.type==="error"){this.err=m.message;this.end&&this.end(false)}}}
     this.end=end;this.w.postMessage({type:"load",lang:l})}catch(e){this.err=String(e);end(false)}})},
  ready(l){return this.st==="ready"&&(!l||this.lang===l)},
- drop(why){this.st="failed";if(why)this.err=why;this.calm();const e=this.end;this.end=null;try{this.w&&this.w.terminate()}catch(x){}this.w=null;this.p=null;this.cb.forEach(f=>f({err:"off"}));this.cb.clear();if(e)e(false)},
+ drop(why){this.st="failed";this.tf=Date.now();if(why)this.err=why;this.calm();const e=this.end;this.end=null;try{this.w&&this.w.terminate()}catch(x){}this.w=null;this.p=null;this.cb.forEach(f=>f({err:"off"}));this.cb.clear();if(e)e(false)},
  // memory back when it is not needed; the next use loads it again from the device (two seconds)
  free(){if(this.st!=="ready"||this.cb.size)return;try{this.w&&this.w.terminate()}catch(x){}this.w=null;this.p=null;this.st="off";this.lang=""},
  send(m,tr){return new Promise(res=>{if(!this.w)return res({err:"off"});const id=++this.n;this.cb.set(id,res);this.w.postMessage(Object.assign({id,lang:this.lang},m),tr||[])})},
@@ -3985,10 +3988,11 @@ addEventListener("pagehide",()=>HEAR.calm());document.addEventListener("visibili
 // so «Ich höre zu» is only shown when nothing gets lost any more.
 // In a conversation the microphone also opens without a tap (after the tutor has spoken). Phones start a new sound context only right after a
 // tap, but one that has already run may go on: the last one is kept for that.
-let MICX=null;async function micOpen(on){const AC=window.AudioContext||window.webkitAudioContext,ua=navigator.userActivation,tap=!ua||ua.isActive;let ctx=!tap&&MICX&&MICX.state!=="closed"?MICX:null;if(ctx)MICX=null;else try{ctx=new AC({latencyHint:"interactive"})}catch(e){ctx=new AC()}const wake=()=>{if(ctx.state!=="running")try{const r=ctx.resume();if(r&&r.catch)r.catch(()=>{})}catch(e){}};wake();
+let MICX=null;async function micOpen(on){const AC=window.AudioContext||window.webkitAudioContext,ua=navigator.userActivation,tap=!ua||ua.isActive;let ctx=!tap&&MICX&&MICX.state!=="closed"?MICX:null;if(ctx)MICX=null;else try{ctx=new AC({latencyHint:"interactive"})}catch(e){ctx=new AC()}const wake=()=>{if(ctx.state!=="running")try{const r=ctx.resume();if(r&&r.catch)r.catch(()=>{})}catch(e){}};wake();MICSES++;acType("play-and-record");
  const M={ctx,dead:false,stop(){if(M.dead)return;M.dead=true;try{M.node&&(M.node.port?(M.node.port.onmessage=null):(M.node.onaudioprocess=null))}catch(e){}try{M.src&&M.src.disconnect()}catch(e){}try{M.node&&M.node.disconnect()}catch(e){}try{M.stream&&M.stream.getTracks().forEach(t=>t.stop())}catch(e){}
-  try{if(MICX&&MICX!==ctx)MICX.close()}catch(e){}MICX=ctx;try{const r=ctx.suspend();if(r&&r.catch)r.catch(()=>{})}catch(e){}}};
- try{M.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){M.stop();throw e}
+  MICSES=Math.max(0,MICSES-1);acPlayback();try{if(MICX&&MICX!==ctx)MICX.close()}catch(e){}MICX=ctx;try{const r=ctx.suspend();if(r&&r.catch)r.catch(()=>{})}catch(e){}}};
+ const no=e=>e&&(e.name==="NotAllowedError"||e.name==="SecurityError"),ask=()=>navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+ try{M.stream=await ask().catch(async e=>{if(no(e))throw e;acType("auto");await new Promise(r=>setTimeout(r,250));return ask()})}catch(e){M.stop();throw e}
  wake();M.src=ctx.createMediaStreamSource(M.stream);const rs=ohrResampler(ctx.sampleRate),sink=ctx.createGain();sink.gain.value=0;sink.connect(ctx.destination);let first=null;const go=new Promise((r,j)=>{first=r;setTimeout(()=>j(new Error("no sound")),6000)});
  const feed=x=>{if(M.dead)return;const y=rs.push(x);if(!y.length)return;if(first){first();first=null}on(y)};let ok=false;
  if(ctx.audioWorklet&&window.AudioWorkletNode){try{const code='class P extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.n=0}process(i){const c=i[0]&&i[0][0];if(c){this.b.set(c,this.n);this.n+=c.length;if(this.n>=1024-128){this.port.postMessage(this.b.slice(0,this.n));this.n=0}}return true}}registerProcessor("pl-mic",P)';

@@ -344,6 +344,10 @@ const T={
   "Le micro n'est pas disponible ici. Tu peux écrire.",
   "O microfone não está disponível aqui. Podes escrever.",
   "The microphone is not available here. You can type."],
+ micAgain:["Das Mikrofon hat nicht reagiert. Tippe es noch einmal an.",
+  "Le micro n'a pas réagi. Touche-le encore une fois.",
+  "O microfone não respondeu. Toca nele outra vez.",
+  "The microphone did not respond. Tap it again."],
  micDenied:["Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen des Browsers – oder tippe.",
   "Le micro est bloqué. Autorise-le dans les réglages du navigateur – ou écris.",
   "O microfone está bloqueado. Autoriza-o nas definições do navegador – ou escreve.",
@@ -1258,7 +1262,7 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
   if(e>Math.max(floor*3,peak*.06,.0012)){run++;if(run>=2)voice=n-(y.length-m)}else run=0}};
  state("wait");faceState("listening");const loading=HEAR.load(lang);
  const bye=r=>{if(REC===me)REC=null;try{M&&M.stop()}catch(e){}faceState("idle");return r};
- try{M=await micOpen(y=>{B.push(y);n+=y.length;ear(y)})}catch(e){const nm=e&&e.name;return bye({text:"",err:nm==="NotAllowedError"||nm==="SecurityError"?"denied":"nomic"})}
+ try{M=await micOpen(y=>{B.push(y);n+=y.length;ear(y)})}catch(e){const nm=e&&e.name;const no=nm==="NotAllowedError"||nm==="SecurityError";try{console.warn("mic",nm,e&&e.message)}catch(x){}bye();TU.micErr=String(nm||e&&e.message||"?");if(!no&&!stop&&SRC&&!srBlocked)return srListen(o);return {text:"",err:no?"denied":"nomic"}}
  if(!HEAR.ready(lang)){state("load");let ok=null;loading.then(r=>{ok=r},()=>{ok=false});while(ok===null&&!stop){state("load");await sleep(200)}if(!ok){bye();return stop?{text:"",err:""}:SRC&&!srBlocked?srListen(o):{text:"",err:"nomic"}}}
  if(!stop)state("on");
  const pcm=()=>{const a=new Float32Array(n-off);let at=0,pos=0;for(const b of B){const from=Math.max(0,off-pos);if(from<b.length){a.set(from?b.subarray(from):b,at);at+=b.length-from}pos+=b.length}return a};
@@ -1892,7 +1896,7 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
     const st=$("tuSt"),mb=$("tuMic");$("tuRe").onclick=()=>{stopListen();say(x.t,p.to,{sub:false})};$("tuGo").onclick=()=>{if(tries){sum+=best;tried++}i++;one()};
     if(mb)mb.onclick=async()=>{if(busy)return stopListen();busy=true;
      const r=await listen({code:codeOf(p.to),expect:x.t,phrases:words(x.t),quietMs:1400,finalMs:500,maxMs:15000,onState:micState(mb,st),onText:s=>{st.textContent=s}});busy=false;if(!on("shadow")||!$("tuSh"))return;mb.classList.remove("on","busy");
-     if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){st.textContent=t(r.err==="denied"?"micDenied":"noMic");mb.remove();return}
+     if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){micFail(st,r);return}
      if(!r.text){st.textContent=t("tapMic");return}tries++;const A=align(x.t,r.text);best=Math.max(best,A.ratio);$("tuSh").innerHTML=marked(x.t,A.hit);
      const lvl=A.ratio>=.85?"goodPron":A.ratio>=.6?"okPron":"weakPron";st.textContent=`${lbl("heard")} ${quo(r.text)} – ${t(lvl)}`;const F=getFace();if(F)F.react(A.ratio>=.85?"praise":"nod");
      if(A.ratio>=.85||tries>=2)$("tuGo").classList.add("primary");if(A.ratio<.6&&tries<2)say(x.t,p.to,{sub:false})};
@@ -1958,6 +1962,8 @@ function freeWrite(){const p=P();TU.screen="write";$("tuRoot").dataset.screen="w
 
 /* ================= speaking with Lena ================= */
 const tidySaid=x=>typeof x==="string"?x.trim():"";
+// one failure is no reason to take the microphone away: it can be tapped again. The short word in brackets says what the device reported.
+const micFail=(st,r)=>{st.textContent=t(r.err==="denied"?"micDenied":"micAgain")+(r.err!=="denied"&&TU.micErr?" ("+TU.micErr+")":"")};
 function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.goals||[],phrases:o.phrases||[],topic:o.topic||"",max:o.max,hist:[],cope:[],turns:0,hint:"",busy:true,voice:false,fixes:[],done:false};let hearing=false;
  if(!TU.les)bar(t("freeTalk"));
  h(count(t(o.mode==="role"?"roleT":"freeTalk"))+`${o.mode==="role"?`<details class="card tu-scene"><summary><b>${esc(t("yourGoals"))}</b> <span>${esc(k.goals.join(" · "))}</span></summary><p>${esc(k.scene)}</p>${k.phrases.length?`<p class="eyebrow">${esc(t("useful"))}</p><div class="tu-phr">${k.phrases.map((x,i)=>`<button class="tu-chip" data-i="${i}" title="${esc(x.n)}"${tl()}>${esc(x.t)}</button>`).join("")}</div>`:""}</details>`:""}
@@ -1991,7 +1997,7 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
   k.looks=(k.looks||[]);k.looks.push(look(text,q,el));if(!x)return finish();k.hint=x.hint;await sleep(window.__TU_FAST?5:250);if(!mine())return;await lena(x.t,x.n);if(!mine())return;k.busy=false;if(k.turns>=S_.length)return finish();if(k.voice&&micOK())hear()}
  async function hear(){if(k.busy||k.done||!mb)return;if(hearing)return stopListen();hearing=true;
   const r=await listen({code:codeOf(p.to),phrases:[...k.phrases.flatMap(x=>words(x.t)),...words(k.hint),...(TU.les&&TU.les.L?TU.les.L.vocab.flatMap(x=>words(x.t)):[])],onState:micState(mb,st),onText:s=>{st.textContent=s},quietMs:p.kid||lvI()<=1?2000:1700,finalMs:p.kid||lvI()<=1?2000:1400,maxMs:45000});hearing=false;if(!mine()||!$("tuMsgs"))return;mb.classList.remove("on","busy");
-  if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){st.textContent=t(r.err==="denied"?"micDenied":"noMic");mb.remove();return}st.textContent="";if(r.text)turn(r.text,true);else st.textContent=t("tapMic")}
+  if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){micFail(st,r);return}st.textContent="";if(r.text)turn(r.text,true);else st.textContent=t("tapMic")}
  const send=()=>{stopListen();turn(inp.value,false)};$("tuSend").onclick=send;if(mb)mb.onclick=hear;
  $("tuHelp").onclick=()=>{if(k.busy||!k.hint)return;const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(lbl("hintIs"))} <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
  $("tuEnd").onclick=()=>finish();
