@@ -712,7 +712,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261223-0858";
+const APPV="20261224-0144";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -2058,7 +2058,7 @@ function renderWish(sel){curWish=sel||null;const v=document.getElementById("wish
     <div class="card" style="box-shadow:none;border:1.5px dashed var(--line);display:grid;gap:8px;padding:12px"><b style="font-size:15px">Nicht in der Liste? Schreib, was du dir wünschst.</b><div class="row" style="gap:8px;flex-wrap:wrap"><input id="pFree" placeholder="z. B. Glurak ex Premium-Kollektion" style="flex:2 1 200px" maxlength="80"><button class="btn teal" id="pFreeAdd">Auf meine Wunschliste</button></div><small class="muted">Claude sucht genau dieses Produkt bei Cardmarket und TCGplayer.</small></div></div>
    <div id="pPhoto" style="display:grid;gap:10px" hidden><p class="muted" style="margin:0;font-size:14px">Fotografiere eine Karte, einen Booster oder eine Box (oder lade ein Bild hoch). Claude erkennt, was es ist, findet es und setzt es mit dem günstigsten Preis auf deine Wunschliste.</p>
     <input type="file" id="cPhoto" accept="image/*"><div id="cPhotoSt" class="muted" hidden></div><div id="cPhotoRes" class="cgrid"></div></div></div>`;
-  if(S.done.length)h+=`<div class="card"><h3 style="font-size:17px;margin-bottom:8px">Schon verdient</h3><div class="list">${S.done.map(d=>`<div class="item"><div class="t">${esc(d.title)}<small>${d.date}${d.chf?" · "+cur().fmt(+d.chf):""}</small></div>${d.url?`<a class="btn small" href="${esc(d.url)}" target="_blank" rel="noopener">Shop</a>`:""}</div>`).join("")}</div></div>`;
+  if(S.done.length)h+=`<div class="card"><h3 style="font-size:17px;margin-bottom:8px">Schon verdient</h3><div class="list">${S.done.map((d,i)=>`<div class="item" style="flex-wrap:wrap"><div class="t" style="flex:1 1 150px">${esc(d.title)}<small>${d.date}${d.chf?" · "+cur().fmt(+d.chf):""}</small></div>${d.url?`<a class="btn small" href="${esc(d.url)}" target="_blank" rel="noopener">Shop</a>`:""}<button class="btn small" data-undo="${i}">Kauf rückgängig machen</button></div>`).join("")}</div></div>`;
   h+=`<div class="card"><h3 style="font-size:17px;margin-bottom:6px">So sparst du</h3><div class="list"><div class="item"><div class="t">Richtige Antwort</div><span class="pill good">${gainTxt(3)}</span></div><div class="item"><div class="t">Kombo ×5, ×10, ×15 …</div><span class="pill good">${gainTxt(5)}</span></div><div class="item"><div class="t">Runde fertig<small>+ 1 Kartenpack</small></div><span class="pill good">${gainTxt(10)}</span></div><div class="item"><div class="t">Perfekte Runde (alles richtig)</div><span class="pill good">${gainTxt(15)}</span></div><div class="item"><div class="t">Tagesziel (${S.dailyGoal} richtige)</div><span class="pill good">${gainTxt(20)}</span></div><div class="item"><div class="t">Heftseite fotografiert</div><span class="pill good">${gainTxt(5)}</span></div></div><p class="muted" style="font-size:13px;margin:8px 0 0">Für 1 ${cur().name} brauchst du etwa ${Math.round((S.rate||100)/3)} richtige Antworten.</p></div>`;
   v.innerHTML=h;
   v.onclick=async e=>{const t=e.target;
@@ -2068,6 +2068,7 @@ function renderWish(sel){curWish=sel||null;const v=document.getElementById("wish
     const g=t.closest("[data-goal]");if(g){S.goal=g.dataset.goal;save();renderWish(S.goal);renderHome();toast("Sparziel gesetzt!");return}
     const rm=t.closest("[data-rmw]");if(rm){priceForget(S.wishes.find(x=>x.id===rm.dataset.rmw));S.wishes=S.wishes.filter(x=>x.id!==rm.dataset.rmw);if(S.goal===rm.dataset.rmw)S.goal=null;save();renderWish();renderHome();return}
     const rd=t.closest("[data-redeem]");if(rd){const w=S.wishes.find(x=>x.id===rd.dataset.redeem);if(!w)return;pinGate(()=>redeem(w));return}
+    const ud=t.closest("[data-undo]");if(ud){const d=S.done[+ud.dataset.undo];if(d)pinGate(()=>undoBuy(d));return}
     if(t.closest("#propose")){openPicker(v);return}
     const wf=t.closest("[data-wfix]");if(wf){const w=S.wishes.find(x=>x.id===wf.dataset.wfix);if(w){openPicker(v,w);}return}
     if(t.closest("#pCancel")){v.querySelector("#proposeForm").hidden=true;return}
@@ -2223,9 +2224,29 @@ function loadWishImg(key){if(WIMG_LOADING[key]||!db)return;WIMG_LOADING[key]=tru
 function redeem(w){const v=document.getElementById("elternView");
   v.innerHTML=`<div class="card" style="display:grid;gap:12px"><p class="eyebrow">Freigabe durch die Eltern</p><h2 style="font-size:22px">${esc(S.name)} löst ein: ${esc(w.title)}</h2><p>${money(w.cost)} werden vom Ersparten abgezogen (danach noch ${money(S.coins-w.cost)}). Der Kauf selbst passiert im Shop – zusammen mit euch.</p><div class="row"><button class="btn primary" id="approve">Freigeben und Shop öffnen</button><button class="btn ghost" id="deny">Abbrechen</button></div></div>`;
   v.querySelector("#deny").onclick=()=>{unlocked=false;showView("wunsch")};
-  v.querySelector("#approve").onclick=()=>{S.coins-=w.cost;const url=shopUrl(w);S.done.unshift({title:w.title,cost:w.cost,chf:+(w.cost/S.rate).toFixed(2),url,date:new Date().toLocaleDateString("de-CH")});priceForget(w);S.wishes=S.wishes.filter(x=>x.id!==w.id);if(S.goal===w.id)S.goal=null;save();unlocked=false;
+  v.querySelector("#approve").onclick=()=>{S.coins-=w.cost;const url=shopUrl(w);S.done.unshift({title:w.title,cost:w.cost,chf:+(w.cost/S.rate).toFixed(2),url,date:new Date().toLocaleDateString("de-CH"),id:Math.random().toString(36).slice(2,9),w:{...w,img:String(w.img||"").length<300?w.img:""}});priceForget(w);S.wishes=S.wishes.filter(x=>x.id!==w.id);if(S.goal===w.id)S.goal=null;save();unlocked=false;
     v.innerHTML=`<div class="card" style="display:grid;gap:12px;text-align:center"><p class="eyebrow">Freigegeben</p><h2 style="font-size:24px">${esc(w.title)} ist verdient!</h2><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Im Shop öffnen ↗</a><button class="btn ghost" id="backW">Zur Wunschliste</button></div>`;
     v.querySelector("#backW").onclick=()=>showView("wunsch");celebrate("Verdient!",`${w.title} gehört bald dir.`)}}
+// ---- a purchase that did not happen: the money goes back, the wish returns to the list, the entry disappears (with the parents' PIN) ----
+// what the entry is worth today: the amount that was taken, also when the exchange rate has been changed since
+const buyWorth=d=>d.chf&&Math.abs(d.chf*S.rate-(d.cost||0))>1?Math.round(d.chf*S.rate):d.cost||0;
+// the wish as it was. Older entries kept only title, price and link: the product or the card is found again in the catalogue
+async function buyWish(d){if(d.w&&d.w.title)return{...d.w,ok:true};
+ const w={id:Math.random().toString(36).slice(2,9),title:d.title,shop:/tcgplayer/i.test(d.url||"")?"tcgplayer":"cardmarket",url:d.url||"",img:"",cost:buyWorth(d),chf:d.chf||+(buyWorth(d)/S.rate).toFixed(2),ok:true};
+ const tcg=+((/tcgplayer\.com\/product\/(\d+)/.exec(d.url||"")||[])[1]||0);
+ const lang=(st,x)=>Object.keys(PLANG).find(l=>prodTitle(sealInfo(st,x,l))===d.title);   // the title says which language it was
+ try{const j=await withTimeout(sealLoad(),6000);if(j)for(const st of j.sets){const pr=st.p.find(x=>tcg?x.i===tcg:lang(st,x));if(pr){w.prod=sealInfo(st,pr,lang(st,pr)||S.prodLang||"de");return w}}}catch(e){}
+ try{const j=await withTimeout(catLoad(),6000);if(j&&CAT){const c=CAT.list.find(c=>tcg?+c.pid===tcg:cardTitle(cardInfo(c))===d.title);if(c)w.card=cardInfo(c)}}catch(e){}
+ return w}
+function undoBuy(d){const v=document.getElementById("elternView"),amt=buyWorth(d),same=x=>d.id?x.id===d.id:x.title===d.title&&x.date===d.date&&x.cost===d.cost;
+ v.innerHTML=`<div class="card" style="display:grid;gap:12px"><p class="eyebrow">Kauf rückgängig machen</p><h2 style="font-size:22px">${esc(d.title)}</h2><p>${money(amt)} kommen zurück aufs Ersparte (danach ${money(S.coins+amt)}). Der Wunsch steht wieder auf der Wunschliste.</p><div class="row"><button class="btn primary" id="undoYes">Geld zurückgeben</button><button class="btn ghost" id="undoNo">Abbrechen</button></div></div>`;
+ v.querySelector("#undoNo").onclick=()=>{unlocked=false;showView("wunsch")};
+ v.querySelector("#undoYes").onclick=async e=>{e.currentTarget.disabled=true;const w=await buyWish(d);
+  // looked up only now: the progress may have been renewed from another device in the meantime, and nothing is ever paid back twice
+  const i=S.done.findIndex(same);unlocked=false;if(i<0){toast("Dieser Kauf ist schon rückgängig gemacht.");showView("wunsch");return}
+  const back=buyWorth(S.done[i]);S.done.splice(i,1);S.coins+=back;
+  const dup=S.wishes.find(x=>wkey(w)?wkey(x)===wkey(w):x.title===w.title);if(!dup){if(S.wishes.some(x=>x.id===w.id))w.id=Math.random().toString(36).slice(2,9);S.wishes=[...S.wishes,w];if(!S.goal||!S.wishes.some(x=>x.id===S.goal))S.goal=w.id}
+  save();showView("wunsch");renderHud();toast(`${money(back)} sind zurück auf dem Ersparten.`)}}
 let unlocked=false;
 // ---- the app opens from the device (sw.js); local test servers run without it unless a test asks for it ----
 (function(){if(!STANDALONE||!("serviceWorker" in navigator))return;let on=location.protocol==="https:";try{if(localStorage.getItem("pl-sw")==="test")on=true;if(localStorage.getItem("pl-sw")==="off")on=false}catch(e){}if(!on)return;

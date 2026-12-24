@@ -37,6 +37,9 @@ await p.locator('nav [data-view="eltern"]').click();await pinPad(p,"1234");await
 T("parents see the child's progress in the Eltern area",/Familie/i.test(card)&&card.includes("Nico")&&card.includes("Fr. 5.00")&&card.includes("heute 7 richtig")&&card.includes("Französisch A1"),card.split("\n").filter(x=>/Nico|Erspartes|Sprachkurs/.test(x)).join(" | ").slice(0,200));
 await p.re(()=>p.locator("[data-famview]").first().click());s=await p.st();
 T("«Ansehen» opens the child's Eltern area without another PIN",s.cur==="Nico"&&s.coins===500&&await p.locator(".fambar").isVisible()&&(await p.locator("#elternView").innerText()).includes("Nico im Überblick"));
+// a purchase undone from the parent's view: the child's money, not the parent's
+await p.evaluate(()=>{S.done=[{title:"Testbox",cost:9950,chf:99.5,url:"",date:"6.12.2026"}];save();showView("wunsch")});await p.locator("[data-undo]").click();await pinPad(p,"1234");await p.locator("#undoYes").click();await p.waitForFunction(()=>S.done.length===0);
+T("a purchase undone in the parent's view goes back to the child",(await p.st()).coins===10450&&(await p.st()).cur==="Nico");await p.evaluate(async()=>{S.coins=500;S.wishes=[];S.goal=null;save();await new Promise(r=>setTimeout(r,1700))});
 await p.re(()=>p.locator("#famBack").click());s=await p.st();T("back to the parent's own profile",s.cur==="Mama"&&await p.locator(".fambar").count()===0);
 await p.locator("#famBtn").click();await p.re(()=>p.locator(".famrow[data-id]",{hasText:"Nico"}).click());await p.evaluate(()=>new Promise(r=>setTimeout(r,1700)));await p.open();s=await p.st();T("switching to a profile without PIN shows that profile's own stand, also after a while",s.cur==="Nico"&&s.name==="Nico"&&s.coins===500,JSON.stringify(s));
 await p.locator("#famBtn").click();await p.locator(".famrow[data-id]",{hasText:"Mama"}).click();await p.fill("#famPin","1111");await p.locator("#famOk").click();

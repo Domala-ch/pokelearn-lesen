@@ -1222,5 +1222,10 @@
 ["Sprechen","Parler","Speak"],
 ["Kein Zugriff aufs Mikrofon.","Pas d'accès au microphone.","No access to the microphone."],
 ["Die Spracherkennung liess sich nicht laden.","La reconnaissance vocale n'a pas pu être chargée.","Speech recognition could not be loaded."],
-["Nichts gehört.","Rien entendu.","Nothing heard."]
+["Nichts gehört.","Rien entendu.","Nothing heard."],
+["Kauf rückgängig machen","Annuler l'achat","Undo purchase"],
+["Geld zurückgeben","Rendre l'argent","Give the money back"],
+["{0} kommen zurück aufs Ersparte (danach {1}). Der Wunsch steht wieder auf der Wunschliste.","{0} reviennent dans les économies (ensuite {1}). Le souhait est de nouveau sur la liste.","{0} will go back to the savings ({1} afterwards). The wish will be back on the wish list."],
+["{0} sind zurück auf dem Ersparten.","{0} sont de retour dans les économies.","{0} is back in the savings."],
+["Dieser Kauf ist schon rückgängig gemacht.","Cet achat est déjà annulé.","This purchase has already been undone."]
 ]
