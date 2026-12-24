@@ -17,5 +17,7 @@ const items=await p.evaluate(async()=>{const C=window.__TU_CORE,D=window.__TU_DA
  // a few explanations with both languages in them: a sample to listen to, and a check of the recorder with very short stretches
  C.store().who="lena";for(const [to,x] of [["pt","Mit «ser» sagst du, wer jemand ist, und mit «estar», wie es jemandem gerade geht."],["pt","Wenn du dich vorstellst, sagst du «Eu chamo-me Tiago», oder kürzer «Sou o Tiago»."],["pt","Vor männlichen Wörtern steht «o», zum Beispiel «o café». Vor weiblichen steht «a», zum Beispiel «a cidade»."],["fr","Mit «je m'appelle» sagst du deinen Namen, und mit «je viens de», woher du kommst."],["en","Mit «there is» sagst du, dass es etwas gibt, zum Beispiel «There is a park near my house»."]]){
   const p=Object.assign(C.mk("Xyzzy",false),{from:"de",to,level:"A1"}),R=C.recList(x,"de",p,null)||[];for(const r of R)if(!have.has(r.k)){have.add(r.k);out.push({k:r.k,lang:r.rl,v:"f",t:r.t})}}
+ // the built-in reading texts, sentence by sentence («Zuerst vorlesen lassen»), both voices
+ for(const g of ["f","m"]){S.dkVoices=Object.assign({},S.dkVoices,{de:"st:"+g});for(const t of LSB){LS={text:t};S.lsQueue={};for(const x of lsSays())if(!have.has(x.k)){have.add(x.k);out.push(x)}}}LS=null;
  return out});
 const f=path.join(__dirname,"../../audio/v/bank-says.json");fs.writeFileSync(f,JSON.stringify({items}));console.log(await p.evaluate(()=>window.__nCourse),"of ready-made lessons,",items.length,"stretches",JSON.stringify(items.filter(x=>x.v==="f").map(x=>x.lang+":"+x.t).slice(0,200)));await b.close()})();

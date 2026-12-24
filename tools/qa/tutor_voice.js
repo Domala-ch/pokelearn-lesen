@@ -28,7 +28,7 @@ await open();
 const L=await p.evaluate(()=>window.TUTOR._.P().next.les),say=await p.evaluate(()=>{const C=window.TUTOR._;return C.lessonSay(C.P().next.les,C.P())});
 let s=await sent();const atCheck=await p.evaluate(()=>window.__atCheck||[]);
 T("while the lesson is still being checked, its sentences are already being made",atCheck.length>=20&&atCheck.includes("Tu viens d'où?")&&atCheck.some(t=>t.includes("Zoé")),atCheck.length+" sentences asked for before the check was over");
-const sp=[...new Set(backs(s).map(m=>m.speed))];T("they are made at the speed they will be spoken at (the new language 0.82 for a beginner, the learner's own at a natural pace), with the tutor's voice",sp.length===2&&backs(s).every(m=>m.voice==="F3"&&m.speed===(m.lang==="de"?1:.82)),JSON.stringify(sp));
+const sp=[...new Set(backs(s).map(m=>m.speed))];T("they are made at the speed they will be spoken at (natural pace), with the tutor's voice",sp.length===1&&backs(s).every(m=>m.voice==="F3"&&m.speed===1),JSON.stringify(sp));
 const fr=backs(s).filter(m=>m.lang==="fr").flatMap(m=>m.items.map(i=>i.text)),ix=t=>fr.indexOf(t),o=[ix("Tu viens d'où?"),ix(L.vocab[0].t),ix(L.grammar.examples[0].t),fr.findIndex(t=>t.includes("Zoé"))];
 T("in the order of the lesson: dialogue, words, grammar … the role-play last",o[0]>=0&&o[0]<o[1]&&o[1]<o[2]&&o[2]<o[3],JSON.stringify(o));
 const want=[...new Set(say.flatMap(x=>x[1].split(/(?<=[.!?…])\s+/)))].length;const n1=await settle();
@@ -39,15 +39,15 @@ const dur=await p.evaluate(async say=>{const C=window.TUTOR._,t0=performance.now
 s=await sent();T("the whole lesson is spoken without a single sentence being computed at that moment",synths(s).length===0&&dur.r.join()==="ok",`${synths(s).length} computed now; ${say.length} texts spoken in ${dur.ms} ms; ${dur.r}`);
 // a sentence nobody could foresee is computed at once – at the same speed – and kept
 await p.evaluate(()=>window.TUTOR._.say("Ça, c'est une phrase nouvelle.","fr",{sub:false}));s=await sent();const ns=synths(s);
-T("an unforeseen sentence is computed at once, at the same speed",ns.length===1&&ns[0].speed===.82&&ns[0].voice==="F3",JSON.stringify(ns.map(m=>[m.text,m.speed])));
+T("an unforeseen sentence is computed at once, at the same speed",ns.length===1&&ns[0].speed===1&&ns[0].voice==="F3",JSON.stringify(ns.map(m=>[m.text,m.speed])));
 await p.evaluate(()=>{window.__sent.length=0});await p.evaluate(()=>window.TUTOR._.say("Ça, c'est une phrase nouvelle.","fr",{sub:false}));T("and not a second time",synths(await sent()).length===0);
 // ---- the step the learner is in comes first
-await p.evaluate(()=>{const C=window.TUTOR._;C.P().slow=false;window.__sent.length=0;window.__made.length=0;C.warmLesson(C.P().next.les,C.P(),{step:"practice"})});await p.waitForTimeout(500);s=await sent();
+await p.evaluate(()=>{const C=window.TUTOR._;C.P().slow=true;window.__sent.length=0;window.__made.length=0;C.warmLesson(C.P().next.les,C.P(),{step:"practice"})});await p.waitForTimeout(500);s=await sent();
 const pr=f=>{const m=backs(s).find(m=>m.items.some(i=>f(i.text)));return m?m.prio:-1},late=pr(t=>t.includes("Zoé")),early=pr(t=>t==="Enchanté!");
-T("at the other speed everything is made again (0.92), the current step and what follows first",backs(s).length>0&&backs(s).filter(m=>m.lang==="fr").every(m=>m.speed===.92)&&late>early&&early>0,JSON.stringify({"role-play (still to come)":late,"dialogue (already heard)":early}));
+T("at the other speed everything is made again (0.82), the current step and what follows first",backs(s).length>0&&backs(s).filter(m=>m.lang==="fr").every(m=>m.speed===.82)&&late>early&&early>0,JSON.stringify({"role-play (still to come)":late,"dialogue (already heard)":early}));
 await settle();
 // ---- muted: nothing is made
-const mu=await p.evaluate(()=>{const C=window.TUTOR._;C.P().mute=true;window.__sent.length=0;const n=C.warmLesson(C.P().next.les,C.P());C.P().mute=false;C.P().slow=true;C.keep();return n});await p.waitForTimeout(300);
+const mu=await p.evaluate(()=>{const C=window.TUTOR._;C.P().mute=true;window.__sent.length=0;const n=C.warmLesson(C.P().next.les,C.P());C.P().mute=false;C.P().slow=false;C.keep();return n});await p.waitForTimeout(300);
 T("with the sound off nothing is made",mu===0&&(await sent()).length===0);
 // ---- kept on the device: after the app was closed, nothing is made again
 await p.waitForTimeout(600);await open();await p.waitForTimeout(1200);s=await sent();

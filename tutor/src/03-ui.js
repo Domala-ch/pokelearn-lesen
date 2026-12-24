@@ -36,7 +36,7 @@ function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" i
   try{const LS=TU.les;if(LS&&LS.L)C.warmLesson(LS.L,p,{step:LS.steps[LS.i]});else{C.warmLines();if(p.next&&p.next.les)C.warmLesson(p.next.les,p)}}catch(e){}};
  // while the learner types, Lena makes room for the keyboard
  const r=$("tuRoot");r.addEventListener("focusin",e=>{if(e.target.matches("input[type=text],input:not([type]),textarea"))r.classList.add("typing")});r.addEventListener("focusout",()=>setTimeout(()=>{if(!r.contains(document.activeElement)||!document.activeElement.matches("input,textarea"))r.classList.remove("typing")},120));
- faceLoad()}
+ faceLoad();try{C.recIndex()}catch(e){}}
 function bar(title){const p=P(),lab=(el,x)=>{el.title=x;el.setAttribute("aria-label",x)};if(title!==undefined)TU.title=title;$("tuTtl").textContent=TU.title||"";const s=$("tuSnd"),v=$("tuSpd"),pz=$("tuPause");lab($("tuBack"),t("back"));s.hidden=v.hidden=!p;pz.hidden=!(p&&TU.les&&TU.screen==="lesson");if(!p)return;lab(pz,t("pauseB"));
  s.innerHTML=p.mute?IC.mute:IC.snd;s.classList.toggle("off",!!p.mute);lab(s,p.mute?t("unmute"):t("mute"));v.innerHTML=IC.slowI;v.classList.toggle("on",p.slow!==false);v.classList.toggle("off",p.slow===false);v.setAttribute("aria-pressed",p.slow!==false);lab(v,lbl("speed")+" "+(p.slow===false?t("normal"):t("slow")))}
 function prog(steps,i){const el=$("tuProg");if(!steps){el.hidden=true;return}el.hidden=false;el.innerHTML=steps.map((s,k)=>`<i class="${k<i?"done":k===i?"on":""}"></i>`).join("")}
