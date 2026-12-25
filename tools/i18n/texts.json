@@ -1229,5 +1229,10 @@
 ["{0} sind zurück auf dem Ersparten.","{0} sont de retour dans les économies.","{0} is back in the savings."],
 ["Dieser Kauf ist schon rückgängig gemacht.","Cet achat est déjà annulé.","This purchase has already been undone."],
 ["Einen Moment, die Stimme wird vorbereitet …","Un instant, la voix se prépare …","One moment, the voice is getting ready …"],
-["Punkt oder Komma – beides geht.","Point ou virgule, les deux vont.","Point or comma, both work."]
+["Punkt oder Komma – beides geht.","Point ou virgule, les deux vont.","Point or comma, both work."],
+["Claude ist noch nicht verbunden: Die Eltern tragen den Schlüssel unter Eltern › Claude ein.","Claude n'est pas encore connecté : les parents saisissent la clé sous Parents › Claude.","Claude is not connected yet: parents enter the key under Parents › Claude."],
+["Der Claude-Schlüssel wird nicht angenommen. Bitte unter Eltern › Claude prüfen.","La clé Claude n'est pas acceptée. À vérifier sous Parents › Claude.","The Claude key is not accepted. Please check it under Parents › Claude."],
+["Das Claude-Guthaben ist aufgebraucht. Die Eltern können es in der Anthropic Console aufladen.","Le crédit Claude est épuisé. Les parents peuvent le recharger dans la console Anthropic.","The Claude credit is used up. Parents can top it up in the Anthropic Console."],
+["Keine Verbindung zu Claude. Bitte das Internet prüfen und nochmals versuchen.","Pas de connexion avec Claude. Vérifie Internet et réessaie.","No connection to Claude. Please check the internet and try again."],
+["Claude ist gerade überlastet. Bitte in einer Minute nochmals versuchen.","Claude est surchargé en ce moment. Réessaie dans une minute.","Claude is overloaded right now. Please try again in a minute."]
 ]

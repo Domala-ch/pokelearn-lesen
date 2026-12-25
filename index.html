@@ -713,7 +713,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261224-1228";
+const APPV="20261225-1228";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -768,7 +768,8 @@ let plTapAt=0;try{document.addEventListener("click",e=>{if(e.target.closest&&e.t
 function plKeyHint(bad){if(!STANDALONE)return;const now=Date.now();if(!bad&&now-plTapAt>4000)return;if(plKeyHint.t&&now-plKeyHint.t<8000)return;plKeyHint.t=now;
  toast(bad?"Der Claude-Schlüssel wird nicht angenommen. Eltern › Claude prüfen.":"Für diese Funktion braucht es den Claude-Schlüssel: Eltern › Claude eintragen.")}
 if(STANDALONE){(()=>{
- const MODELS={quick:"claude-haiku-5-5",default:"claude-sonnet-5-5"};
+ const MODELS={quick:"claude-haiku-5-5",default:"claude-sonnet-5-5",spare:"claude-sonnet-5-6"},THINKROOM=10000;
+let aiLast=null;   // why the last request to Claude failed (null = it worked)
  /* ---- database: documents "collection/id" in IndexedDB, with an in-memory copy and live listeners (also across tabs) ---- */
  const DBN="pokelearn-db";let idb=null,loaded=null;const cache=new Map(),subs=[];
  const openDb=()=>new Promise((res,rej)=>{let r;try{r=indexedDB.open(DBN,1)}catch(e){return rej(e)}r.onupgradeneeded=()=>{r.result.createObjectStore("docs")};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("blocked"))});
@@ -801,19 +802,40 @@ if(STANDALONE){(()=>{
  async function call(prompt,o,json){o=o||{};const k=plKey();if(!k)throw noKey();
   const content=[];for(const f of (o.images||[]).slice(0,4)){const im=await toJpeg(f);if(!im)throw errOf("image_rejected");content.push({type:"image",source:{type:"base64",media_type:im.type,data:im.data}})}
   content.push({type:"text",text:String(prompt)});
-  const body={model:o.model||(o.modelTier==="quick"?MODELS.quick:MODELS.default),max_tokens:o.maxTokens||(json?8192:2048),messages:[{role:"user",content}]};
+  // The models think before they answer, and thinking counts towards max_tokens: with a small limit the answer was cut off before its first
+  // word (that is why «Frei sprechen» did not start). Short, quick answers are asked for without thinking; everything else gets room for it.
+  const want=o.maxTokens||(json?8192:2048),quick=o.modelTier==="quick"&&!o.model,body={model:o.model||(quick?MODELS.quick:MODELS.default),max_tokens:quick?want:want+THINKROOM,stream:true,messages:[{role:"user",content}]};
+  if(quick)body.thinking={type:"disabled"};
   if(json)body.system="Antworte ausschliesslich mit gültigem JSON – ohne Markdown-Zaun, ohne Erklärung davor oder danach.";
   if(o.system)body.system=(body.system?body.system+"\n":"")+o.system;
-  if(o.tools)body.tools=o.tools;const stream=!!o.onText&&!o.tools;if(stream)body.stream=true;
-  let r;try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(body)})}
-  catch(e){throw errOf("network","Keine Verbindung zu Claude")}
-  if(!r.ok){let msg="";try{const j=await r.json();msg=j&&j.error&&j.error.message||""}catch(e){}
-   const code=r.status===401||r.status===403?"bad_key":r.status===429||r.status===529||r.status>=500?"rate_limited":/image|media/i.test(msg)?"image_rejected":"error";if(code==="bad_key")plKeyHint(true);throw errOf(code,msg||("HTTP "+r.status),r.status)}
-  let text="";
-  if(stream){const rd=r.body.getReader(),dec=new TextDecoder();let buf="";for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
-    while((i=buf.indexOf("\n\n"))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);const m=ev.match(/^data: (.*)$/m);if(!m)continue;try{const j=JSON.parse(m[1]);if(j.type==="content_block_delta"&&j.delta&&j.delta.type==="text_delta"){text+=j.delta.text;try{o.onText({text})}catch(e){}}else if(j.type==="error")throw errOf("error",j.error&&j.error.message)}catch(e){if(e.code)throw e}}}}
-  else{const j=await r.json();text=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n");if(j.stop_reason==="refusal")throw errOf("refused");if(o.onText)try{o.onText({text})}catch(e){}}
-  return text}
+  if(o.tools)body.tools=o.tools;
+  let grown=false,plain=false,alt=false;
+  for(let a=0;;){let r;
+   try{r=await send(k,body,o.onText)}catch(e){
+    if(e.status===400&&!plain&&/thinking|effort|output_config/i.test(e.message)){plain=true;delete body.thinking;body.max_tokens=want+THINKROOM;continue}   // a later model may know this setting no more
+    if(e.status===404&&!alt&&/model/i.test(e.message)){alt=true;body.model=MODELS.spare;delete body.thinking;body.max_tokens=want+THINKROOM;continue}
+    if((e.code==="rate_limited"||e.code==="network")&&a<2&&!(e.wait>8)){a++;await new Promise(z=>setTimeout(z,(e.wait||a*1.2)*1000));continue}
+    aiLast={code:e.code,message:e.message,at:Date.now()};if(e.code==="bad_key")plKeyHint(true);throw e}
+   if(r.stop==="refusal"){aiLast={code:"refused",message:"",at:Date.now()};throw errOf("refused")}
+   if(r.stop==="max_tokens"&&!grown){grown=true;body.max_tokens=Math.min(32000,body.max_tokens*3);continue}
+   if(!r.text.trim()&&!grown){grown=true;continue}
+   aiLast=null;return r.text}}
+ // One request, always as a stream: something arrives all the time, so the phone does not give up on a long answer after a minute.
+ async function send(k,body,onText){const ab=new AbortController();let to=0;const alive=()=>{clearTimeout(to);to=setTimeout(()=>ab.abort(),50000)};alive();
+  try{let r;try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:ab.signal,headers:{"content-type":"application/json","x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(body)})}
+   catch(e){throw errOf("network","Keine Verbindung zu Claude")}
+   if(!r.ok){let msg="";try{const j=await r.json();msg=j&&j.error&&j.error.message||""}catch(e){}
+    const code=/credit balance|usage limit|spend limit|billing/i.test(msg)?"credit":r.status===401||r.status===403?"bad_key":r.status===429||r.status>=500?"rate_limited":/image|media/i.test(msg)?"image_rejected":"error",e=errOf(code,msg||("HTTP "+r.status),r.status);e.wait=+r.headers.get("retry-after")||0;throw e}
+   let text="",stop="",buf="";const rd=r.body.getReader(),dec=new TextDecoder();
+   const take=ev=>{const m=ev.match(/^data: ?(.*)$/m);if(!m)return;let j;try{j=JSON.parse(m[1])}catch(e){return}
+    if(j.type==="content_block_start"&&j.content_block&&j.content_block.type==="text"&&text)text+="\n";
+    if(j.type==="content_block_delta"&&j.delta&&j.delta.type==="text_delta"){text+=j.delta.text;if(onText)try{onText({text})}catch(e){}}
+    else if(j.type==="message_delta"&&j.delta&&j.delta.stop_reason)stop=j.delta.stop_reason;
+    else if(j.type==="error"){const t=j.error&&j.error.type||"";throw errOf(/overloaded|rate|api_error|timeout/.test(t)?"rate_limited":"error",j.error&&j.error.message)}};
+   for(;;){let x;try{x=await rd.read()}catch(e){throw errOf("network","Verbindung zu Claude unterbrochen")}
+    if(x.done)break;alive();buf+=dec.decode(x.value,{stream:true}).replace(/\r/g,"");let i;while((i=buf.indexOf("\n\n"))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);take(ev)}}
+   if(buf.trim())take(buf);if(!stop)throw errOf("network","Verbindung zu Claude unterbrochen");return{text,stop}}
+  finally{clearTimeout(to)}}
  function parseJSON(t){t=String(t||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");try{return JSON.parse(t)}catch(e){}
   const a=t.search(/[\[{]/);if(a>=0){const last=Math.max(t.lastIndexOf("}"),t.lastIndexOf("]"));if(last>a){try{return JSON.parse(t.slice(a,last+1))}catch(e){}}}throw errOf("invalid_json")}
  const sample=async(prompt,o)=>({text:await call(prompt,o,false)});
@@ -840,6 +862,8 @@ Antworte am Schluss NUR mit JSON: {"best":{"shop":"Cardmarket|TCGplayer|<Shopnam
  const mcp={callTool:async(server,tool,args)=>{if(tool!=="fire_trigger")throw errOf("unknown_tool");if(!plKey())throw noKey();priceRunAll().catch(()=>{});return{ok:true}},listTools:async()=>[{name:"fire_trigger"}]};
  window.claude={standalone:true,use:async name=>({db,sample,mcp,assets:null,user:null})[name]||null,sample,db,priceRunAll};
 })()}
+// the reason in one sentence, so that nobody has to guess
+const aiWhy=(e,other)=>({no_key:"Claude ist noch nicht verbunden: Die Eltern tragen den Schlüssel unter Eltern › Claude ein.",bad_key:"Der Claude-Schlüssel wird nicht angenommen. Bitte unter Eltern › Claude prüfen.",credit:"Das Claude-Guthaben ist aufgebraucht. Die Eltern können es in der Anthropic Console aufladen.",network:"Keine Verbindung zu Claude. Bitte das Internet prüfen und nochmals versuchen.",rate_limited:"Claude ist gerade überlastet. Bitte in einer Minute nochmals versuchen."})[e&&e.code]||other||"Das hat gerade nicht geklappt. Bitte nochmals versuchen.";
 /* ========== CONTENT ========== */
 const SUBJ = {
   de:{name:"Deutsch",color:"#e34a6f",short:"De"},
@@ -1754,7 +1778,7 @@ async function explain(q,yours){
   const out=document.getElementById("explainOut");const eb=document.getElementById("explainBtn");eb.disabled=true;out.innerHTML='<span class="spin"></span> Claude überlegt…';
   const prompt=`Du erklärst einem ${ageOf(gradeOf())}-jährigen Kind in der Schweiz (${gradeOf()}. Klasse) kurz und freundlich, warum seine Antwort falsch war. Schweizer Rechtschreibung (kein ß). Höchstens 3 Sätze, dann ein Merksatz. Keine Begrüssung.\nAufgabe: ${q.q.replace(/<[^>]+>/g,"")}\nRichtige Antwort: ${q.a[0]}\nAntwort des Schülers: ${yours||"(keine)"}\nRegel: ${q.rule||""}`;
   try{const {text}=await sample(prompt,{modelTier:"quick",onText:({text})=>{out.textContent=text}});out.textContent=text}
-  catch(e){out.textContent=e.code==="not_granted"?"":"Erklärung gerade nicht verfügbar.";if(e.code==="not_granted")eb.hidden=true}
+  catch(e){out.textContent=e.code==="not_granted"?"":aiWhy(e,"Erklärung gerade nicht verfügbar.");if(e.code==="not_granted")eb.hidden=true}
   eb.disabled=false;
 }
 function checkDaily(){const d=S.history[today()];if(d&&d.c===S.dailyGoal){S.coins+=20;celebrate("Tagesziel erreicht!",gainTxt(20)+". Morgen geht die Serie weiter.");if(S.lastDay!==today()){const y=new Date(Date.now()-864e5).toISOString().slice(0,10);S.streak=S.lastDay===y?S.streak+1:1;S.lastDay=today()}}}
@@ -1803,7 +1827,7 @@ Antworte NUR mit einem JSON-Array von Objekten {"subj":"fr"|"en"|"de"|"ma"|"nmg"
   try{const arr=await sample.json(prompt,{images:[photoFile],cache:false});
     scanned=(Array.isArray(arr)?arr:[]).filter(x=>x&&x.front).map(x=>({type:["vocab","spell","rule"].includes(x.type)?x.type:"vocab",front:String(x.front).trim(),back:String(x.back||"").trim(),subj:auto?(["de","fr","en","ma","nmg"].includes(x.subj)?x.subj:"de"):subj}));
     st.hidden=true;renderScan()}
-  catch(e){st.textContent={not_granted:"Claude wurde für diese Seite nicht erlaubt.",rate_limited:"Zu viele Anfragen, bitte gleich nochmal.",invalid_json:"Die Antwort war unlesbar. Versuch es mit einem schärferen Foto.",image_rejected:"Das Bild ging nicht. Nimm ein JPG oder PNG.",refused:"Diese Seite konnte nicht gelesen werden."}[e.code]||"Das hat gerade nicht geklappt. Nochmal versuchen?"}
+  catch(e){st.textContent={not_granted:"Claude wurde für diese Seite nicht erlaubt.",rate_limited:"Zu viele Anfragen, bitte gleich nochmal.",invalid_json:"Die Antwort war unlesbar. Versuch es mit einem schärferen Foto.",image_rejected:"Das Bild ging nicht. Nimm ein JPG oder PNG.",refused:"Diese Seite konnte nicht gelesen werden."}[e.code]||aiWhy(e)}
   btn.disabled=false;
 };
 const unitOf=d=>String(d.unit||"").trim();
@@ -1914,7 +1938,7 @@ function schoolCard(k,l){const g=gradeOf(),mine=((S.school||{})[k])||[],c=docume
  const mic=c.querySelector("#schMic");if(mic)mic.onclick=()=>{if(rec){try{rec.stop()}catch(e){}return}try{rec=new schSR();rec.lang="de-CH";rec.interimResults=true;rec.continuous=false;mic.classList.add("teal");say("Ich höre zu – sag dein Thema.");
    rec.onresult=e=>{inp.value=[...e.results].map(r=>r[0].transcript).join(" ").replace(/\s+/g," ").trim()};rec.onerror=e=>{say(e.error==="not-allowed"||e.error==="service-not-allowed"?"Das Mikrofon ist gesperrt. Du kannst das Thema auch tippen.":"")};rec.onend=()=>{rec=null;mic.classList.remove("teal");if(inp.value)say("Passt das? Dann tippe auf «Thema hinzufügen».")};rec.start()}catch(e){rec=null;say("Das Mikrofon geht hier nicht. Du kannst das Thema tippen.")}};
  c.querySelector("#schPhoto").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!sample||(STANDALONE&&!plKey()))return say("Für Fotos braucht es Claude: Die Eltern tragen den Schlüssel unter Eltern › Claude ein.");say("Claude liest das Foto …");let o=null;
-  try{o=await sample.json(`Das Foto zeigt Schulmaterial eines Kindes der ${g}. Klasse in der Schweiz im Fach ${SUBJ[k].long||SUBJ[k].name}: eine Buchseite, ein Arbeitsblatt, eine Heftseite oder einen Wochenplan. Lies daraus, welches Thema gerade behandelt wird. Alles muss fachlich stimmen: Nenne nur Regeln und Beispiele, die sicher richtig sind. Schweizer Rechtschreibung (ss, nie ß). Wenn nichts zu erkennen ist: {"name":""}.\n${jsonRule}`,{images:[f],cache:false,maxTokens:500})}catch(x){}
+  try{o=await sample.json(`Das Foto zeigt Schulmaterial eines Kindes der ${g}. Klasse in der Schweiz im Fach ${SUBJ[k].long||SUBJ[k].name}: eine Buchseite, ein Arbeitsblatt, eine Heftseite oder einen Wochenplan. Lies daraus, welches Thema gerade behandelt wird. Alles muss fachlich stimmen: Nenne nur Regeln und Beispiele, die sicher richtig sind. Schweizer Rechtschreibung (ss, nie ß). Wenn nichts zu erkennen ist: {"name":""}.\n${jsonRule}`,{images:[f],cache:false,maxTokens:500})}catch(x){return say(aiWhy(x))}
   if(!o||!o.name)return say("Das Thema war auf dem Foto nicht zu erkennen. Versuch es näher und schärfer – oder tippe es.");pend={name:String(o.name).replace(/ß/g,"ss").trim().slice(0,60),desc:o.desc,match:o.match};inp.value=pend.name;const d=String(o.desc||"").replace(/ß/g,"ss").trim(),cut=d.length>140?d.slice(0,140).replace(/\s+\S*$/,"")+" …":d;say("Erkannt: "+pend.name+(cut?" – "+cut:"")+(/[.!?…]$/.test(cut||pend.name)?"":".")+" Passt das? Dann tippe auf «Thema hinzufügen».")};
  c.querySelectorAll("[data-schdel]").forEach(b=>b.onclick=()=>{const L=(S.school||{})[k]||[],x=L.find(y=>y.id===b.dataset.schdel);if(!x)return;S.school[k]=L.filter(y=>y!==x);if(S.focus){delete S.focus["sch_"+x.id];(x.m||[]).forEach(key=>{delete S.focus[key]})}save();openTopics(k)})}
 // the current school topics on the home page: one tap starts a round on exactly this topic
@@ -2196,7 +2220,7 @@ async function photoToWish(file){const v=PK.v,st=v.querySelector("#cPhotoSt"),re
  st.innerHTML='<span class="spin"></span> Claude schaut sich die Karte an …';
  let r;try{[r]=await Promise.all([sample.json(`Das Bild zeigt entweder eine einzelne Pokémon-Sammelkarte oder ein verschlossenes Pokémon-TCG-Produkt (Booster-Pack, Blister, Booster-Bundle, Top-Trainer-Box/Elite Trainer Box, Display/Booster-Box, Tin oder Kollektion) – als Foto oder Screenshot. Bei einem Produkt: lies den Set-Namen (z. B. «Karmesin & Purpur – Reisegefährten» = Journey Together, «151», «Prismatische Entwicklungen» = Prismatic Evolutions) und gib den ENGLISCHEN Set-Namen an. Bei einer Karte: lies genau ab. Der Kartenname steht oben links (gross), die Kartennummer klein unten links (z. B. 155/128) neben dem Set-Kürzel. Die Ziffern sind winzig: schau sie besonders genau an (3, 5, 6, 8 und 9 werden leicht verwechselt). Antworte NUR mit JSON:
 {"name":"Kartenname wie aufgedruckt, inkl. Zusatz wie ex, V, VMAX, GX","name_en":"englischer Kartenname, falls du ihn sicher kennst, sonst leer","pokedex":Nummer des Pokémon im nationalen Pokédex oder 0,"hp":Kraftpunkte oben rechts oder 0,"number":"Kartennummer vor dem Schrägstrich, z. B. 125 oder TG05","number_unsure":true wenn du bei einer Ziffer unsicher bist sonst false,"total":"Zahl nach dem Schrägstrich oder leer","set_code":"Set-Kürzel unten links, z. B. OBF, PAF, SVI, 30C, oder leer","set_name":"Set-Name, falls bekannt, sonst leer","full_art":true wenn das Bild die ganze Karte bedeckt (Illustration/Full Art) sonst false,"language":"DE, EN, FR oder JP","kind":"card oder product","product_type":"booster, blister3, bundle, etb, display oder other (nur bei Produkt)","product_name":"Produktname wie aufgedruckt, z. B. Glurak ex Premium-Kollektion (nur bei Produkt, sonst leer)"}`,{images:[file],cache:false}),catLoad()])}
- catch(e){st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt.",rate_limited:"Gerade zu viele Anfragen. Bitte gleich nochmals.",image_rejected:"Das Bild ging nicht. Nimm ein JPG oder PNG.",invalid_json:"Die Karte war nicht lesbar. Mach ein schärferes Foto, auf dem Name und Nummer gut sichtbar sind."}[e&&e.code]||"Das hat gerade nicht geklappt. Bitte nochmals versuchen.";return}
+ catch(e){st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt.",rate_limited:"Gerade zu viele Anfragen. Bitte gleich nochmals.",image_rejected:"Das Bild ging nicht. Nimm ein JPG oder PNG.",invalid_json:"Die Karte war nicht lesbar. Mach ein schärferes Foto, auf dem Name und Nummer gut sichtbar sind."}[e&&e.code]||aiWhy(e);return}
  if(r&&r.kind==="product"){const p=await matchProd(r);st.innerHTML='<span class="spin"></span> Erkannt: '+esc(prodTitle(p))+' – wird eingetragen …';const w=await addProdWish(p,file);if(w)renderWish(w.id);return}
  const m=matchCard(r||{});
  if(!m.length){st.textContent=`Erkannt: ${[r.name,r.number&&("Nr. "+r.number+(r.total?"/"+r.total:"")),r.set_code||r.set_name].filter(Boolean).join(" · ")}. Im Katalog nicht gefunden – suche sie unter «Karte suchen».`;return}
@@ -2405,7 +2429,7 @@ function renderEltern(){if(!unlocked)return pinGate(renderEltern);const v=docume
    v.querySelector("#sKeyShow").onclick=()=>{inp.type=inp.type==="password"?"text":"password"};
    v.querySelector("#sKeySave").onclick=async()=>{const k=inp.value.replace(/\s+/g,"");if(!k){st.textContent="Bitte den Schlüssel einfügen (beginnt mit sk-ant-).";return}try{plKeySet(k)}catch(e){}st.innerHTML='<span class="spin"></span> Verbindung wird geprüft …';
     try{const ok=await claude.sample.test();st.textContent=ok?"Verbunden – Claude antwortet. Die KI-Funktionen sind jetzt eingeschaltet.":"Claude hat geantwortet, aber unerwartet. Der Schlüssel ist gespeichert.";if(SYNC.on()){S.updatedAt=Date.now();SYNC.push()}const h=document.getElementById("heftKeyHint");if(h)h.remove();setTimeout(()=>requestPrices(false),500)}
-    catch(e){st.textContent=e.code==="bad_key"?"Dieser Schlüssel wird nicht angenommen – er ist ungültig oder wurde von Anthropic gesperrt"+(e.message?" ("+e.message+")":"")+". In der Anthropic Console unter API Keys einen neuen erstellen und hier einfügen.":e.status===400&&/credit/i.test(e.message||"")?"Das Guthaben ist aufgebraucht – in der Anthropic Console unter Billing aufladen.":e.code==="network"?"Keine Verbindung zu api.anthropic.com – Internet prüfen.":"Test fehlgeschlagen: "+(e.message||e.code)}};
+    catch(e){st.textContent=e.code==="bad_key"?"Dieser Schlüssel wird nicht angenommen – er ist ungültig oder wurde von Anthropic gesperrt"+(e.message?" ("+e.message+")":"")+". In der Anthropic Console unter API Keys einen neuen erstellen und hier einfügen.":e.code==="credit"?"Das Guthaben ist aufgebraucht – in der Anthropic Console unter Billing aufladen.":e.code==="network"?"Keine Verbindung zu api.anthropic.com – Internet prüfen.":"Test fehlgeschlagen: "+(e.message||e.code)}};
    const pl=v.querySelector("#sKeyLink");if(pl)pl.onclick=async()=>{const u=personalLink();try{if(navigator.share){await navigator.share({title:"PokeLearn",url:u});return}}catch(e){}try{await navigator.clipboard.writeText(u);toast("Persönlicher App-Link kopiert.")}catch(e){prompt("Persönlicher App-Link:",u)}};
    const del=v.querySelector("#sKeyDel");if(del)del.onclick=()=>{try{localStorage.removeItem(PL_KEYK)}catch(e){}toast("Schlüssel entfernt");renderEltern()}}
   v.querySelectorAll("[data-focus]").forEach(cb=>cb.onchange=()=>{const f={...(S.focus||{})};if(cb.checked)f[cb.dataset.focus]=true;else delete f[cb.dataset.focus];S.focus=f;save();toast(cb.checked?"Als aktuelles Schulthema markiert":"Markierung entfernt")});
@@ -2956,12 +2980,12 @@ function recPlaySeq(items,rate,pad){return new Promise(async res=>{try{const buf
 // The sentences of the reading texts are recorded one by one like those of the language course (branch «stimme», same keys). What is not
 // recorded yet is made by the PokeLearn voice on the device; the plain device voice comes only where neither is possible.
 const SAYB=()=>window.__TU_REC||"https://raw.githubusercontent.com/Domala-ch/pokelearn-lesen/stimme/t/";
-const SAYI={ix:null,at:0,pr:null};
-function sayIx(){if(!STANDALONE||window.__TU_NOREC===true)return Promise.resolve(new Set());if(!SAYI.ix)try{const a=JSON.parse(localStorage.getItem("pl-say-ix")||"null");if(a&&a.length)SAYI.ix=new Set(a)}catch(e){}
- if(!SAYI.pr&&Date.now()-SAYI.at>3e5){SAYI.at=Date.now();SAYI.pr=fetch(SAYB()+"index.json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.k){SAYI.ix=new Set(Object.keys(j.k));try{localStorage.setItem("pl-say-ix",JSON.stringify([...SAYI.ix]))}catch(e){}}},()=>{}).then(()=>{SAYI.pr=null})}
+const SAYI={ix:null,rv:{},at:0,pr:null};
+function sayIx(){if(!STANDALONE||window.__TU_NOREC===true)return Promise.resolve(new Set());if(!SAYI.ix)try{const a=JSON.parse(localStorage.getItem("pl-say-ix")||"null");if(a&&a.length)SAYI.ix=new Set(a);SAYI.rv=JSON.parse(localStorage.getItem("pl-say-r")||"{}")||{}}catch(e){}
+ if(!SAYI.pr&&Date.now()-SAYI.at>3e5){SAYI.at=Date.now();SAYI.pr=fetch(SAYB()+"index.json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.k){SAYI.ix=new Set(Object.keys(j.k));SAYI.rv=j.r||{};try{localStorage.setItem("pl-say-r",JSON.stringify(SAYI.rv));localStorage.setItem("pl-say-ix",JSON.stringify([...SAYI.ix]))}catch(e){}}},()=>{}).then(()=>{SAYI.pr=null})}
  return SAYI.ix||!SAYI.pr?Promise.resolve(SAYI.ix||new Set()):Promise.race([SAYI.pr,new Promise(r=>setTimeout(r,2500))]).then(()=>SAYI.ix||new Set())}
 const sayKey=(t,lang)=>`${lang}-${vGender(lang)}-${hashStr(t)}${t.length.toString(36)}`;
-async function natAudio(t,lang){const k=sayKey(t,lang);if((await sayIx()).has(k))try{const b=await recLoad(SAYB()+k+".mp3");return{a:recSlice(b,[0,b.duration]),sr:b.sampleRate,rec:1}}catch(e){}
+async function natAudio(t,lang){const k=sayKey(t,lang);if((await sayIx()).has(k))try{const b=await recLoad(SAYB()+k+".mp3"+(SAYI.rv[k]?"?r="+SAYI.rv[k]:""));return{a:recSlice(b,[0,b.duration]),sr:b.sampleRate,rec:1}}catch(e){}
  if(LIVE.ok())try{const a=await LIVE.synth(t,lang,stSpeed(.96));if(a&&a.length)return{a,sr:a.sr||24000}}catch(e){}return null}
 function recPlay(file,seg,rate,pad){return recPlaySeq([{file,seg}],rate,pad)}
 // ---- Ready-made dictations with a natural voice ----
@@ -3229,7 +3253,7 @@ async function dkNew(lang,lv){const n=dkTarget(lang,lv);
  const st=document.getElementById("dkGenStatus");if(!sample){if(st){st.hidden=false;st.textContent="Neue Diktate schreibt Claude für dich. Das klappt, wenn PokeLearn in der Claude-App geöffnet ist."}return}
  const btn=document.getElementById("dkGo");if(btn)btn.disabled=true;if(st){st.hidden=false;st.innerHTML='<span class="spin"></span> Claude schreibt dir ein neues Diktat und prüft die Rechtschreibung … (etwa eine halbe Minute)'}
  for(let attempt=0;attempt<2;attempt++){try{const t=await dkGenerate(lang,lv,n);dkKeepGen(t);save();if(document.getElementById("dkGenStatus"))dkStart(t);dkPrefetch(lang,lv);return}
-  catch(e){const c=e&&e.code;if(c==="duplicate"||c==="invalid_json"||c==="too_short")continue;if(st)st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt.",rate_limited:"Gerade zu viele Anfragen. Bitte in einer Minute nochmals.",refused:"Das hat nicht geklappt. Bitte nochmals versuchen."}[c]||"Das hat gerade nicht geklappt. Bitte nochmals versuchen.";if(btn)btn.disabled=false;return}}
+  catch(e){const c=e&&e.code;if(c==="duplicate"||c==="invalid_json"||c==="too_short")continue;if(st)st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt.",rate_limited:"Gerade zu viele Anfragen. Bitte in einer Minute nochmals.",refused:"Das hat nicht geklappt. Bitte nochmals versuchen."}[c]||aiWhy(e);if(btn)btn.disabled=false;return}}
  if(st)st.textContent="Das hat gerade nicht geklappt. Bitte nochmals versuchen.";if(btn)btn.disabled=false}
 function dkKeepGen(t){S.genDiktate=[t,...(S.genDiktate||[]).filter(x=>x.id!==t.id)].slice(0,80)}
 function dkList(v){vidxLoad();vjSchedule();const lang=S.dkLang||"de",rec=dkRecommend(lang);S.dkLevels=S.dkLevels||{};const sel=S.dkLevels[lang]||rec.level;
@@ -3393,11 +3417,11 @@ Antworte NUR mit JSON: {"text":"…","unsicher":["Wörter aus text, bei denen du
  try{const r=await sample.json(prompt,{images:files,cache:false});if(DKS!==s)return;const text=String((r&&r.text)||"").trim();
   if(!text){st.textContent="Auf dem Foto war kein Text zu erkennen. Versuch es mit mehr Licht und gerade von oben.";btn.disabled=false;return}
   dkEvaluate(text,true,Array.isArray(r.unsicher)?r.unsicher:[])}
- catch(e){st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt. Du kannst den Text unten abtippen.",rate_limited:"Gerade zu viele Anfragen. Warte kurz und versuche es nochmals.",invalid_json:"Das Lesen hat nicht geklappt. Versuch ein schärferes Foto.",image_rejected:"Dieses Bild geht nicht. Nimm ein JPG oder PNG.",refused:"Das Foto konnte nicht gelesen werden."}[e&&e.code]||"Das hat gerade nicht geklappt. Bitte nochmals versuchen.";btn.disabled=false}}
+ catch(e){st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt. Du kannst den Text unten abtippen.",rate_limited:"Gerade zu viele Anfragen. Warte kurz und versuche es nochmals.",invalid_json:"Das Lesen hat nicht geklappt. Versuch ein schärferes Foto.",image_rejected:"Dieses Bild geht nicht. Nimm ein JPG oder PNG.",refused:"Das Foto konnte nicht gelesen werden."}[e&&e.code]||aiWhy(e);btn.disabled=false}}
 async function dkReadCustom(){const inp=document.getElementById("dcPhoto"),st=document.getElementById("dcStatus");const f=inp&&inp.files[0];if(!f||!sample)return;st.hidden=false;st.innerHTML='<span class="spin"></span> Claude liest das Blatt …';
  try{const r=await sample.json(`Das Bild zeigt einen Diktattext als Vorlage, z. B. ein Arbeitsblatt der Lehrperson. Transkribiere ihn exakt und vollständig, mit allen Satzzeichen, in korrekter Schreibung wie gedruckt. Erkenne die Sprache (de, fr oder en) und den Titel, falls einer dasteht. Antworte NUR mit JSON: {"title":"","lang":"de","text":""}`,{images:[f],cache:false});
   if(r&&r.text){document.getElementById("dcText").value=String(r.text);if(r.title&&!document.getElementById("dcTitle").value)document.getElementById("dcTitle").value=String(r.title);if(LANGN[r.lang])document.getElementById("dcLang").value=r.lang;st.textContent="Ausgelesen. Bitte kurz prüfen und speichern."}else st.textContent="Kein Text erkannt."}
- catch(e){st.textContent=e&&e.code==="not_granted"?"Claude wurde nicht erlaubt.":"Das hat nicht geklappt. Versuch ein schärferes Foto."}}
+ catch(e){st.textContent=e&&e.code==="not_granted"?"Claude wurde nicht erlaubt.":aiWhy(e,"Das hat nicht geklappt. Versuch ein schärferes Foto.")}}
 function dkAct(a){const s=DKS;
  if(a==="home"){showView("spielen");return}
  if(a==="list"){dkStop();DKS=null;dkRender();return}
@@ -3438,7 +3462,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="14";
+const TUV="15";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Einen Moment …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Der Sprachkurs konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachen lernen».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}
@@ -4388,7 +4412,7 @@ async function lsNew(lv){const b=lsBankLeft(lv);if(b.length){lsStart(b[0]);lsPre
  const seen=lsSeenSet(),Q=((S.lsQueue||{})[lv]||[]).filter(t=>!seen.has(t.id));if(Q.length){S.lsQueue={...S.lsQueue,[lv]:Q.slice(1)};S.genLese=[Q[0],...(S.genLese||[])].slice(0,60);save();lsStart(Q[0]);lsPrefetch(lv);return}
  const st=document.getElementById("lsStatus"),btn=document.getElementById("lsGo");if(!sample){if(st){st.hidden=false;st.textContent="Neue Texte schreibt Claude für dich. Das klappt, wenn PokeLearn in der Claude-App geöffnet ist."}return}
  if(btn)btn.disabled=true;if(st){st.hidden=false;st.innerHTML='<span class="spin"></span> Claude schreibt dir einen neuen Text mit Fragen … (etwa eine halbe Minute)'}
- for(let k=0;k<2;k++){try{const t=await lsGenerate(lv);S.genLese=[t,...(S.genLese||[])].slice(0,60);save();if(document.getElementById("lsStatus"))lsStart(t);lsPrefetch(lv);return}catch(e){const c=e&&e.code;if(["duplicate","invalid_json","too_short"].includes(c))continue;if(st)st.textContent=c==="not_granted"?"Claude wurde für PokeLearn nicht erlaubt.":c==="rate_limited"?"Gerade zu viele Anfragen. Bitte gleich nochmals.":"Das hat gerade nicht geklappt. Bitte nochmals versuchen.";if(btn)btn.disabled=false;return}}
+ for(let k=0;k<2;k++){try{const t=await lsGenerate(lv);S.genLese=[t,...(S.genLese||[])].slice(0,60);save();if(document.getElementById("lsStatus"))lsStart(t);lsPrefetch(lv);return}catch(e){const c=e&&e.code;if(["duplicate","invalid_json","too_short"].includes(c))continue;if(st)st.textContent=c==="not_granted"?"Claude wurde für PokeLearn nicht erlaubt.":aiWhy(e);if(btn)btn.disabled=false;return}}
  if(st)st.textContent="Das hat gerade nicht geklappt. Bitte nochmals versuchen.";if(btn)btn.disabled=false}
 document.getElementById("lsView").addEventListener("click",e=>{const L=LS;
  const w=e.target.closest(".lw");if(w&&L&&L.phase==="reading"){const i=+w.dataset.wi;if(L.parent&&L.mode!=="mic"){L.bad.has(i)?L.bad.delete(i):L.bad.add(i);lsPaint()}else{try{speechSynthesis.cancel()}catch(x){}speak(L.T[i].t,"de",.8)}return}
@@ -4540,7 +4564,7 @@ ${lines}
 Deine Aufgabe: Lies für jede Nummer GENAU ab, was das Kind geschrieben hat – Buchstabe für Buchstabe, mit allen Fehlern, fehlenden oder falschen Akzenten (é è ê à â ç ô û î ï ë ù), Gross- und Kleinschreibung, Artikeln, Apostrophen und Bindestrichen, genau so wie es auf dem Papier steht. Korrigiere NICHTS, ergänze nichts und rate nicht, was gemeint war. Durchgestrichenes zählt nicht; gilt die letzte Fassung. Steht bei einer Nummer nichts, gib "" zurück. Wenn du ein Wort oder einen Akzent nicht sicher lesen kannst, gib deine beste Lesung und setze "unsure": true. Wenn die Nummern fehlen, ordne die Wörter in der Reihenfolge von oben nach unten zu.
 Antworte NUR mit JSON: {"items":[{"n":1,"written":"…","unsure":false}]}`;
  let r;try{r=await sample.json(prompt,{images:ptFiles.slice(0,imgMax),cache:false})}
- catch(e){btn.disabled=false;st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt.",rate_limited:"Gerade zu viele Anfragen. Bitte gleich nochmals.",image_rejected:"Das Foto ging nicht. Nimm ein JPG oder PNG.",invalid_json:"Das Blatt war nicht gut lesbar. Mach ein schärferes Foto mit mehr Licht."}[e&&e.code]||"Das hat gerade nicht geklappt. Bitte nochmals versuchen.";return}
+ catch(e){btn.disabled=false;st.textContent={not_granted:"Claude wurde für PokeLearn nicht erlaubt.",rate_limited:"Gerade zu viele Anfragen. Bitte gleich nochmals.",image_rejected:"Das Foto ging nicht. Nimm ein JPG oder PNG.",invalid_json:"Das Blatt war nicht gut lesbar. Mach ein schärferes Foto mit mehr Licht."}[e&&e.code]||aiWhy(e);return}
  const got={};((r&&r.items)||[]).forEach(x=>{if(x&&x.n)got[+x.n]=x});
  PT.res=PT.list.map((t,i)=>{const x=got[i+1]||{written:"",unsure:false},j=ptJudge(t.target,String(x.written||""),ptLang(t,PT));return{...t,written:String(x.written||"").trim(),unsure:!!x.unsure,ok:j.ok,why:j.why,alt:j.alt}});
  const ok=PT.res.filter(x=>x.ok).length,n=PT.res.length;
@@ -4780,7 +4804,7 @@ IXR.draw=(q,body,go)=>{const W=600,H=q.bg==="lines"?300:420;const cv=ixEl(`<canv
    const r=await sample.json(`Ein Kind der ${gradeOf()}. Klasse hat auf einem Tablet gezeichnet. Aufgabe: «${String(q.q).replace(/<[^>]+>/g,"")}». Bewertungskriterien: ${q.rubric||"Die Aufgabe ist erkennbar erfüllt."}
 Sei freundlich und fair: Kinderzeichnungen sind ungenau – bewerte nur, ob die Kriterien erkennbar erfüllt sind, nicht die Schönheit. Antworte NUR mit JSON {"ok":true|false,"feedback":"1–2 kurze Sätze für das Kind, auf Deutsch, Schweizer Rechtschreibung"}`,{images:[file],cache:false});
    st.textContent=r&&r.feedback?r.feedback:"";b.disabled=false;go({ok:!!(r&&r.ok),fb:r&&r.feedback})}
-  catch(e){b.disabled=false;st.textContent="Claude konnte die Zeichnung gerade nicht anschauen. Versuch es nochmals.";}}};
+  catch(e){b.disabled=false;st.textContent=aiWhy(e,"Claude konnte die Zeichnung gerade nicht anschauen. Versuch es nochmals.");}}};
 // ---------- Programmieren mit Blöcken (Blockly, Scratch-ähnlich) ----------
 let BLP=null;
 function ixBlocklyLoad(){if(window.Blockly)return Promise.resolve(window.Blockly);if(BLP)return BLP;

@@ -339,19 +339,21 @@ def together(items):
         print("  together failed, one by one:", repr(e)[:300], flush=True)
 
 
-def synth(text, kind, lang, g):
+def synth(text, kind, lang, g, again=0):
+    """again: the n-th time this recording is made because the ones before were not good enough – other takes, both listeners also for single words"""
     ct = clean(text, lang)
     # a piece and the same words without the final mark share one recording
     key = (lang, g, norm(ct), kind if kind in ("s", "x") else "c")
     if g[0] == "t":      # here the closing mark matters: a stretch that goes on ends with a comma (the voice stays up)
         key = (lang, g, ct.lower(), "t")
+    key += (again,)
     if key in cache:
         return cache[key]
     prompt = voice(lang, g)
     best, best_sim, best_heard, best_end = None, -9, "", True
     words = len(norm(ct).split())
     # short sentences of the language course are heard often: up to five takes, compared letter by letter
-    for seed in (1234, 77, 4242, 9, 555) if g[0] == "t" else (1234, 77, 4242, 9, 555):
+    for seed in (1234, 77, 4242, 9, 555) if not again else tuple(100 * again + i for i in range(1, 9)):
         ready = FIRST.pop((lang, g, ct), None) if seed == 1234 else None
         if ready is not None:
             ws, sr = [ready[0]], ready[1]
@@ -366,7 +368,7 @@ def synth(text, kind, lang, g):
         if len(w) / SR > (0.8 + 0.11 * len(ct) if g[0] == "t" else 1.5 + words * 0.8):
             sim, heard = 0.0, "(too long)"
         else:
-            sim, heard = similarity(w, ct, lang) if words >= 2 or lang == "br" else (1.0, "")
+            sim, heard = similarity(w, ct, lang) if words >= 2 or lang == "br" or again else (1.0, "")
             if g[0] == "t" and heard:
                 a, b = (heard, norm(ct)) if lang != "br" else (heard.replace(" ", ""), norm(ct).replace(" ", ""))
                 sim = min(1.0, difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() - 0.03)
@@ -459,7 +461,7 @@ def record_words():
                 return
             batch = L[b:b + 40]
             t1 = time.time()
-            clips = [synth(w["t"], "x", lang, g) for w in batch]
+            clips = [synth(w["t"], "x", lang, g, max(0, REDO.get(w["k"], 0) - 1)) for w in batch]
             h = __import__("hashlib").md5("|".join(w["k"] + str(REDO.get(w["k"], "")) for w in batch).encode()).hexdigest()[:10]
             fn = f"w-{lang}-{g}-{h}.mp3"
             tm = build(clips, os.path.join(OUT, fn))
@@ -546,12 +548,12 @@ def record_says(poll=False):
             return
         t1, new, sec = time.time(), {}, 0
         FIRST.clear()
-        if len(group) > 1:
+        if len(group) > 1 and not any(REDO.get(x["k"], 0) > 1 for x in group):
             together([(x["t"], x["lang"], "t" + x["v"]) for x in group])
         for x in group:
             SAID.add(x["k"])
             try:
-                w = synth(x["t"], "s", x["lang"], "t" + x["v"])
+                w = synth(x["t"], "s", x["lang"], "t" + x["v"], max(0, REDO.get(x["k"], 0) - 1))
                 tmp = f"/tmp/say{SHARD}.mp3"
                 encode(np.concatenate([np.zeros(int(.05 * SR), np.float32), w, np.zeros(int(.1 * SR), np.float32)]), tmp, "48k")
                 new[x["k"]] = open(tmp, "rb").read(); sec += len(w) / SR

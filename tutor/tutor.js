@@ -700,6 +700,26 @@ const T={
   "env. {n} min",
   "aprox. {n} min",
   "about {n} min"],
+ errNet:["Keine Verbindung zu Claude. Prüfe das Internet und versuche es nochmals.",
+  "Pas de connexion avec Claude. Vérifie Internet et réessaie.",
+  "Sem ligação ao Claude. Verifica a Internet e tenta outra vez.",
+  "No connection to Claude. Check the internet and try again."],
+ errKey:["Der Claude-Schlüssel wird nicht angenommen. Bitte unter Eltern › Claude prüfen.",
+  "La clé Claude n'est pas acceptée. À vérifier sous Eltern › Claude.",
+  "A chave do Claude não é aceite. Verifica em Eltern › Claude.",
+  "The Claude key is not accepted. Please check it under Eltern › Claude."],
+ errCredit:["Das Claude-Guthaben ist aufgebraucht. Es lässt sich in der Anthropic Console aufladen.",
+  "Le crédit Claude est épuisé. Il se recharge dans la console Anthropic.",
+  "O crédito do Claude acabou. Pode ser carregado na consola da Anthropic.",
+  "The Claude credit is used up. It can be topped up in the Anthropic Console."],
+ errBusy:["Claude ist gerade überlastet. Versuche es in einer Minute nochmals.",
+  "Claude est surchargé en ce moment. Réessaie dans une minute.",
+  "O Claude está sobrecarregado. Tenta outra vez daqui a um minuto.",
+  "Claude is overloaded right now. Try again in a minute."],
+ noHint:["Ein Tipp kommt, sobald {T} etwas gefragt hat.",
+  "Une aide arrive dès que {T} a posé une question.",
+  "A ajuda aparece assim que {T} fizer uma pergunta.",
+  "A hint comes as soon as {T} has asked something."],
  errLoad:["Das hat gerade nicht geklappt.",
   "Ça n'a pas marché.",
   "Não funcionou desta vez.",
@@ -1106,15 +1126,17 @@ const devParts=(text,lang,p,L)=>segParts(text,lang,p,flow,L),recParts=(text,lang
    Nothing personal is ever listed: a sentence with the name of a person of this device is not recorded. */
 const RECB=()=>window.__TU_REC||"https://raw.githubusercontent.com/Domala-ch/pokelearn-lesen/stimme/t/";
 const ix0=()=>{try{return new Set(JSON.parse(localStorage.getItem("pl-say-ix")||"[]"))}catch(e){return new Set()}};   // the list as it was last time: known from the first moment
-const REC_={ix:ix0(),at:0,pr:null,got:new Map(),bad:new Set()};
+// a recording that was made again has a number (index.json, «r»): devices then fetch the new one instead of the one they kept
+const rv0=()=>{try{return JSON.parse(localStorage.getItem("pl-say-r")||"{}")||{}}catch(e){return{}}};
+const REC_={ix:ix0(),rv:rv0(),at:0,pr:null,got:new Map(),bad:new Set()};
 const recOn=()=>{try{return STANDALONE&&window.__TU_NOREC!==true&&S.tuRec!==false}catch(e){return false}};
 // a file of the branch «stimme». The public address may be up to five minutes behind; a device that is connected to the family's store
 // can ask GitHub itself and has new recordings at once
 async function recNet(f,fresh){let tk=null;try{const c=!window.__TU_REC&&SYNC.cfg&&SYNC.cfg();tk=c&&c.token}catch(e){}
- const api=()=>fetch("https://api.github.com/repos/Domala-ch/pokelearn-lesen/contents/t/"+f+"?ref=stimme",{headers:{Accept:"application/vnd.github.raw+json",Authorization:"Bearer "+tk},cache:"no-store"}),pub=()=>fetch(RECB()+f);
+ const api=()=>fetch("https://api.github.com/repos/Domala-ch/pokelearn-lesen/contents/t/"+f.split("?")[0]+"?ref=stimme",{headers:{Accept:"application/vnd.github.raw+json",Authorization:"Bearer "+tk},cache:"no-store"}),pub=()=>fetch(RECB()+f);
  let r=null;for(const g of tk?(fresh?[api,pub]:[pub,api]):[pub]){try{r=await g();if(r.ok)return r.arrayBuffer()}catch(e){}}throw new Error("rec "+(r?r.status:"offline"))}
 function recIndex(force){if(!recOn())return Promise.resolve(REC_.ix);if(REC_.pr)return REC_.pr;if(!force&&Date.now()-REC_.at<45000)return Promise.resolve(REC_.ix);REC_.at=Date.now();
- return REC_.pr=recNet("index.json",true).then(m=>JSON.parse(new TextDecoder().decode(m))).then(j=>{if(j&&j.k){REC_.ix=new Set(Object.keys(j.k));REC_.bad.clear();try{localStorage.setItem("pl-say-ix",JSON.stringify([...REC_.ix]))}catch(e){}}},()=>{}).then(()=>{REC_.pr=null;return REC_.ix})}
+ return REC_.pr=recNet("index.json",true).then(m=>JSON.parse(new TextDecoder().decode(m))).then(j=>{if(j&&j.k){REC_.ix=new Set(Object.keys(j.k));REC_.rv=j.r||{};REC_.bad.clear();try{localStorage.setItem("pl-say-r",JSON.stringify(REC_.rv));localStorage.setItem("pl-say-ix",JSON.stringify([...REC_.ix]))}catch(e){}}},()=>{}).then(()=>{REC_.pr=null;return REC_.ix})}
 // the names of the people on this device; a name that only addresses the learner («Hallo Nico!») is left out of the spoken words
 const names=()=>{const s=new Set();try{store().profiles.forEach(p=>p.name&&s.add(p.name))}catch(e){}try{FAM.list().forEach(p=>p.name&&s.add(p.name))}catch(e){}try{if(S.name&&S.name!=="Spieler")s.add(S.name)}catch(e){}return[...s].map(x=>x.trim()).filter(x=>x.length>=2)};
 const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -1129,11 +1151,11 @@ const recHas=(text,lang,p,L)=>{const R=recOn()&&REC_.ix.size?recList(text,lang,p
 // a role-play whose tutor lines are written ahead (all new lessons): it can be spoken by recordings and never has to wait
 const scripted=L=>!!(L&&L.roleplay&&Array.isArray(L.roleplay.turns)&&L.roleplay.turns.length>=3);
 // one recording: from memory, from the device, or from the net (then kept on the device)
-const mp3=new Map();
-async function recBytes(k){const id="r|"+k,d=await sdb(),K=await kept();if(d&&K.has(id)){try{const v=await rq(d.transaction("a").objectStore("a").get(id));if(v&&v.m)return v.m}catch(e){}}
- const m=await recNet(k+".mp3");if(d)try{const meta=[m.byteLength,Date.now()],tx=d.transaction(["a","m"],"readwrite");tx.objectStore("a").put({m},id);tx.objectStore("m").put(meta,id);K.set(id,meta);K.sum=(K.sum||0)+meta[0];if(K.sum>KEEP_MAX)keptTrim(K,d)}catch(e){}return m}
-function recBuf(k){let q=mp3.get(k);if(!q){q=recBytes(k);mp3.set(k,q);q.catch(()=>mp3.delete(k));if(mp3.size>120)mp3.delete(mp3.keys().next().value)}return q}
-async function recGet(k){const id="r|"+k,h=BANK.get(id);if(h)return h;const m=await recBuf(k),O=window.OfflineAudioContext||window.webkitOfflineAudioContext,c=O?new O(1,1,24000):acGet();
+const mp3=new Map(),rid=k=>`r${REC_.rv[k]||""}|${k}`;
+async function recBytes(k){const id=rid(k),d=await sdb(),K=await kept();if(d&&K.has(id)){try{const v=await rq(d.transaction("a").objectStore("a").get(id));if(v&&v.m)return v.m}catch(e){}}
+ const m=await recNet(k+".mp3"+(REC_.rv[k]?"?r="+REC_.rv[k]:""));if(d)try{const meta=[m.byteLength,Date.now()],tx=d.transaction(["a","m"],"readwrite");tx.objectStore("a").put({m},id);tx.objectStore("m").put(meta,id);K.set(id,meta);K.sum=(K.sum||0)+meta[0];if(K.sum>KEEP_MAX)keptTrim(K,d)}catch(e){}return m}
+function recBuf(k){const id=rid(k);let q=mp3.get(id);if(!q){q=recBytes(k);mp3.set(id,q);q.catch(()=>mp3.delete(id));if(mp3.size>120)mp3.delete(mp3.keys().next().value)}return q}
+async function recGet(k){const id=rid(k),h=BANK.get(id);if(h)return h;const m=await recBuf(k),O=window.OfflineAudioContext||window.webkitOfflineAudioContext,c=O?new O(1,1,24000):acGet();
  const b=await new Promise((res,rej)=>{const q=c.decodeAudioData(m.slice(0),res,rej);if(q&&q.then)q.then(res,rej)}),x=b.getChannelData(0),sr=b.sampleRate;
  // the silence at both ends goes, the pauses between the stretches are set here
  let s=0,e=x.length;while(s<e&&Math.abs(x[s])<.012)s++;while(e>s&&Math.abs(x[e-1])<.008)e--;s=Math.max(0,s-Math.round(sr*.03));e=Math.min(x.length,e+Math.round(sr*.05));if(e-s<sr*.05)throw new Error("rec empty");
@@ -1215,7 +1237,7 @@ async function say(text,lang,o){o=o||{};text=String(text||"").trim();if(!text)re
     let rate=1;try{if(sp<1&&PEL&&PEL._ok)rate=.86}catch(e){}const ctl={};curCtl=ctl;
     if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(R.map(x=>x.t).join(" "),lang,a,sr),()=>ctl.clock?ctl.clock():-1)}catch(e){}}faceState("speaking");TU.lastVoice="rec";
     const r=await playPCM(a,sr,{pad:PAD,fx:false,ctl,rate});if(tok!==sayTok||r==="interrupted")return"stopped";if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
-   R.forEach(x=>{if(!x.dev&&!BANK.has("r|"+x.k))REC_.bad.add(x.k)})}}
+   R.forEach(x=>{if(!x.dev&&!BANK.has(rid(x.k)))REC_.bad.add(x.k)})}}
  TU.lastVoice="dev";
  if(liveOK()){voiceWatch();const PT=devParts(text,lang,p),parts=PT.map(x=>x.t),E=PT.map(x=>prep(x.t,x.l));if(o.next)try{devParts(String(o.next),lang,p).forEach(x=>prep(x.t,x.l))}catch(e){}
   let i=0,started=false;const dots=setTimeout(()=>{if(tok===sayTok&&!started)faceState("thinking")},500);
@@ -1259,8 +1281,8 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
  stopSay();let stop=false,M=null,B=[],n=0,off=0,seen=0,cost=0,text="",kept="",end=-1,quietEnd=false,err="";const t0=Date.now(),me=REC={stop:()=>{stop=true}};
  // when was the last sound of the voice? Loudness against the quietest moments so far. It knows at once that the learner has finished;
  // where the room is too loud for that, the place of the last word in the sound decides (tail).
- let floor=0,peak=0,voice=-1,run=0;const ear=y=>{for(let i=0;i<y.length;i+=320){let e=0;const m=Math.min(y.length,i+320);for(let k=i;k<m;k++)e+=y[k]*y[k];e=Math.sqrt(e/(m-i))+1e-6;floor=floor?(e<floor?floor+(e-floor)*.3:floor*1.004):Math.min(e,.01);peak=Math.max(peak*.9995,e);
-  if(e>Math.max(floor*3,peak*.06,.0012)){run++;if(run>=2)voice=n-(y.length-m)}else run=0}};
+ let floor=0,peak=0,voice=-1,run=0,said=0;const ear=y=>{for(let i=0;i<y.length;i+=320){let e=0;const m=Math.min(y.length,i+320);for(let k=i;k<m;k++)e+=y[k]*y[k];e=Math.sqrt(e/(m-i))+1e-6;floor=floor?(e<floor?floor+(e-floor)*.3:floor*1.004):Math.min(e,.01);peak=Math.max(peak*.9995,e);
+  if(e>Math.max(floor*3,peak*.06,.0012)){run++;if(run>=2){voice=n-(y.length-m);said+=.02}}else run=0}};
  state("wait");faceState("listening");const loading=HEAR.load(lang);
  const bye=r=>{if(REC===me)REC=null;try{M&&M.stop()}catch(e){}faceState("idle");return r};
  try{M=await micOpen(y=>{B.push(y);n+=y.length;ear(y)})}catch(e){const nm=e&&e.name;const no=nm==="NotAllowedError"||nm==="SecurityError";try{console.warn("mic",nm,e&&e.message)}catch(x){}bye();TU.micErr=String(nm||e&&e.message||"?");if(!no&&!stop&&SRC&&!srBlocked)return srListen(o);return {text:"",err:no?"denied":"nomic"}}
@@ -1268,7 +1290,7 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
  if(!stop)state("on");
  const pcm=()=>{const a=new Float32Array(n-off);let at=0,pos=0;for(const b of B){const from=Math.max(0,off-pos);if(from<b.length){a.set(from?b.subarray(from):b,at);at+=b.length-from}pos+=b.length}return a};
  const full=()=>tgT(p,(kept+" "+text).replace(/\s+/g," ").trim());
- const write=async last=>{const len=n-off;if(len<SR*.25)return;const at=n,r=await HEAR.text(pcm(),{expect:exp,vocab:voc,tol:o.tol===undefined?3:o.tol,final:!!last||voice>=0&&at-voice>SR*.3});if(r.err){err=r.err;return}cost=r.ms;seen=at;const was=text;text=r.text||"";end=r.end;if(text!==was&&o.onText)try{o.onText(full())}catch(e){}};
+ const write=async last=>{const len=n-off;if(len<SR*.25)return;const at=n,r=await HEAR.text(pcm(),{expect:exp,vocab:voc,tol:o.tol===undefined?3:o.tol,final:!!last||voice>=0&&at-voice>SR*.3});if(r.err){err=r.err;try{console.warn("hear",err)}catch(e){}return}cost=r.ms;seen=at;const was=text;text=r.text||"";end=r.end;if(text!==was&&o.onText)try{o.onText(full())}catch(e){}};
  // the same sentence again, complete: no need to wait for a long silence
  const whole=()=>exp&&exp.some(e=>{const A=align(e,full());return A.ratio===1});
  // the suggested answer was said word for word (role-play): the learner has finished, a short silence is enough
@@ -1281,13 +1303,18 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
   const tail=!text?0:Math.max((seen-off)/SR-end,voice>=0&&seen-voice>SR*.28?(n-voice)/SR:0),more=need>=3&&words(full()).length<need*.7?1.2:0;
   // the recogniser sets a full stop or a question mark where a sentence sounds finished: then a short silence is enough
   const fin=!exp&&/[.?!]$/.test(text)&&words(text).length>=3;
-  if(text&&tail>=(whole()?Math.min(.65,quiet):asHint()?Math.min(.8,quiet):fin?Math.min(1.1,quiet):quiet+more)){quietEnd=true;break}
+  // Is somebody still speaking? At the start of a sentence the recogniser may write only «Il.» for seconds, although the voice goes on. In a
+  // quiet room (the voice stands far above the background) listening then never ends; in a noisy one it waits a good deal longer.
+  // (a word that was only imagined in the silence before the first sound does not count as an answer)
+  const speaking=voice>=0&&(n-voice)/SR<.45||said<.2&&total<8,clear=peak>floor*12||said<.2,go=whole()||asHint();
+  if(text&&!(speaking&&clear&&!go)&&tail>=(whole()?Math.min(.65,quiet):asHint()?Math.min(.8,quiet):fin&&!speaking?Math.min(1.1,quiet):quiet+more+(speaking?1.2:0))){quietEnd=true;break}
   if(!text&&!kept&&total>(o.silentMs||12000)/1000)break;if(!text&&kept&&seg>=quiet+.6)break;
   if(total>(o.maxMs||30000)/1000)break;
   // a long speech is written down piece by piece, cut at a breath
   if(!exp&&text&&((seg>11&&tail>.6)||seg>24)){await write(true);kept=(kept+" "+text).trim();text="";off=Math.max(off,n-Math.round(SR*.15));seen=n;end=-1;while(B.length&&off>B[0].length){off-=B[0].length;n-=B[0].length;seen-=B[0].length;B.shift()}}
  }
  try{M.stop()}catch(e){}if(!err&&(n-off)/SR>.3&&!(voice>=0&&seen-voice>SR*.28))await write(true);
+ if(said<.1){text="";kept=""}      // nobody spoke: a word imagined in the silence is not an answer
  if(err&&!full()&&HEAR.st!=="ready"){bye();return SRC&&!srBlocked?srListen(o):{text:"",err:"nomic"}}
  return bye({text:full(),err:"",ms:Date.now()-t0})}
 function listen(o){o=o||{};return hearOK()?hearListen(o):srListen(o)}
@@ -1372,7 +1399,10 @@ function copeNote(k){const c=k.cope.slice(-3);if(c.length<2)return"";const hard=
 /* ================= Claude ================= */
 const hasKey=()=>{try{return !STANDALONE||!!plKey()}catch(e){return true}};
 const bad=()=>Object.assign(new Error("bad answer"),{code:"invalid_json"});
-async function ask(prompt,o){if(typeof sample==="undefined"||!sample)throw Object.assign(new Error("no claude"),{code:"no_key"});return sample.json(prompt,o||{})}
+let askErr=null;
+async function ask(prompt,o){if(typeof sample==="undefined"||!sample)throw askErr=Object.assign(new Error("no claude"),{code:"no_key"});try{const j=await sample.json(prompt,o||{});askErr=null;return j}catch(e){askErr=e;throw e}}
+// why it did not work, in the learner's own language (e: the error, otherwise the last one)
+const whyFail=e=>{const c=(e||askErr||{}).code;return t({no_key:"needKey",bad_key:"errKey",credit:"errCredit",network:"errNet",rate_limited:"errBusy"}[c]||"errLoad")};
 const LVRULE={A1:"present tense, only the most common 500 words, sentences of 4–7 words, concrete everyday things, speak like to a beginner",A2:"simple past and future allowed, about 1000 common words, sentences up to 10 words",B1:"natural everyday language with some subordinate clauses, common idioms made clear by context",B2:"natural, nuanced language with idiomatic expressions and varied structures"};
 const WLEN={A1:[8,"2–3 short sentences"],A2:[20,"4–5 sentences"],B1:[45,"a short paragraph of about 60 words"],B2:[80,"a structured text of about 110 words"]};
 // the learner's own language as this app writes it, and how the learner is addressed
@@ -1601,7 +1631,7 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
 window.__TU_CORE={appL,helpStage,helpAfter,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
- langSegs,recParts,devParts,recList,recHas,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:p=>{const j=sayJobs(p);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
+ langSegs,recParts,devParts,recList,recHas,whyFail,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:p=>{const j=sayJobs(p);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
  placePrompt,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();
 (function(){
@@ -1744,7 +1774,7 @@ function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;
  if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;
- pr.then(ready,e=>{if(!here())return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&(e.code==="no_key"||e.code==="bad_key")?t("needKey"):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
+ pr.then(ready,e=>{if(!here())return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&["no_key","bad_key","credit","network","rate_limited"].includes(e.code)?C.whyFail(e):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
 
 /* ================= exercises: one answer per task, checked at once, explained, and asked again later if it was wrong ================= */
 const qHtml=q=>esc(q).replace(/_{3,}/g,'<span class="tu-gap"></span>');
@@ -1773,7 +1803,7 @@ function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip
   if(info.say&&!p.mute)say(info.say,p.to,{sub:false});else if(ok&&!p.mute&&Math.random()<.3)sayLine("good")}
  // an answer that is not on the list: Claude looks at it once more (another correct solution counts). undefined = the task is gone
  async function second(x,v){if(o.silent||!hasKey())return{ok:false,why:""};const it=document.getElementById("tuItem"),b=$("tuCheck");if(b)b.disabled=true;let note=it&&it.querySelector(".tu-judge");if(it&&!note){note=document.createElement("p");note.className="muted tu-s tu-judge";it.appendChild(note)}if(note)note.textContent=t("judgeWait");C.faceState("thinking");
-  let j=null;try{j=await Promise.race([ask(judgeExPrompt(p,x,v),{modelTier:"quick",maxTokens:200}),sleep(9000)])}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return undefined;if(note)note.remove();return{ok:!!(j&&j.ok===true),why:j&&j.ok===false?natT(p,j.why||""):""}}
+  let j=null;try{j=await Promise.race([ask(judgeExPrompt(p,x,v),{modelTier:"quick",maxTokens:500}),sleep(9000)])}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return undefined;if(note)note.remove();return{ok:!!(j&&j.ok===true),why:j&&j.ok===false?natT(p,j.why||""):""}}
  function draw(){const x=cur,ty=x.type,card=inner=>h(head()+`<div class="card tu-q" id="tuItem">${inner}</div>`);
   // a card that is painted again after every tap keeps its place on the screen
   let drawn=false;const recard=inner=>{const it=drawn&&document.getElementById("tuItem");if(it)it.innerHTML=inner;else{card(inner);drawn=true}};
@@ -1810,7 +1840,7 @@ function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip
    const check=async(v,st)=>{stopListen();
     if(dict){const A=align(x.t,v),extra=words(v).length-words(x.t).length,ok=A.ratio===1&&extra<=0,acc=ok&&fold(norm(v))===fold(norm(x.t))&&norm(v)!==norm(x.t);return result(ok,{html:`<p class="tu-cmp" lang="${p.to}">${marked(x.t,A.hit)}</p>`,note:acc?t("accNote"):"",say:x.t})}
     const r=matchAny(v,x.a);if(r)return result(true,{note:r==="accent"?lbl("accNote")+" "+x.a[0]:x.full&&!same(v,x.full)?x.full:"",say:x.a[0]});
-    if(x.nojudge||!hasKey())return result(false,{sol:x.a[0],say:x.a[0]});$("tuCheck").disabled=true;if(st)st.textContent=t("judgeWait");C.faceState("thinking");let j=null;try{j=await ask(judgePrompt(p,x,v),{modelTier:"quick",maxTokens:300})}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return;
+    if(x.nojudge||!hasKey())return result(false,{sol:x.a[0],say:x.a[0]});$("tuCheck").disabled=true;if(st)st.textContent=t("judgeWait");C.faceState("thinking");let j=null;try{j=await ask(judgePrompt(p,x,v),{modelTier:"quick",maxTokens:500})}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return;
     if(!j||typeof j.ok!=="boolean")return result(align(x.a[0],v).ratio>=.9&&words(v).length<=words(x.a[0]).length+1,{sol:x.a[0],say:x.a[0]});if(st)st.textContent="";
     const bt=j.better?tgT(p,j.better):"";result(j.ok,{sol:bt||x.a[0],note:j.ok?"":natT(p,j.why||""),say:j.ok?v:(bt||x.a[0])})};
    if(byCards){const d=deck(),pool=shuf([...d.ws,...d.extra].map((w,i)=>({w,i}))),sel=[];
@@ -1840,7 +1870,7 @@ window.__TU_UI={shell,bar,prog,go,back,h,body,wait,runItems,field,fieldWire,mark
 "use strict";
 if(window.TUTOR)return;
 const C=window.__TU_CORE,D=window.__TU_DATA,U=window.__TU_UI;
-const {TU,store,keep,P,t,tn,lbl,quo,natT,tgT,checkedEx,va,unitTitle,touchStreak,esc,pick,shuf,sleep,norm,words,align,faceLoad,faceState,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,hasKey,ask,prepare,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,WLEN,skillAdd,afterLesson,setLevel,srsAdd,srsDue,errAdd,reward,$}=C;
+const {TU,store,keep,P,t,tn,lbl,quo,natT,tgT,checkedEx,va,unitTitle,touchStreak,esc,pick,shuf,sleep,norm,words,align,faceLoad,faceState,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,hasKey,ask,whyFail,prepare,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,WLEN,skillAdd,afterLesson,setLevel,srsAdd,srsDue,errAdd,reward,$}=C;
 const {LN,LEVELS,UNITS,GRAM}=D,{shell,bar,prog,go,h,body,wait,runItems,field,fieldWire,marked,fill,cap,IC}=U;
 // the microphone button: it only looks switched on when every word is really being heard
 const micState=(mb,st,on)=>x=>{mb.classList.toggle("on",x==="on");mb.classList.toggle("busy",x!=="on");if(st)st.textContent=x==="on"?(on||t("speakNow")):x==="load"?fill(t("hearLoad"),{n:HEAR.pct||0}):t("micWait")};
@@ -1936,7 +1966,7 @@ function gramWire(g,root){(root||body()).querySelectorAll(".tu-ex").forEach(el=>
 /* ================= writing: a short text that Lena corrects and explains ================= */
 // o.blocks: chunks of the lesson that can be tapped into the text (shown at once with o.open, otherwise on request)
 function writeView(o){const p=P(),bl=[...new Set((o.blocks||[]).map(b=>String(b||"").trim()).filter(Boolean))].slice(0,10),need=Math.max(3,Math.round(WLEN[p.level][0]*.6));if(!TU.les)bar(t("mWrite"));
- h(count(o.title||t("mWrite"))+`<div class="card tu-q" id="tuItem"><p class="tu-qt">${esc(o.task)}</p><p class="eyebrow">${esc(t("wlen")[lvI()])}</p>${o.err?`<p class="tu-warn">${esc(o.err)}</p>`:""}${field({area:true,rows:5,ph:t("writePh"),value:o.value||""})}${bl.length?`<div id="tuBl"${o.open?"":" hidden"}><p class="muted tu-s">${esc(t("blocksT"))}</p><div class="tu-pool" lang="${p.to}">${bl.map(b=>`<button class="tu-chip">${esc(b)}</button>`).join("")}</div></div>`:""}<div class="row tu-wrap"><small class="muted" id="tuWc"></small><button class="btn primary" id="tuCheck">${esc(t("check"))}</button>${bl.length&&!o.open?`<button class="btn small ghost" id="tuBb">${esc(t("blocksShow"))}</button>`:""}${o.skip?`<button class="btn ghost" id="tuSk">${esc(t("skip"))}</button>`:""}</div></div>`);
+ h((TU.les?count(o.title||t("mWrite")):"")+`<div class="card tu-q" id="tuItem"><p class="tu-qt">${esc(o.task)}</p><p class="eyebrow">${esc(t("wlen")[lvI()])}</p>${o.err?`<p class="tu-warn">${esc(o.err)}</p>`:""}${field({area:true,rows:5,ph:t("writePh"),value:o.value||""})}${bl.length?`<div id="tuBl"${o.open?"":" hidden"}><p class="muted tu-s">${esc(t("blocksT"))}</p><div class="tu-pool" lang="${p.to}">${bl.map(b=>`<button class="tu-chip">${esc(b)}</button>`).join("")}</div></div>`:""}<div class="row tu-wrap"><small class="muted" id="tuWc"></small><button class="btn primary" id="tuCheck">${esc(t("check"))}</button>${bl.length&&!o.open?`<button class="btn small ghost" id="tuBb">${esc(t("blocksShow"))}</button>`:""}${o.skip?`<button class="btn ghost" id="tuSk">${esc(t("skip"))}</button>`:""}</div></div>`);
  let warned=false;const el=fieldWire(),cnt=()=>{const n=words(el.value).length,short=n<need;$("tuWc").textContent=tn("nWords",n)+(short?" · "+fill(t("writeMin"),{n:need}):"");$("tuWc").classList.toggle("tu-warnc",warned&&short);return n};el.oninput=cnt;cnt();
  const sk=$("tuSk");if(sk)sk.onclick=()=>o.onDone(null);
  // a building block is added to the text; one that ends in «…» waits for the learner to finish it
@@ -1945,7 +1975,7 @@ function writeView(o){const p=P(),bl=[...new Set((o.blocks||[]).map(b=>String(b|
  $("tuCheck").onclick=async()=>{const text=el.value.trim();if(cnt()<need){warned=true;cnt();return el.focus()}
   const scr=TU.screen;wait(t("writeCheck"));let j=null;try{j=await ask(writePrompt(p,o.task+" ("+WLEN[p.level][1]+")",text),{maxTokens:1800})}catch(e){}
   if(TU.screen!==scr||!body().querySelector(".tu-wait"))return;faceState("idle");
-  if(!j||typeof j.corrected!=="string")return writeView(Object.assign({},o,{value:text,err:t("errLoad")}));
+  if(!j||typeof j.corrected!=="string")return writeView(Object.assign({},o,{value:text,err:whyFail()}));
   j.corrected=tgT(p,j.corrected);j.tip=natT(p,j.tip);j.strong=natT(p,j.strong);
   if(j.ontask===false)return writeView(Object.assign({},o,{value:text,err:j.tip||t("errLoad")}));
   // a correction is only shown if the marked words really stand in the learner's text and the better form is different
@@ -1954,13 +1984,13 @@ function writeView(o){const p=P(),bl=[...new Set((o.blocks||[]).map(b=>String(b|
   // mark the mistakes in the learner's own text
   const spans=[];for(const [i,f] of fixes.entries()){let k=-1,from=0;while((k=text.indexOf(f.orig,from))>=0){if(!spans.some(s=>k<s.b&&k+f.orig.length>s.a))break;from=k+1}if(k>=0)spans.push({a:k,b:k+f.orig.length,i})}
   spans.sort((x,y)=>x.a-y.a);let mine="",at=0;for(const s of spans){mine+=esc(text.slice(at,s.a))+`<mark>${esc(text.slice(s.a,s.b))}</mark>`;at=s.b}mine+=esc(text.slice(at));
-  h(count(o.title||t("mWrite"))+`<div class="card tu-corr">${j.strong?`<p class="tu-strong">${esc(j.strong)}</p>`:""}<p class="eyebrow">${esc(t("yourText"))}</p><p class="tu-mine"${tl()}>${mine}</p>
+  h((TU.les?count(o.title||t("mWrite")):"")+`<div class="card tu-corr">${j.strong?`<p class="tu-strong">${esc(j.strong)}</p>`:""}<p class="eyebrow">${esc(t("yourText"))}</p><p class="tu-mine"${tl()}>${mine}</p>
    <p class="eyebrow">${esc(t("corrected"))}</p><button class="tu-ex" id="tuRd">${IC.play}<span><b${tl()}>${esc(j.corrected)}</b></span></button>
    ${fixes.length?`<ul class="tu-fixes">${fixes.map(f=>`<li><span${tl()}><s>${esc(f.orig)}</s> → <b>${esc(f.better)}</b></span><i class="tu-tag">${esc(t("et")[f.type]||t("et").gr)}</i>${f.why?`<small>${esc(f.why)}</small>`:""}</li>`).join("")}</ul>`:`<p class="tu-strong">${esc(t("noErr"))}</p>`}
    ${j.tip?`<p class="tu-tip"><b>${esc(lbl("nextTip"))}</b> ${esc(j.tip)}</p>`:""}${o.model?`<details class="tu-model"><summary>${esc(t("modelAns"))}</summary><p${tl()}>${esc(o.model)}</p></details>`:""}</div><button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);
   $("tuRd").onclick=()=>say(j.corrected,p.to,{sub:false});$("tuGo").onclick=()=>{stopSay();o.onDone({val,n:fixes.length})};const F=getFace();if(F)F.react(fixes.length<=1?"praise":"nod");if(j.strong&&!C.recComing())say(j.strong,p.from)}}
 function freeWrite(){const p=P();TU.screen="write";$("tuRoot").dataset.screen="write";bar(t("mWrite"));
- h(`<div class="card tu-form"><p>${esc(t("writeSub"))}</p><p class="eyebrow">${esc(t("chooseTopic"))}</p><div class="tu-chips">${t("topics").slice(0,6).map((x,i)=>`<button class="tu-chip" data-i="${i}">${esc(x)}</button>`).join("")}</div>${hasKey()?"":`<p class="tu-warn">${esc(t("needKey"))}</p>`}</div>`);
+ h(`<div class="card tu-form"><p>${esc(t("writeSub"))}</p><p class="eyebrow">${esc(t("chooseTopic"))}</p><div class="tu-chips">${t("topics").slice(0,6).map((x,i)=>`<button class="tu-chip" data-i="${i}"${hasKey()?"":" disabled"}>${esc(x)}</button>`).join("")}</div>${hasKey()?"":`<p class="tu-warn">${esc(t("needKey"))}</p>`}</div>`);
  body().querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{if(!hasKey())return;writeView({task:fill(t("writeTask"),{x:t("topics")[+b.dataset.i]}),onDone:r=>{if(r){touchStreak(p);reward(p,8);keep()}go("home")}})})}
 
 /* ================= speaking with Lena ================= */
@@ -1969,7 +1999,7 @@ const tidySaid=x=>typeof x==="string"?x.trim():"";
 const micFail=(st,r)=>{st.textContent=t(r.err==="denied"?"micDenied":"micAgain")+(r.err!=="denied"&&TU.micErr?" ("+TU.micErr+")":"")};
 function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.goals||[],phrases:o.phrases||[],topic:o.topic||"",max:o.max,hist:[],cope:[],turns:0,hint:"",busy:true,voice:false,fixes:[],done:false};let hearing=false;
  if(!TU.les)bar(t("freeTalk"));
- h(count(t(o.mode==="role"?"roleT":"freeTalk"))+`${o.mode==="role"?`<details class="card tu-scene"><summary><b>${esc(t("yourGoals"))}</b> <span>${esc(k.goals.join(" · "))}</span></summary><p>${esc(k.scene)}</p>${k.phrases.length?`<p class="eyebrow">${esc(t("useful"))}</p><div class="tu-phr">${k.phrases.map((x,i)=>`<button class="tu-chip" data-i="${i}" title="${esc(x.n)}"${tl()}>${esc(x.t)}</button>`).join("")}</div>`:""}</details>`:""}
+ h((TU.les?count(t("roleT")):o.topicN?count(o.topicN):"")+`${o.mode==="role"?`<details class="card tu-scene"><summary><b>${esc(t("yourGoals"))}</b> <span>${esc(k.goals.join(" · "))}</span></summary><p>${esc(k.scene)}</p>${k.phrases.length?`<p class="eyebrow">${esc(t("useful"))}</p><div class="tu-phr">${k.phrases.map((x,i)=>`<button class="tu-chip" data-i="${i}" title="${esc(x.n)}"${tl()}>${esc(x.t)}</button>`).join("")}</div>`:""}</details>`:""}
   <div class="tu-msgs" id="tuMsgs"></div>
   <div class="tu-dock"><div class="tu-hintbox" id="tuHint" hidden></div><p class="muted tu-s" id="tuSt">${esc(micOK()?"":t("noMic"))}</p>
    <div class="tu-say">${micOK()?`<button class="tu-mic" id="tuMic" aria-label="${esc(t("say"))}">${IC.mic}</button>`:""}<div class="tu-type">${field({ph:t("writeMsg")})}<button class="tu-send" id="tuSend" aria-label="${esc(t("send"))}" title="${esc(t("send"))}">${IC.send}</button></div></div>
@@ -1979,14 +2009,15 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
  const add=(who,text,tr)=>{const el=document.createElement("div");el.className="tu-b "+who;el.innerHTML=`<span${tl()}>${esc(text)}</span>${tr?`<em${lvI()<=1?"":" hidden"}>${esc(tr)}</em>`:""}`;if(who==="t")el.onclick=()=>{const e=el.querySelector("em");if(e)e.hidden=false;if(!k.busy&&!hearing)say(text,p.to,{sub:false})};msgs.appendChild(el);down();return el};
  const lena=async(text,tr)=>{k.hist.push({who:"t",text});add("t",text,tr);await say(text,p.to,{tr:lvI()<=1?tr:""})};
  body().querySelectorAll(".tu-phr .tu-chip").forEach(b=>b.onclick=()=>{if(!k.busy&&!hearing)say(k.phrases[+b.dataset.i].t,p.to,{tr:k.phrases[+b.dataset.i].n})});
- async function reply(){let j=null;const dots=setTimeout(()=>{if(mine()&&k.busy){faceState("thinking");st.textContent=t("thinking")}},600);
+ let why=null;
+ async function reply(){let j=null;why=null;const dots=setTimeout(()=>{if(mine()&&k.busy){faceState("thinking");st.textContent=t("thinking")}},600);
   for(let a=0;a<2&&!j;a++){try{let early=false;
-    const r=await sample(turnPrompt(p,k),{modelTier:"quick",maxTokens:500,onText:({text})=>{if(early)return;const m=/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text||"");if(!m)return;early=true;try{warm([JSON.parse('"'+m[1]+'"')],p.to,2,true)}catch(e){}}});
-    const tx=String(r&&r.text||""),x=tx.indexOf("{"),y=tx.lastIndexOf("}");j=x>=0&&y>x?JSON.parse(tx.slice(x,y+1)):null;if(!j||!j.reply)j=null}catch(e){if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}
-  clearTimeout(dots);if(mine())st.textContent="";return j}
- async function turn(text,spoken){if(S_)return step(text,spoken);text=String(text||"").trim();if(k.busy||k.done||!text)return;k.busy=true;k.voice=!!spoken;k.turns++;k.hist.push({who:"u",text});const mineEl=add("u",text);$("tuHint").hidden=true;inp.value="";{const F=getFace();if(F)F.react("nod")}
+    const r=await sample(turnPrompt(p,k),{modelTier:"quick",maxTokens:1000,onText:({text})=>{if(early)return;const m=/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text||"");if(!m)return;early=true;try{warm([JSON.parse('"'+m[1]+'"')],p.to,2,true)}catch(e){}}});
+    const tx=String(r&&r.text||""),x=tx.indexOf("{"),y=tx.lastIndexOf("}");j=x>=0&&y>x?JSON.parse(tx.slice(x,y+1)):null;if(!j||!j.reply)j=null}catch(e){why=e;if(e&&e.code&&e.code!=="invalid_json")break}}
+  clearTimeout(dots);if(mine()){st.textContent="";if(!j)faceState("idle")}return j}
+ async function turn(text,spoken){if(S_)return step(text,spoken);text=String(text||"").trim();if(k.busy||k.done||!text)return;k.busy=true;{const b=$("tuRe");if(b)b.remove()}k.voice=!!spoken;k.turns++;k.hist.push({who:"u",text});const mineEl=add("u",text);$("tuHint").hidden=true;inp.value="";{const F=getFace();if(F)F.react("nod")}
   const j=await reply();if(!mine())return;
-  if(!j){k.hist.pop();k.turns--;mineEl.remove();inp.value=text;faceState("idle");st.textContent=t("errLoad");k.busy=false;return}
+  if(!j){k.hist.pop();k.turns--;mineEl.remove();inp.value=text;st.textContent=whyFail(why||{});k.busy=false;return}
   j.reply=tgT(p,j.reply);j.tr=natT(p,j.tr);j.hint=tgT(p,j.hint);if(j.fix&&j.fix.better)j.fix={better:tgT(p,j.fix.better),why:natT(p,j.fix.why)};
   if(j.fix&&j.fix.better&&norm(j.fix.better)!==norm(text)){k.fixes.push({said:text,better:j.fix.better,why:j.fix.why||""});const f=document.createElement("div");f.className="tu-fix";f.innerHTML=`<b>${esc(lbl("better"))}</b> <span${tl()}>${esc(j.fix.better)}</span>${j.fix.why?`<small>${esc(j.fix.why)}</small>`:""}`;mineEl.appendChild(f);down()}
   if(["hard","ok","easy"].includes(j.cope))k.cope.push(j.cope);k.hint=String(j.hint||"");if(k.hint)warm([k.hint],p.to,.5);
@@ -1994,7 +2025,7 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
  // A role-play with lines written ahead: the tutor answers without a pause and with the recorded voice. What the learner said is looked at
  // by Claude at the same time; a correction appears under the learner's own words when it is there, it never holds up the conversation.
  const S_=o.turns&&o.turns.length?o.turns:null;if(S_)k.max=S_.length;
- async function look(text,q,el){if(!hasKey())return;let j=null;try{j=await ask(C.fixPrompt(p,k,q,text),{modelTier:"quick",maxTokens:220})}catch(e){}if(!j||!mine())return;if(["hard","ok","easy"].includes(j.cope))k.cope.push(j.cope);
+ async function look(text,q,el){if(!hasKey())return;let j=null;try{j=await ask(C.fixPrompt(p,k,q,text),{modelTier:"quick",maxTokens:500})}catch(e){}if(!j||!mine())return;if(["hard","ok","easy"].includes(j.cope))k.cope.push(j.cope);
   const x=j.fix;if(x&&typeof x.better==="string"&&norm(x.better)!==norm(text)){const b=tgT(p,x.better),w=natT(p,x.why||"");k.fixes.push({said:text,better:b,why:w});const f=document.createElement("div");f.className="tu-fix";f.innerHTML=`<b>${esc(lbl("better"))}</b> <span${tl()}>${esc(b)}</span>${w?`<small>${esc(w)}</small>`:""}`;if(el.isConnected)el.appendChild(f)}}
  async function step(text,spoken){text=String(text||"").trim();if(k.busy||k.done||!text)return;k.busy=true;k.voice=!!spoken;const q=k.hist.length?k.hist[k.hist.length-1].text:"",x=S_[k.turns];k.turns++;k.hist.push({who:"u",text});const el=add("u",text);$("tuHint").hidden=true;inp.value="";st.textContent="";{const F=getFace();if(F)F.react("nod")}
   k.looks=(k.looks||[]);k.looks.push(look(text,q,el));if(!x)return finish();k.hint=x.hint;await sleep(window.__TU_FAST?5:120);if(!mine())return;await lena(x.t,x.n);if(!mine())return;k.busy=false;if(k.turns>=S_.length)return finish();if(k.voice&&micOK())hear()}
@@ -2002,24 +2033,28 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
   const r=await listen({code:codeOf(p.to),phrases:[...k.phrases.flatMap(x=>words(x.t)),...words(k.hint),...(TU.les&&TU.les.L?TU.les.L.vocab.flatMap(x=>words(x.t)):[])],onState:micState(mb,st),onText:s=>{st.textContent=s},likely:[k.hint].filter(Boolean),quietMs:p.kid||lvI()<=1?2000:1700,finalMs:p.kid||lvI()<=1?2000:1400,maxMs:45000});hearing=false;if(!mine()||!$("tuMsgs"))return;mb.classList.remove("on","busy");
   if(r.err==="denied"||r.err==="nomic"||r.err==="lang"){micFail(st,r);return}st.textContent="";if(r.text)turn(r.text,true);else st.textContent=t("tapMic")}
  const send=()=>{stopListen();turn(inp.value,false)};$("tuSend").onclick=send;if(mb)mb.onclick=hear;
- $("tuHelp").onclick=()=>{if(k.busy||!k.hint)return;const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(lbl("hintIs"))} <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
+ $("tuHelp").onclick=()=>{if(k.busy)return;if(!k.hint){st.textContent=t("noHint");return}const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(lbl("hintIs"))} <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
  $("tuEnd").onclick=()=>finish();
  async function finish(){if(k.done)return;k.done=true;stopListen();stopSay();if(k.looks)await Promise.race([Promise.all(k.looks),sleep(4000)]);const mineN=k.hist.filter(x=>x.who==="u").length;if(!mineN){TU.talk=null;return o.onDone(null)}
-  wait(t("feedbackWait"));let f=null;try{f=await ask(feedbackPrompt(p,k),{maxTokens:900})}catch(e){}if(!mine())return;TU.talk=null;faceState("idle");f=f&&typeof f==="object"?f:{};
+  wait(t("feedbackWait"));let f=null,noF="";try{f=await ask(feedbackPrompt(p,k),{maxTokens:900})}catch(e){noF=whyFail(e)}if(!mine())return;TU.talk=null;faceState("idle");f=f&&typeof f==="object"?f:{};
   f.msg=natT(p,f.msg);const N=x=>typeof x==="string"?natT(p,x):"",G=x=>typeof x==="string"?tgT(p,x):"";if(Array.isArray(f.strong))f.strong=f.strong.map(N).filter(Boolean);if(Array.isArray(f.focus))f.focus=f.focus.filter(x=>x&&x.better).map(x=>({said:tidySaid(x.said),better:G(x.better),why:N(x.why)}));if(Array.isArray(f.phrases))f.phrases=f.phrases.filter(x=>x&&x.t&&x.n).map(x=>({t:G(x.t),n:N(x.n)}));
   const cv={hard:.4,ok:.75,easy:1},cope=k.cope.length?k.cope.reduce((a,c)=>a+cv[c],0)/k.cope.length:.7;if(LEVELS.includes(f.cefr)){p.est.push(f.cefr);if(p.est.length>6)p.est.shift()}
   const focus=(Array.isArray(f.focus)&&f.focus.length?f.focus:k.fixes).filter(x=>x&&x.better).slice(0,3),strong=(Array.isArray(f.strong)?f.strong:[]).filter(x=>typeof x==="string").slice(0,3),phr=(Array.isArray(f.phrases)?f.phrases:[]).filter(x=>x&&x.t&&x.n).slice(0,3);
   errAdd(p,focus);srsAdd(p,phr);keep();
-  h(count(t("feedback"))+`<div class="card tu-corr">${f.msg?`<p class="tu-strong">${esc(f.msg)}</p>`:""}${strong.length?`<p class="eyebrow">${esc(t("strong"))}</p><ul class="tu-list">${strong.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+  h(count(t("feedback"))+`<div class="card tu-corr">${f.msg?`<p class="tu-strong">${esc(f.msg)}</p>`:""}${noF?`<p class="tu-warn">${esc(noF)}</p>`:""}${strong.length?`<p class="eyebrow">${esc(t("strong"))}</p><ul class="tu-list">${strong.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
    ${focus.length?`<p class="eyebrow">${esc(t("focus"))}</p><ul class="tu-fixes">${focus.map(x=>`<li><span${tl()}>${x.said?`<s>${esc(x.said)}</s> → `:""}<b>${esc(x.better)}</b></span>${x.why?`<small>${esc(x.why)}</small>`:""}</li>`).join("")}</ul>`:""}
    ${phr.length?`<p class="eyebrow">${esc(t("newWords"))}</p><ul class="tu-list">${phr.map(x=>`<li><b${tl()}>${esc(x.t)}</b> – ${esc(x.n)}</li>`).join("")}</ul>`:""}</div><button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);
   const F=getFace();if(F)F.react("praise");if(f.msg&&!C.recComing())say(f.msg,p.from);$("tuGo").onclick=()=>{stopSay();o.onDone({cope,turns:mineN})}}
  // Lena opens: with the lesson's first line, or with her own in a free conversation
- (async()=>{if(o.opener){k.hint=o.openerHint||"";await lena(o.opener,o.openerN||"");if(mine())k.busy=false;return}const j=await reply();if(!mine())return;if(!j){st.textContent=t("errLoad");k.done=true;return}k.hint=tgT(p,j.hint||"");await lena(tgT(p,j.reply),natT(p,j.tr||""));if(mine())k.busy=false})()}
+ (async()=>{if(o.opener){k.hint=o.openerHint||"";await lena(o.opener,o.openerN||"");if(mine())k.busy=false;return}start()})();
+ // it did not start: say why, offer to try again – and the learner may just as well begin the conversation
+ async function start(){k.busy=true;const old=$("tuRe");if(old)old.remove();st.textContent=t("thinking");faceState("thinking");const j=await reply();if(!mine())return;
+  if(!j){k.busy=false;st.textContent=whyFail(why||{});const b=document.createElement("button");b.className="btn small";b.id="tuRe";b.textContent=t("retry");b.onclick=()=>{if(!k.busy&&!hearing)start()};$("tuHelp").before(b);return}
+  k.hint=tgT(p,j.hint||"");await lena(tgT(p,j.reply),natT(p,j.tr||""));if(mine())k.busy=false}}
 function freeTalk(){const p=P();TU.screen="talk";$("tuRoot").dataset.screen="talk";bar(t("freeTalk"));
- h(`<div class="card tu-form"><p>${esc(t("freeSub"))}</p><p class="eyebrow">${esc(t("chooseTopic"))}</p><div class="tu-chips">${t("topics").map((x,i)=>`<button class="tu-chip" data-i="${i}">${esc(x)}</button>`).join("")}</div>${hasKey()?"":`<p class="tu-warn">${esc(t("needKey"))}</p>`}</div>`);
+ h(`<div class="card tu-form"><p>${esc(t("freeSub"))}</p><p class="eyebrow">${esc(t("chooseTopic"))}</p><div class="tu-chips">${t("topics").map((x,i)=>`<button class="tu-chip" data-i="${i}"${hasKey()?"":" disabled"}>${esc(x)}</button>`).join("")}</div>${hasKey()?"":`<p class="tu-warn">${esc(t("needKey"))}</p>`}</div>`);
  body().querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{if(!hasKey())return;const i=+b.dataset.i,last=i===t("topics").length-1;TU.support=false;
-  talk({mode:"free",topic:last?"a topic you choose that fits the learner's interests and age":t("topics")[i],max:[5,6,8,10][lvI()],onDone:r=>{if(r){skillAdd(p,"speak",r.cope,1.3);touchStreak(p);reward(p,8);keep()}go("home")}})})}
+  talk({mode:"free",topicN:t("topics")[i],topic:last?"a topic you choose that fits the learner's interests and age":t("topics")[i],max:[5,6,8,10][lvI()],onDone:r=>{if(r){skillAdd(p,"speak",r.cope,1.3);touchStreak(p);reward(p,8);keep()}go("home")}})})}
 
 /* ================= grammar notebook and targeted practice ================= */
 function grammar(){const p=P();TU.screen="gram";$("tuRoot").dataset.screen="gram";bar(t("gramBook"));const u=Math.min(7,p.unit),now={title:unitTitle(p,p.level,u),explain:GRAM[p.to][p.level][u],rule:"",_now:true},list=p.gr.slice().reverse();
@@ -2027,8 +2062,8 @@ function grammar(){const p=P();TU.screen="gram";$("tuRoot").dataset.screen="gram
   ${list.map((g,i)=>`<details class="tu-gd"><summary><span><b>${esc(g.title)}</b><small>${g.lv} · ${esc(fill(t("lessonOf"),{a:g.u+1,b:8}))}</small></span></summary>${gramCard(g,true)}<button class="btn primary" data-d="${i}">${esc(t("drill"))}</button></details>`).join("")}
   ${hasKey()?`<button class="btn${list.length?"":" primary"}" id="tuNow">${esc(lbl("drill"))} ${esc(now.title)}</button>`:`<p class="tu-warn">${esc(t("needKey"))}</p>`}`);
  body().querySelectorAll(".tu-gd").forEach((d,i)=>gramWire(list[i],d));
- const drill=async g=>{if(!hasKey())return;wait(t("drillPrep"));let ex=[];try{const j=await ask(drillPrompt(p,g),{maxTokens:3000});ex=await checkedEx(p,j&&j.exercises,"exercises")}catch(e){}if(TU.screen!=="gram"||!body().querySelector(".tu-wait"))return;faceState("idle");
-  if(ex.length<3){h(`<div class="card tu-center"><p class="tu-warn">${esc(t("errLoad"))}</p><button class="btn" id="tuGo">${esc(t("back"))}</button></div>`);$("tuGo").onclick=grammar;return}
+ const drill=async g=>{if(!hasKey())return;wait(t("drillPrep"));let ex=[],er=null;try{const j=await ask(drillPrompt(p,g),{maxTokens:3000});ex=await checkedEx(p,j&&j.exercises,"exercises")}catch(e){er=e}if(TU.screen!=="gram"||!body().querySelector(".tu-wait"))return;faceState("idle");
+  if(ex.length<3){h(`<div class="card tu-center"><p class="tu-warn">${esc(whyFail(er||{}))}</p><div class="row"><button class="btn primary" id="tuAg">${esc(t("retry"))}</button><button class="btn" id="tuGo">${esc(t("back"))}</button></div></div>`);$("tuGo").onclick=grammar;$("tuAg").onclick=()=>drill(g);return}
   TU.support=p.dial<=-2;runItems(ex.map(x=>Object.assign({sk:"grammar"},x)),{title:g.title,onDone:st=>{skillAdd(p,"grammar",st.n?st.first/st.n:1);errAdd(p,st.wrong.slice(0,3).map(errOf));touchStreak(p);const pts=reward(p,4+st.first);keep();result(st,pts,grammar)}})};
  body().querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>drill(list[+b.dataset.d]));const n=$("tuNow");if(n)n.onclick=()=>drill(now)}
 function result(st,pts,again){h(`<div class="card tu-center"><div class="tu-done">✓</div><p class="tu-score"><b>${st.first} / ${st.n}</b> ${esc(t("score"))}</p>${pts?`<p class="tu-pts">${esc((typeof gainTxt==="function"?gainTxt(pts):"+"+pts)+" "+t("earned"))}</p>`:""}<div class="row"><button class="btn primary" id="tuGo">${esc(t("home"))}</button>${again?`<button class="btn ghost" id="tuAg">${esc(t("again"))}</button>`:""}</div></div>`);

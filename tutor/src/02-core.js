@@ -187,15 +187,17 @@ const devParts=(text,lang,p,L)=>segParts(text,lang,p,flow,L),recParts=(text,lang
    Nothing personal is ever listed: a sentence with the name of a person of this device is not recorded. */
 const RECB=()=>window.__TU_REC||"https://raw.githubusercontent.com/Domala-ch/pokelearn-lesen/stimme/t/";
 const ix0=()=>{try{return new Set(JSON.parse(localStorage.getItem("pl-say-ix")||"[]"))}catch(e){return new Set()}};   // the list as it was last time: known from the first moment
-const REC_={ix:ix0(),at:0,pr:null,got:new Map(),bad:new Set()};
+// a recording that was made again has a number (index.json, «r»): devices then fetch the new one instead of the one they kept
+const rv0=()=>{try{return JSON.parse(localStorage.getItem("pl-say-r")||"{}")||{}}catch(e){return{}}};
+const REC_={ix:ix0(),rv:rv0(),at:0,pr:null,got:new Map(),bad:new Set()};
 const recOn=()=>{try{return STANDALONE&&window.__TU_NOREC!==true&&S.tuRec!==false}catch(e){return false}};
 // a file of the branch «stimme». The public address may be up to five minutes behind; a device that is connected to the family's store
 // can ask GitHub itself and has new recordings at once
 async function recNet(f,fresh){let tk=null;try{const c=!window.__TU_REC&&SYNC.cfg&&SYNC.cfg();tk=c&&c.token}catch(e){}
- const api=()=>fetch("https://api.github.com/repos/Domala-ch/pokelearn-lesen/contents/t/"+f+"?ref=stimme",{headers:{Accept:"application/vnd.github.raw+json",Authorization:"Bearer "+tk},cache:"no-store"}),pub=()=>fetch(RECB()+f);
+ const api=()=>fetch("https://api.github.com/repos/Domala-ch/pokelearn-lesen/contents/t/"+f.split("?")[0]+"?ref=stimme",{headers:{Accept:"application/vnd.github.raw+json",Authorization:"Bearer "+tk},cache:"no-store"}),pub=()=>fetch(RECB()+f);
  let r=null;for(const g of tk?(fresh?[api,pub]:[pub,api]):[pub]){try{r=await g();if(r.ok)return r.arrayBuffer()}catch(e){}}throw new Error("rec "+(r?r.status:"offline"))}
 function recIndex(force){if(!recOn())return Promise.resolve(REC_.ix);if(REC_.pr)return REC_.pr;if(!force&&Date.now()-REC_.at<45000)return Promise.resolve(REC_.ix);REC_.at=Date.now();
- return REC_.pr=recNet("index.json",true).then(m=>JSON.parse(new TextDecoder().decode(m))).then(j=>{if(j&&j.k){REC_.ix=new Set(Object.keys(j.k));REC_.bad.clear();try{localStorage.setItem("pl-say-ix",JSON.stringify([...REC_.ix]))}catch(e){}}},()=>{}).then(()=>{REC_.pr=null;return REC_.ix})}
+ return REC_.pr=recNet("index.json",true).then(m=>JSON.parse(new TextDecoder().decode(m))).then(j=>{if(j&&j.k){REC_.ix=new Set(Object.keys(j.k));REC_.rv=j.r||{};REC_.bad.clear();try{localStorage.setItem("pl-say-r",JSON.stringify(REC_.rv));localStorage.setItem("pl-say-ix",JSON.stringify([...REC_.ix]))}catch(e){}}},()=>{}).then(()=>{REC_.pr=null;return REC_.ix})}
 // the names of the people on this device; a name that only addresses the learner («Hallo Nico!») is left out of the spoken words
 const names=()=>{const s=new Set();try{store().profiles.forEach(p=>p.name&&s.add(p.name))}catch(e){}try{FAM.list().forEach(p=>p.name&&s.add(p.name))}catch(e){}try{if(S.name&&S.name!=="Spieler")s.add(S.name)}catch(e){}return[...s].map(x=>x.trim()).filter(x=>x.length>=2)};
 const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -210,11 +212,11 @@ const recHas=(text,lang,p,L)=>{const R=recOn()&&REC_.ix.size?recList(text,lang,p
 // a role-play whose tutor lines are written ahead (all new lessons): it can be spoken by recordings and never has to wait
 const scripted=L=>!!(L&&L.roleplay&&Array.isArray(L.roleplay.turns)&&L.roleplay.turns.length>=3);
 // one recording: from memory, from the device, or from the net (then kept on the device)
-const mp3=new Map();
-async function recBytes(k){const id="r|"+k,d=await sdb(),K=await kept();if(d&&K.has(id)){try{const v=await rq(d.transaction("a").objectStore("a").get(id));if(v&&v.m)return v.m}catch(e){}}
- const m=await recNet(k+".mp3");if(d)try{const meta=[m.byteLength,Date.now()],tx=d.transaction(["a","m"],"readwrite");tx.objectStore("a").put({m},id);tx.objectStore("m").put(meta,id);K.set(id,meta);K.sum=(K.sum||0)+meta[0];if(K.sum>KEEP_MAX)keptTrim(K,d)}catch(e){}return m}
-function recBuf(k){let q=mp3.get(k);if(!q){q=recBytes(k);mp3.set(k,q);q.catch(()=>mp3.delete(k));if(mp3.size>120)mp3.delete(mp3.keys().next().value)}return q}
-async function recGet(k){const id="r|"+k,h=BANK.get(id);if(h)return h;const m=await recBuf(k),O=window.OfflineAudioContext||window.webkitOfflineAudioContext,c=O?new O(1,1,24000):acGet();
+const mp3=new Map(),rid=k=>`r${REC_.rv[k]||""}|${k}`;
+async function recBytes(k){const id=rid(k),d=await sdb(),K=await kept();if(d&&K.has(id)){try{const v=await rq(d.transaction("a").objectStore("a").get(id));if(v&&v.m)return v.m}catch(e){}}
+ const m=await recNet(k+".mp3"+(REC_.rv[k]?"?r="+REC_.rv[k]:""));if(d)try{const meta=[m.byteLength,Date.now()],tx=d.transaction(["a","m"],"readwrite");tx.objectStore("a").put({m},id);tx.objectStore("m").put(meta,id);K.set(id,meta);K.sum=(K.sum||0)+meta[0];if(K.sum>KEEP_MAX)keptTrim(K,d)}catch(e){}return m}
+function recBuf(k){const id=rid(k);let q=mp3.get(id);if(!q){q=recBytes(k);mp3.set(id,q);q.catch(()=>mp3.delete(id));if(mp3.size>120)mp3.delete(mp3.keys().next().value)}return q}
+async function recGet(k){const id=rid(k),h=BANK.get(id);if(h)return h;const m=await recBuf(k),O=window.OfflineAudioContext||window.webkitOfflineAudioContext,c=O?new O(1,1,24000):acGet();
  const b=await new Promise((res,rej)=>{const q=c.decodeAudioData(m.slice(0),res,rej);if(q&&q.then)q.then(res,rej)}),x=b.getChannelData(0),sr=b.sampleRate;
  // the silence at both ends goes, the pauses between the stretches are set here
  let s=0,e=x.length;while(s<e&&Math.abs(x[s])<.012)s++;while(e>s&&Math.abs(x[e-1])<.008)e--;s=Math.max(0,s-Math.round(sr*.03));e=Math.min(x.length,e+Math.round(sr*.05));if(e-s<sr*.05)throw new Error("rec empty");
@@ -296,7 +298,7 @@ async function say(text,lang,o){o=o||{};text=String(text||"").trim();if(!text)re
     let rate=1;try{if(sp<1&&PEL&&PEL._ok)rate=.86}catch(e){}const ctl={};curCtl=ctl;
     if(FACE&&FMOD){try{FACE.speak(FMOD.lipTrack(R.map(x=>x.t).join(" "),lang,a,sr),()=>ctl.clock?ctl.clock():-1)}catch(e){}}faceState("speaking");TU.lastVoice="rec";
     const r=await playPCM(a,sr,{pad:PAD,fx:false,ctl,rate});if(tok!==sayTok||r==="interrupted")return"stopped";if(FACE)FACE.stopSpeaking();faceState("idle");return"ok"}
-   R.forEach(x=>{if(!x.dev&&!BANK.has("r|"+x.k))REC_.bad.add(x.k)})}}
+   R.forEach(x=>{if(!x.dev&&!BANK.has(rid(x.k)))REC_.bad.add(x.k)})}}
  TU.lastVoice="dev";
  if(liveOK()){voiceWatch();const PT=devParts(text,lang,p),parts=PT.map(x=>x.t),E=PT.map(x=>prep(x.t,x.l));if(o.next)try{devParts(String(o.next),lang,p).forEach(x=>prep(x.t,x.l))}catch(e){}
   let i=0,started=false;const dots=setTimeout(()=>{if(tok===sayTok&&!started)faceState("thinking")},500);
@@ -340,8 +342,8 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
  stopSay();let stop=false,M=null,B=[],n=0,off=0,seen=0,cost=0,text="",kept="",end=-1,quietEnd=false,err="";const t0=Date.now(),me=REC={stop:()=>{stop=true}};
  // when was the last sound of the voice? Loudness against the quietest moments so far. It knows at once that the learner has finished;
  // where the room is too loud for that, the place of the last word in the sound decides (tail).
- let floor=0,peak=0,voice=-1,run=0;const ear=y=>{for(let i=0;i<y.length;i+=320){let e=0;const m=Math.min(y.length,i+320);for(let k=i;k<m;k++)e+=y[k]*y[k];e=Math.sqrt(e/(m-i))+1e-6;floor=floor?(e<floor?floor+(e-floor)*.3:floor*1.004):Math.min(e,.01);peak=Math.max(peak*.9995,e);
-  if(e>Math.max(floor*3,peak*.06,.0012)){run++;if(run>=2)voice=n-(y.length-m)}else run=0}};
+ let floor=0,peak=0,voice=-1,run=0,said=0;const ear=y=>{for(let i=0;i<y.length;i+=320){let e=0;const m=Math.min(y.length,i+320);for(let k=i;k<m;k++)e+=y[k]*y[k];e=Math.sqrt(e/(m-i))+1e-6;floor=floor?(e<floor?floor+(e-floor)*.3:floor*1.004):Math.min(e,.01);peak=Math.max(peak*.9995,e);
+  if(e>Math.max(floor*3,peak*.06,.0012)){run++;if(run>=2){voice=n-(y.length-m);said+=.02}}else run=0}};
  state("wait");faceState("listening");const loading=HEAR.load(lang);
  const bye=r=>{if(REC===me)REC=null;try{M&&M.stop()}catch(e){}faceState("idle");return r};
  try{M=await micOpen(y=>{B.push(y);n+=y.length;ear(y)})}catch(e){const nm=e&&e.name;const no=nm==="NotAllowedError"||nm==="SecurityError";try{console.warn("mic",nm,e&&e.message)}catch(x){}bye();TU.micErr=String(nm||e&&e.message||"?");if(!no&&!stop&&SRC&&!srBlocked)return srListen(o);return {text:"",err:no?"denied":"nomic"}}
@@ -349,7 +351,7 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
  if(!stop)state("on");
  const pcm=()=>{const a=new Float32Array(n-off);let at=0,pos=0;for(const b of B){const from=Math.max(0,off-pos);if(from<b.length){a.set(from?b.subarray(from):b,at);at+=b.length-from}pos+=b.length}return a};
  const full=()=>tgT(p,(kept+" "+text).replace(/\s+/g," ").trim());
- const write=async last=>{const len=n-off;if(len<SR*.25)return;const at=n,r=await HEAR.text(pcm(),{expect:exp,vocab:voc,tol:o.tol===undefined?3:o.tol,final:!!last||voice>=0&&at-voice>SR*.3});if(r.err){err=r.err;return}cost=r.ms;seen=at;const was=text;text=r.text||"";end=r.end;if(text!==was&&o.onText)try{o.onText(full())}catch(e){}};
+ const write=async last=>{const len=n-off;if(len<SR*.25)return;const at=n,r=await HEAR.text(pcm(),{expect:exp,vocab:voc,tol:o.tol===undefined?3:o.tol,final:!!last||voice>=0&&at-voice>SR*.3});if(r.err){err=r.err;try{console.warn("hear",err)}catch(e){}return}cost=r.ms;seen=at;const was=text;text=r.text||"";end=r.end;if(text!==was&&o.onText)try{o.onText(full())}catch(e){}};
  // the same sentence again, complete: no need to wait for a long silence
  const whole=()=>exp&&exp.some(e=>{const A=align(e,full());return A.ratio===1});
  // the suggested answer was said word for word (role-play): the learner has finished, a short silence is enough
@@ -362,13 +364,18 @@ async function hearListen(o){const p=P(),lang=p.to,SR=16000,state=x=>{try{if(o.o
   const tail=!text?0:Math.max((seen-off)/SR-end,voice>=0&&seen-voice>SR*.28?(n-voice)/SR:0),more=need>=3&&words(full()).length<need*.7?1.2:0;
   // the recogniser sets a full stop or a question mark where a sentence sounds finished: then a short silence is enough
   const fin=!exp&&/[.?!]$/.test(text)&&words(text).length>=3;
-  if(text&&tail>=(whole()?Math.min(.65,quiet):asHint()?Math.min(.8,quiet):fin?Math.min(1.1,quiet):quiet+more)){quietEnd=true;break}
+  // Is somebody still speaking? At the start of a sentence the recogniser may write only «Il.» for seconds, although the voice goes on. In a
+  // quiet room (the voice stands far above the background) listening then never ends; in a noisy one it waits a good deal longer.
+  // (a word that was only imagined in the silence before the first sound does not count as an answer)
+  const speaking=voice>=0&&(n-voice)/SR<.45||said<.2&&total<8,clear=peak>floor*12||said<.2,go=whole()||asHint();
+  if(text&&!(speaking&&clear&&!go)&&tail>=(whole()?Math.min(.65,quiet):asHint()?Math.min(.8,quiet):fin&&!speaking?Math.min(1.1,quiet):quiet+more+(speaking?1.2:0))){quietEnd=true;break}
   if(!text&&!kept&&total>(o.silentMs||12000)/1000)break;if(!text&&kept&&seg>=quiet+.6)break;
   if(total>(o.maxMs||30000)/1000)break;
   // a long speech is written down piece by piece, cut at a breath
   if(!exp&&text&&((seg>11&&tail>.6)||seg>24)){await write(true);kept=(kept+" "+text).trim();text="";off=Math.max(off,n-Math.round(SR*.15));seen=n;end=-1;while(B.length&&off>B[0].length){off-=B[0].length;n-=B[0].length;seen-=B[0].length;B.shift()}}
  }
  try{M.stop()}catch(e){}if(!err&&(n-off)/SR>.3&&!(voice>=0&&seen-voice>SR*.28))await write(true);
+ if(said<.1){text="";kept=""}      // nobody spoke: a word imagined in the silence is not an answer
  if(err&&!full()&&HEAR.st!=="ready"){bye();return SRC&&!srBlocked?srListen(o):{text:"",err:"nomic"}}
  return bye({text:full(),err:"",ms:Date.now()-t0})}
 function listen(o){o=o||{};return hearOK()?hearListen(o):srListen(o)}
@@ -453,7 +460,10 @@ function copeNote(k){const c=k.cope.slice(-3);if(c.length<2)return"";const hard=
 /* ================= Claude ================= */
 const hasKey=()=>{try{return !STANDALONE||!!plKey()}catch(e){return true}};
 const bad=()=>Object.assign(new Error("bad answer"),{code:"invalid_json"});
-async function ask(prompt,o){if(typeof sample==="undefined"||!sample)throw Object.assign(new Error("no claude"),{code:"no_key"});return sample.json(prompt,o||{})}
+let askErr=null;
+async function ask(prompt,o){if(typeof sample==="undefined"||!sample)throw askErr=Object.assign(new Error("no claude"),{code:"no_key"});try{const j=await sample.json(prompt,o||{});askErr=null;return j}catch(e){askErr=e;throw e}}
+// why it did not work, in the learner's own language (e: the error, otherwise the last one)
+const whyFail=e=>{const c=(e||askErr||{}).code;return t({no_key:"needKey",bad_key:"errKey",credit:"errCredit",network:"errNet",rate_limited:"errBusy"}[c]||"errLoad")};
 const LVRULE={A1:"present tense, only the most common 500 words, sentences of 4–7 words, concrete everyday things, speak like to a beginner",A2:"simple past and future allowed, about 1000 common words, sentences up to 10 words",B1:"natural everyday language with some subordinate clauses, common idioms made clear by context",B2:"natural, nuanced language with idiomatic expressions and varied structures"};
 const WLEN={A1:[8,"2–3 short sentences"],A2:[20,"4–5 sentences"],B1:[45,"a short paragraph of about 60 words"],B2:[80,"a structured text of about 110 words"]};
 // the learner's own language as this app writes it, and how the learner is addressed
@@ -682,6 +692,6 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
 window.__TU_CORE={appL,helpStage,helpAfter,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
- langSegs,recParts,devParts,recList,recHas,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:p=>{const j=sayJobs(p);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
+ langSegs,recParts,devParts,recList,recHas,whyFail,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:p=>{const j=sayJobs(p);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
  placePrompt,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();

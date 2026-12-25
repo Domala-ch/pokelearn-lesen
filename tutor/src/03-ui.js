@@ -138,7 +138,7 @@ function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;
  if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;
- pr.then(ready,e=>{if(!here())return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&(e.code==="no_key"||e.code==="bad_key")?t("needKey"):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
+ pr.then(ready,e=>{if(!here())return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&["no_key","bad_key","credit","network","rate_limited"].includes(e.code)?C.whyFail(e):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
 
 /* ================= exercises: one answer per task, checked at once, explained, and asked again later if it was wrong ================= */
 const qHtml=q=>esc(q).replace(/_{3,}/g,'<span class="tu-gap"></span>');
@@ -167,7 +167,7 @@ function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip
   if(info.say&&!p.mute)say(info.say,p.to,{sub:false});else if(ok&&!p.mute&&Math.random()<.3)sayLine("good")}
  // an answer that is not on the list: Claude looks at it once more (another correct solution counts). undefined = the task is gone
  async function second(x,v){if(o.silent||!hasKey())return{ok:false,why:""};const it=document.getElementById("tuItem"),b=$("tuCheck");if(b)b.disabled=true;let note=it&&it.querySelector(".tu-judge");if(it&&!note){note=document.createElement("p");note.className="muted tu-s tu-judge";it.appendChild(note)}if(note)note.textContent=t("judgeWait");C.faceState("thinking");
-  let j=null;try{j=await Promise.race([ask(judgeExPrompt(p,x,v),{modelTier:"quick",maxTokens:200}),sleep(9000)])}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return undefined;if(note)note.remove();return{ok:!!(j&&j.ok===true),why:j&&j.ok===false?natT(p,j.why||""):""}}
+  let j=null;try{j=await Promise.race([ask(judgeExPrompt(p,x,v),{modelTier:"quick",maxTokens:500}),sleep(9000)])}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return undefined;if(note)note.remove();return{ok:!!(j&&j.ok===true),why:j&&j.ok===false?natT(p,j.why||""):""}}
  function draw(){const x=cur,ty=x.type,card=inner=>h(head()+`<div class="card tu-q" id="tuItem">${inner}</div>`);
   // a card that is painted again after every tap keeps its place on the screen
   let drawn=false;const recard=inner=>{const it=drawn&&document.getElementById("tuItem");if(it)it.innerHTML=inner;else{card(inner);drawn=true}};
@@ -204,7 +204,7 @@ function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip
    const check=async(v,st)=>{stopListen();
     if(dict){const A=align(x.t,v),extra=words(v).length-words(x.t).length,ok=A.ratio===1&&extra<=0,acc=ok&&fold(norm(v))===fold(norm(x.t))&&norm(v)!==norm(x.t);return result(ok,{html:`<p class="tu-cmp" lang="${p.to}">${marked(x.t,A.hit)}</p>`,note:acc?t("accNote"):"",say:x.t})}
     const r=matchAny(v,x.a);if(r)return result(true,{note:r==="accent"?lbl("accNote")+" "+x.a[0]:x.full&&!same(v,x.full)?x.full:"",say:x.a[0]});
-    if(x.nojudge||!hasKey())return result(false,{sol:x.a[0],say:x.a[0]});$("tuCheck").disabled=true;if(st)st.textContent=t("judgeWait");C.faceState("thinking");let j=null;try{j=await ask(judgePrompt(p,x,v),{modelTier:"quick",maxTokens:300})}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return;
+    if(x.nojudge||!hasKey())return result(false,{sol:x.a[0],say:x.a[0]});$("tuCheck").disabled=true;if(st)st.textContent=t("judgeWait");C.faceState("thinking");let j=null;try{j=await ask(judgePrompt(p,x,v),{modelTier:"quick",maxTokens:500})}catch(e){}C.faceState("idle");if(!alive()||cur!==x)return;
     if(!j||typeof j.ok!=="boolean")return result(align(x.a[0],v).ratio>=.9&&words(v).length<=words(x.a[0]).length+1,{sol:x.a[0],say:x.a[0]});if(st)st.textContent="";
     const bt=j.better?tgT(p,j.better):"";result(j.ok,{sol:bt||x.a[0],note:j.ok?"":natT(p,j.why||""),say:j.ok?v:(bt||x.a[0])})};
    if(byCards){const d=deck(),pool=shuf([...d.ws,...d.extra].map((w,i)=>({w,i}))),sel=[];

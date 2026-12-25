@@ -59,7 +59,7 @@ T("no page errors (lesson)",p.errs.length===0,p.errs.join(" | "));await p.contex
 /* ---------- 2: the check cannot run ---------- */
 p=await open([course("k1","Nico","de","fr")],()=>{let n=0;sample.review=()=>{n++;if(n<=3)throw Object.assign(new Error("x"),{code:"network"});return{changes:[]}}});
 await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuRetry",{timeout:20000});
-T("without the second check no lesson is offered",!(await p.locator("#tuStart").count())&&/konnte nicht vorbereitet werden/.test(await txt(p,"#tuLs")),await txt(p,"#tuLs"));
+T("without the second check no lesson is offered",!(await p.locator("#tuStart").count())&&/konnte nicht vorbereitet werden|Keine Verbindung zu Claude/.test(await txt(p,"#tuLs")),await txt(p,"#tuLs"));
 T("nothing unchecked was stored",!(await les(p)));
 await p.locator("#tuRetry").click();await p.waitForSelector("#tuStart",{timeout:20000});L=await les(p);
 T("after «Nochmals versuchen» the checked lesson is offered",!!(L&&L.chk));
