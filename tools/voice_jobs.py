@@ -60,6 +60,8 @@ def main():
     if os.path.exists("audio/v/index.json"):
         idx = json.load(open("audio/v/index.json"))
     todo, seen = [], set()
+    # recordings that turned out to be wrong: made again until their entry carries this number (the old one stays usable meanwhile)
+    redo = json.load(open("audio/v/redo.json")) if os.path.exists("audio/v/redo.json") else {}
     # the app's own upcoming dictations first, then the built-in collection (both voices) as background work
     bank = json.load(open("audio/v/bank-jobs.json")) if os.path.exists("audio/v/bank-jobs.json") else {"jobs": [], "punct": {}}
     punct = dict(bank.get("punct", {})); punct.update((data or {}).get("punct", {}))
@@ -78,7 +80,7 @@ def main():
             except ValueError:
                 cv = 4
             need = 3 if key(j) in bank_keys or cv >= 5 else 2
-            if key(j) in idx["texts"] and idx["texts"][key(j)].get("cut", 0) >= need:
+            if key(j) in idx["texts"] and idx["texts"][key(j)].get("cut", 0) >= need and idx["texts"][key(j)].get("r", 0) >= redo.get(key(j), 0):
                 continue
             todo.append(j)
     # single words and short phrases for the speaker buttons
@@ -86,14 +88,22 @@ def main():
     # the app's words first, then every word of the built-in reading texts (both voices) as background work
     bankw = json.load(open("audio/v/bank-words.json")).get("words", []) if os.path.exists("audio/v/bank-words.json") else []
     words, wseen = [], set()
+    # until 25 Dec a filter against breaths took the «s» of «St…» and «Sp…» for one (and now and then a soft first word). The built-in
+    # recordings were checked one by one (redo.json); the family's own words and sentences that begin like this are simply made again once
+    known = {w["k"] for w in bankw} | {x["k"] for x in (json.load(open("audio/v/bank-says.json")).get("items", []) if os.path.exists("audio/v/bank-says.json") else [])}
+    own = [x for x in (data or {}).get("words", []) + [y for d in ((data or {}).get("says") or {}).values() for y in (d.get("items") or [])] if x.get("k")]
+    for x in own:
+        if x["k"] not in known and re.match(r"(s[tpkqc]|das\b|ich\b|die\b|der\b)", str(x.get("t", "")).strip().lower()):
+            redo.setdefault(x["k"], 1)
     for w in (data or {}).get("words", []) + bankw:
-        if w.get("lang") in ("de", "fr", "en") and w.get("v") in ("f", "m") and w.get("k") not in have and w.get("k") not in wseen:
+        if w.get("lang") in ("de", "fr", "en") and w.get("v") in ("f", "m") and (w.get("k") not in have or have[w["k"]].get("r", 0) < redo.get(w["k"], 0)) and w.get("k") not in wseen:
             wseen.add(w["k"]); words.append(w)
     # the language course: stretches in one language each (tutor/src/02-core.js, sayJobs). Every device of the family has its own list;
     # the newest first, then the tutor's fixed lines in all languages. Recordings lie on the branch «stimme» (SAYDIR/t/index.json).
     says, sseen = [], set()
     sidx = os.path.join(os.environ.get("SAYDIR", "../stimme"), "t", "index.json")
-    done = json.load(open(sidx)).get("k", {}) if os.path.exists(sidx) else {}
+    sj = json.load(open(sidx)) if os.path.exists(sidx) else {}
+    done, again = sj.get("k", {}), sj.get("r", {})
     lists = sorted(((data or {}).get("says") or {}).values(), key=lambda d: -(d.get("at") or 0))
     banks = json.load(open("audio/v/bank-says.json")).get("items", []) if os.path.exists("audio/v/bank-says.json") else []
     want = [x for d in lists for x in (d.get("items") or [])][:2000]
@@ -102,9 +112,9 @@ def main():
         if not re.fullmatch(r"(de|fr|en|pt|br)-[fm]-[a-z0-9]{3,14}", k) or not t or len(t) > 260 or k in sseen:
             continue
         sseen.add(k)
-        if k not in done:
+        if k not in done or again.get(k, 0) < redo.get(k, 0):
             says.append({"k": k, "lang": k[:2], "v": k[3], "t": t})
-    json.dump({"punct": punct, "jobs": todo, "words": words, "says": says, "saywant": [x.get("k") for x in want + banks]}, open("jobs.json", "w"), ensure_ascii=False)
+    json.dump({"punct": punct, "jobs": todo, "words": words, "says": says, "redo": redo, "saywant": [x.get("k") for x in want + banks]}, open("jobs.json", "w"), ensure_ascii=False)
     print(f"{len(todo)} dictation(s) and {len(words)} word(s) and {len(says)} sentence(s) of the language course to record", [key(j) for j in todo][:10])
     if out:
         with open(out, "a") as f:

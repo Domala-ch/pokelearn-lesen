@@ -29,8 +29,12 @@ os.makedirs(OUT, exist_ok=True)
 SERVE = bool(os.environ.get("SERVE"))   # keep running and pick up new texts and words within a minute
 
 
+REDO = {}      # {key: n}: recordings that were found to be wrong and are made again (see voice_jobs.py)
+
+
 def load_jobs():
     j = json.load(open("jobs.json"))
+    REDO.update(j.get("redo", {}))
     j["jobs"] = j["jobs"][SHARD::SHARDS]   # parallel runners each take every n-th text (the most urgent ones first)
     j["words"] = j.get("words", [])[SHARD::SHARDS]
     # sentences of the language course: every runner always takes the same ones, whenever it looks
@@ -45,6 +49,7 @@ if not SERVE and not jobs["jobs"] and not jobs["words"] and not jobs["says"]:
 import torch, librosa
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from voice_clean import debreath
+from voice_ear import hear, off
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices"))
 from br_spell import br as brazilian, voiced
 from qwen_tts import Qwen3TTSModel
@@ -175,6 +180,32 @@ def lead_trim(x):
     return np.concatenate([np.zeros(int(0.04 * SR), dtype=np.float32), y])
 
 
+def missing(x, text, lang):
+    """what the second listener misses: 0 = every sound of the text is there (a wrong or lost beginning counts double)"""
+    try:
+        return off(text, hear(x, SR, lang), lang)
+    except Exception as e:
+        print("  second listener:", repr(e)[:200], flush=True)
+        return 0.0
+
+
+def tidy(w, text, lang):
+    """Takes the breath and the silence before the first word away – but never a part of the word itself. A quiet «St», «Sp» or a softly
+    spoken «Das» looks like a breath; so the clip is listened to, and the gentler cut wins when the stronger one lost something."""
+    raw = trim(w)
+    a = lead_trim(trim(debreath(w, SR)[0]))
+    if len(raw) - len(a) < int(0.03 * SR):
+        return a, missing(a, text, lang)
+    ma = missing(a, text, lang)
+    if ma <= 0.02:
+        return a, ma
+    for x in (lead_trim(raw), soft(raw)):
+        m = missing(x, text, lang)
+        if m < ma - 0.02:
+            a, ma = x, m
+    return a, ma
+
+
 def soft(x):
     x = np.array(x, dtype=np.float32, copy=True)
     f = min(len(x) // 4, int(0.012 * SR))
@@ -236,6 +267,8 @@ def pieces_from_sentence(audio, sent_text, groups, lang):
             continue
         x = lead_trim(soft(audio[a:b]))   # a breath at the start of a piece (taken at the comma) is not played
         ok, heard = says(x, g, lang)
+        if ok and missing(x, g, lang) > 0.1:      # a sound of the neighbouring word came along, or one was lost
+            ok, heard = False, hear(x, SR, lang)
         if not ok or not ends_clean(x):
             print(f"  cut check: {g} | heard: {heard}", flush=True)
             out.append(None)
@@ -315,10 +348,10 @@ def synth(text, kind, lang, g):
     if key in cache:
         return cache[key]
     prompt = voice(lang, g)
-    best, best_sim, best_heard, best_end = None, -1, "", True
+    best, best_sim, best_heard, best_end = None, -9, "", True
     words = len(norm(ct).split())
     # short sentences of the language course are heard often: up to five takes, compared letter by letter
-    for seed in (1234, 77, 4242, 9, 555) if g[0] == "t" else (1234, 77, 4242):
+    for seed in (1234, 77, 4242, 9, 555) if g[0] == "t" else (1234, 77, 4242, 9, 555):
         ready = FIRST.pop((lang, g, ct), None) if seed == 1234 else None
         if ready is not None:
             ws, sr = [ready[0]], ready[1]
@@ -328,9 +361,7 @@ def synth(text, kind, lang, g):
         w = np.asarray(ws[0], dtype=np.float32)
         if sr != SR:
             w = librosa.resample(w, orig_sr=sr, target_sr=SR)
-        w, _ = debreath(w, SR)   # no audible in-breath before the first word (or at pauses)
-        w = trim(w)
-        w = lead_trim(w)
+        w, lost = tidy(w, ct, lang)   # no audible in-breath before the first word (or at pauses)
         # a clip far too long for its words has babble or repetitions
         if len(w) / SR > (0.8 + 0.11 * len(ct) if g[0] == "t" else 1.5 + words * 0.8):
             sim, heard = 0.0, "(too long)"
@@ -341,10 +372,10 @@ def synth(text, kind, lang, g):
                 sim = min(1.0, difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() - 0.03)
         # the model sometimes stops in the middle of the last sound («Länge-», «applaudiert-»): try another take
         clean_end = ends_clean(w)
-        score = sim - (0 if clean_end else 0.1)
+        score = sim - (0 if clean_end else 0.1) - 0.7 * lost
         if score > best_sim:
             best, best_sim, best_heard, best_end = w, score, heard, clean_end
-        if sim >= (0.88 if g[0] == "t" else 0.85) and clean_end:
+        if sim >= (0.88 if g[0] == "t" else 0.85) and clean_end and lost <= 0.1:
             break
     w = best
     fd = min(len(w) // 3, int(0.06 * SR))
@@ -429,13 +460,13 @@ def record_words():
             batch = L[b:b + 40]
             t1 = time.time()
             clips = [synth(w["t"], "x", lang, g) for w in batch]
-            h = __import__("hashlib").md5("|".join(w["k"] for w in batch).encode()).hexdigest()[:10]
+            h = __import__("hashlib").md5("|".join(w["k"] + str(REDO.get(w["k"], "")) for w in batch).encode()).hexdigest()[:10]
             fn = f"w-{lang}-{g}-{h}.mp3"
             tm = build(clips, os.path.join(OUT, fn))
             idx = load_index()
             idx.setdefault("words", {})
             for w, seg in zip(batch, tm):
-                idx["words"][w["k"]] = {"file": f"{OUT}/{fn}", "seg": seg}
+                idx["words"][w["k"]] = {"file": f"{OUT}/{fn}", "seg": seg, **({"r": REDO[w["k"]]} if w["k"] in REDO else {})}
                 NEWW.add(w["k"])
             json.dump(idx, open(os.path.join(OUT, "index.json"), "w"), ensure_ascii=False)
             print(f"recorded {len(batch)} words ({lang}, {g}) in {time.time()-t1:.0f}s", flush=True)
@@ -470,10 +501,13 @@ def say_save(new):
         for k, b in new.items():
             open(os.path.join(SAYDIR, "t", k + ".mp3"), "wb").write(b)
             idx["k"][k] = int(time.time() // 86400)
+            if k in REDO:
+                idx.setdefault("r", {})[k] = REDO[k]
         # lessons that were spoken long ago are not needed any more
         old = [k for k, d in idx["k"].items() if d < time.time() // 86400 - 60 and k not in want] if len(want) else []
         for k in old:
             idx["k"].pop(k)
+            idx.get("r", {}).pop(k, None)
             try:
                 os.remove(os.path.join(SAYDIR, "t", k + ".mp3"))
             except OSError:
@@ -586,10 +620,10 @@ def main():
                 ci[q] = add(j["c"][q], "c")
             pi[q] = [ci[q] if norm(part) == norm(j["c"][q]) else pi_by[(q, r)] if (q, r) in pi_by else add(part, "p") for r, part in enumerate(j["p"][q])]
         print(f"  {cut_ok}/{len(j['c'])} pieces cut from the sentences", flush=True)
-        fn = f"{k}.mp3"
+        fn = f"{k}{'-r' + str(REDO[k]) if k in REDO else ''}.mp3"
         t = build(clips, os.path.join(OUT, fn))
         idx["texts"][k] = {"lang": lang, "file": f"{OUT}/{fn}", "s": [t[i] for i in si], "c": [t[i] for i in ci],
-                           "p": [[t[i] for i in row] for row in pi], "at": int(time.time()), "clean": 1, "cut": CUT}
+                           "p": [[t[i] for i in row] for row in pi], "at": int(time.time()), "clean": 1, "cut": CUT, **({"r": REDO[k]} if k in REDO else {})}
         json.dump(idx, open(os.path.join(OUT, "index.json"), "w"), ensure_ascii=False)
         NEW.add(k); newfiles.append(os.path.join(OUT, fn))
         done += 1

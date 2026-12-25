@@ -22,6 +22,30 @@ def levels(x, sr, peak):
     return 20 * np.log10(e / (peak or 1) + 1e-9)
 
 
+def is_speech(seg, sr):
+    """Is this quiet stretch a sound of the language after all? A softly spoken first word («Das», «Ich») has a pitch; «St…» and «Sp…» begin
+    with a hiss that is followed by a short gap (the closure of t or p) – the same level curve as a breath, but much sharper."""
+    n, hop = int(0.03 * sr), int(0.01 * sr)
+    if len(seg) < n:
+        return False
+    voiced = frames = 0
+    lo, hi = int(sr / 400), int(sr / 75)
+    for i in range(0, len(seg) - n, hop):
+        y = seg[i:i + n] - seg[i:i + n].mean()
+        e = float(np.dot(y, y))
+        if e <= 0:
+            continue
+        ac = np.correlate(y, y, "full")[n - 1:]
+        frames += 1
+        voiced += ac[lo:min(hi, n - 1)].max() / e > 0.45
+    if frames and voiced / frames > 0.3:
+        return True
+    p = np.abs(np.fft.rfft(seg * np.hanning(len(seg)))) ** 2
+    fq = np.fft.rfftfreq(len(seg), 1 / sr)
+    band = fq > 200
+    return float((p[band] * fq[band]).sum() / (p[band].sum() + 1e-12)) > 3000      # breath: about 1–2.5 kHz, s and sch: 3–8 kHz
+
+
 def breath_spans(x, sr, peak=None):
     """[(start_sample, end_sample)] of breath islands in x."""
     peak = peak or float(np.abs(x).max() or 1)
@@ -38,7 +62,7 @@ def breath_spans(x, sr, peak=None):
             # must end in a dip (<= -48 dB, or at least a clear drop) and speech must follow within 120 ms
             dip = j < n and e[j] <= -45
             speech = any(e[k] > -24 for k in range(j, min(n, j + 12)))
-            if 8 <= length <= 70 and dip and speech:
+            if 8 <= length <= 70 and dip and speech and not is_speech(x[i * f:j * f], sr):
                 spans.append((i * f, j * f))
             i = j
         else:
