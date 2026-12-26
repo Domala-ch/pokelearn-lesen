@@ -28,7 +28,7 @@ T("he introduces himself as a man",/Ich bin Leo, dein Sprachtutor\./.test(await 
 T("he speaks with a man's voice",await p.evaluate(()=>__voices.length>0&&__voices[__voices.length-1]==="M4"),await p.evaluate(()=>__voices.slice(-3).join()));
 /* ---- texts and lessons follow ---- */
 await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuLs .tu-prep");let prep=await txt(p,"#tuLs");
-T("texts name Leo and speak of him as «er»",/Leo (bereitet deine Lektion vor|prüft die Lektion noch einmal)/.test(prep)&&/Er schreibt die Lektion/.test(prep),prep);
+T("texts name Leo",/Leo (bereitet deine Lektion vor|prüft die Lektion noch einmal)/.test(prep),prep);
 await p.waitForSelector("#tuStart",{timeout:20000});let lp=await last(p,"writing one lesson");
 T("the lesson is written for Leo: a man, who plays a male character",/THE TUTOR who speaks with the learner is called Leo and is a man/.test(lp)&&/plays a male character/.test(lp));
 T("the lesson records its tutor",await p.evaluate(()=>S.tutor.profiles[0].next.les.tu==="leo"));
@@ -40,7 +40,7 @@ await p.locator("#tuBack").click();await p.waitForSelector("#tuStart, #tuLs .tu-
 await p.locator('.tu-tp[data-tu="lena"]').click();await p.waitForFunction(()=>S.tutor.who==="lena");await p.waitForTimeout(700);
 T("Lena introduces herself as a woman, with a woman's voice",/Ich bin Lena, deine Sprachtutorin\./.test(await txt(p,".tu-sub"))&&await p.evaluate(()=>__voices[__voices.length-1]==="F3"),await txt(p,".tu-sub"));
 await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuLs .tu-prep",{timeout:8000}).then(()=>T("the lesson prepared for Leo is not offered with Lena",true),()=>T("the lesson prepared for Leo is not offered with Lena",false));
-await p.waitForSelector("#tuStart",{timeout:20000});T("a new lesson is written for Lena",(await calls(p,"writing one lesson"))===w0+1&&await p.evaluate(()=>S.tutor.profiles[0].next.les.tu==="lena")&&/is called Lena and is a woman/.test(await last(p,"writing one lesson")));
+await p.waitForSelector("#tuStart",{timeout:20000});T("a new lesson is written for Lena",(await calls(p,"writing one lesson"))===w0+3&&await p.evaluate(()=>S.tutor.profiles[0].next.les.tu==="lena")&&/is called Lena and is a woman/.test(await last(p,"writing one lesson")));
 await p.evaluate(()=>{S.tutor.profiles[0].next.pos={i:2,steps:["intro","warm","listen","check"],k:0};save()});await p.locator("#tuSw").click();await p.waitForSelector(".tu-tp");await p.locator('.tu-tp[data-tu="leo"]').click();await p.waitForFunction(()=>S.tutor.who==="leo");const w1=await calls(p,"writing one lesson");
 await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuStart",{timeout:8000});await p.waitForTimeout(500);
 T("a lesson that is already begun is kept when the tutor changes",(await calls(p,"writing one lesson"))===w1&&/Lektion fortsetzen/.test(await txt(p,"#tuLs")),await txt(p,"#tuLs"));
@@ -50,7 +50,7 @@ T("no page errors",p.errs.length===0,p.errs.join(" | "));await p.context().close
 p=await open({v:1,cur:null,who:"leo",profiles:[course("f1","Nico","fr","de",{kid:false}),course("f2","Nico","pt","de",{kid:false})]},slow);await p.waitForTimeout(900);
 T("French: Leo is «content», not «contente»",/Content de te voir\./.test(await txt(p,".tu-sub")),await txt(p,".tu-sub"));
 T("French chooser",/Avec qui apprends-tu\s\?/.test(await txt(p,".tu-tsec")),await txt(p,".tu-tsec"));
-await p.locator(".tu-p[data-id]").nth(1).click();await p.waitForSelector("#tuLs .tu-prep");T("Portuguese: «O Leo», not «A Leo»",/O Leo está a (preparar a tua lição|rever a lição)/.test(await txt(p,"#tuLs"))&&/ele escreve/.test(await txt(p,"#tuLs")),await txt(p,"#tuLs"));await p.context().close();
+await p.locator(".tu-p[data-id]").nth(1).click();await p.waitForSelector("#tuLs .tu-prep");T("Portuguese: «O Leo», not «A Leo»",/O Leo está a (preparar a tua lição|rever a lição)/.test(await txt(p,"#tuLs")),await txt(p,"#tuLs"));await p.context().close();
 p=await open(undefined,()=>{S.name="Papa"});await p.waitForSelector("#tuSave");
 T("someone without a course chooses the tutor in the first form",await p.locator(".tu-form .tu-tp").count()===2);
 await p.locator('.tu-form .tu-tp[data-tu="leo"]').click();await p.waitForFunction(()=>S.tutor.who==="leo");await p.waitForSelector('.tu-form .tu-tp[data-tu="leo"].on');

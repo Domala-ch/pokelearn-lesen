@@ -26,7 +26,11 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
  const tally=st=>{LS.first+=st.first;LS.n+=st.n;for(const k in st.by){const b=LS.by[k]||(LS.by[k]=[0,0]);b[0]+=st.by[k][0];b[1]+=st.by[k][1]}if(st.w)for(const k in LS.w)LS.w[k]+=st.w[k]||0;LS.errs.push(...(st.errs0||[]),...st.wrong.filter(errKeep).map(errOf));LS.sub=null};
  const next=()=>{if(TU.les!==LS)return;stopSay();stopListen();LS.i++;if(LS.keepSub)LS.keepSub=false;else LS.sub=null;const s=LS.steps[LS.i];if(s!=="end")savePos();prog(LS.steps,LS.i);setSub("");bar(L.title||t("today"));
   warmLesson(L,s);                                    // what this step and the following ones need is made first
+  const need=s==="practice"?"ex":s==="write"||s==="shadow"||s==="talk"?"rest":"";if(need&&L.open&&L.open[need])return hold(s,need);
   STEP[s]()};
+ // rarely: the learner is faster than the lesson – the part is still being written or checked
+ const hold=(s,need)=>{wait(t("prepPart"));C.complete(p,L,need).then(()=>{if(on(s)){faceState("idle");STEP[s]()}},e=>{if(!on(s))return;faceState("idle");
+   h(`<div class="card tu-center"><p class="tu-warn">${esc(whyFail(e||{}))}</p><button class="btn primary" id="tuRetry">${esc(t("retry"))}</button></div>`);$("tuRetry").onclick=()=>hold(s,need)})};
  const STEP={
   intro(){h(`<div class="card tu-center"><p class="eyebrow">${esc(fill(t("lessonOf"),{a:Math.min(8,p.unit+1),b:8}))} · ${p.level}</p><h2 class="tu-h2">${esc(L.title||unitTitle(p,p.level,Math.min(7,p.unit)))}</h2><p class="tu-goal"><span>${esc(t("goal"))}</span> ${esc(L.goal)}</p><button class="btn primary" id="tuGo">${esc(t("go"))}</button></div>`);
    $("tuGo").onclick=next;say(t("goal")+" "+L.goal,p.from)},
@@ -47,7 +51,7 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
     run(items,{title:t("stepWords"),requeue:false,onDone:st=>{tally(st);next()}})}},
   grammar(){const g=L.grammar;h(count(t("stepGrammar"))+gramCard(g)+`<button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);gramWire(g);$("tuGo").onclick=next;
    (async()=>{let r=await say((g.title?g.title+". ":"")+g.explain,p.from);for(const x of g.examples){if(r!=="ok"||!on("grammar"))return;r=await say(x.t,p.to,{tr:x.n})}})()},
-  practice(){sayLine("practice");run(L.exercises.map(x=>Object.assign({sk:x.type==="translate"?"write":"grammar"},x)),{title:t("stepPractice"),onDone:st=>{tally(st);next()}})},
+  practice(){C.aheadLesson(p,L);sayLine("practice");run(L.exercises.map(x=>Object.assign({sk:x.type==="translate"?"write":"grammar"},x)),{title:t("stepPractice"),onDone:st=>{tally(st);next()}})},
   // writing: a sentence from hearing, then a small text of one's own. At the start of a language the sentence is short and
   // built from word cards, and the lesson's chunks lie ready as building blocks for the text (helpStage in 02-core.js)
   write(){const hs=C.helpStage(p),fits=max=>L.dialogue.lines.map(x=>x.t).filter(s=>{const n=words(s).length;return n>=3&&n<=max});let cand=hs===0?fits(5):[];if(!cand.length)cand=fits(lvI()<=0?7:11);
@@ -105,7 +109,7 @@ function writeView(o){const p=P(),bl=[...new Set((o.blocks||[]).map(b=>String(b|
  const bb=$("tuBb");if(bb)bb.onclick=()=>{o.open=true;$("tuBl").hidden=false;bb.remove()};
  if(bl.length)$("tuBl").querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{const raw=b.textContent,open=/(…|\.\.\.)\s*$/.test(raw),w=raw.replace(/\s*(…|\.\.\.)\s*$/,""),v=el.value.replace(/\s+$/,"");el.value=(v?v+" ":"")+w+" ";cnt();if(open){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}});
  $("tuCheck").onclick=async()=>{const text=el.value.trim();if(cnt()<need){warned=true;cnt();return el.focus()}
-  const scr=TU.screen;wait(t("writeCheck"));let j=null;try{j=await ask(writePrompt(p,o.task+" ("+WLEN[p.level][1]+")",text),{maxTokens:1800})}catch(e){}
+  const scr=TU.screen;wait(t("writeCheck"));let j=null;try{j=await ask(writePrompt(p,o.task+" ("+WLEN[p.level][1]+")",text),{maxTokens:1800,effort:"medium"})}catch(e){}
   if(TU.screen!==scr||!body().querySelector(".tu-wait"))return;faceState("idle");
   if(!j||typeof j.corrected!=="string")return writeView(Object.assign({},o,{value:text,err:whyFail()}));
   j.corrected=tgT(p,j.corrected);j.tip=natT(p,j.tip);j.strong=natT(p,j.strong);
@@ -168,7 +172,7 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
  $("tuHelp").onclick=()=>{if(k.busy)return;if(!k.hint){st.textContent=t("noHint");return}const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(lbl("hintIs"))} <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
  $("tuEnd").onclick=()=>finish();
  async function finish(){if(k.done)return;k.done=true;stopListen();stopSay();if(k.looks)await Promise.race([Promise.all(k.looks),sleep(4000)]);const mineN=k.hist.filter(x=>x.who==="u").length;if(!mineN){TU.talk=null;return o.onDone(null)}
-  wait(t("feedbackWait"));let f=null,noF="";try{f=await ask(feedbackPrompt(p,k),{maxTokens:900})}catch(e){noF=whyFail(e)}if(!mine())return;TU.talk=null;faceState("idle");f=f&&typeof f==="object"?f:{};
+  wait(t("feedbackWait"));let f=null,noF="";try{f=await ask(feedbackPrompt(p,k),{maxTokens:900,effort:"low"})}catch(e){noF=whyFail(e)}if(!mine())return;TU.talk=null;faceState("idle");f=f&&typeof f==="object"?f:{};
   f.msg=natT(p,f.msg);const N=x=>typeof x==="string"?natT(p,x):"",G=x=>typeof x==="string"?tgT(p,x):"";if(Array.isArray(f.strong))f.strong=f.strong.map(N).filter(Boolean);if(Array.isArray(f.focus))f.focus=f.focus.filter(x=>x&&x.better).map(x=>({said:tidySaid(x.said),better:G(x.better),why:N(x.why)}));if(Array.isArray(f.phrases))f.phrases=f.phrases.filter(x=>x&&x.t&&x.n).map(x=>({t:G(x.t),n:N(x.n)}));
   const cv={hard:.4,ok:.75,easy:1},cope=k.cope.length?k.cope.reduce((a,c)=>a+cv[c],0)/k.cope.length:.7;if(LEVELS.includes(f.cefr)){p.est.push(f.cefr);if(p.est.length>6)p.est.shift()}
   const focus=(Array.isArray(f.focus)&&f.focus.length?f.focus:k.fixes).filter(x=>x&&x.better).slice(0,3),strong=(Array.isArray(f.strong)?f.strong:[]).filter(x=>typeof x==="string").slice(0,3),phr=(Array.isArray(f.phrases)?f.phrases:[]).filter(x=>x&&x.t&&x.n).slice(0,3);
@@ -194,7 +198,7 @@ function grammar(){const p=P();TU.screen="gram";$("tuRoot").dataset.screen="gram
   ${list.map((g,i)=>`<details class="tu-gd"><summary><span><b>${esc(g.title)}</b><small>${g.lv} · ${esc(fill(t("lessonOf"),{a:g.u+1,b:8}))}</small></span></summary>${gramCard(g,true)}<button class="btn primary" data-d="${i}">${esc(t("drill"))}</button></details>`).join("")}
   ${hasKey()?`<button class="btn${list.length?"":" primary"}" id="tuNow">${esc(lbl("drill"))} ${esc(now.title)}</button>`:`<p class="tu-warn">${esc(t("needKey"))}</p>`}`);
  body().querySelectorAll(".tu-gd").forEach((d,i)=>gramWire(list[i],d));
- const drill=async g=>{if(!hasKey())return;wait(t("drillPrep"));let ex=[],er=null;try{const j=await ask(drillPrompt(p,g),{maxTokens:3000});ex=await checkedEx(p,j&&j.exercises,"exercises")}catch(e){er=e}if(TU.screen!=="gram"||!body().querySelector(".tu-wait"))return;faceState("idle");
+ const drill=async g=>{if(!hasKey())return;wait(t("drillPrep"));let ex=[],er=null;try{const j=await ask(drillPrompt(p,g),{maxTokens:3000,effort:"low"});ex=await checkedEx(p,j&&j.exercises,"exercises")}catch(e){er=e}if(TU.screen!=="gram"||!body().querySelector(".tu-wait"))return;faceState("idle");
   if(ex.length<3){h(`<div class="card tu-center"><p class="tu-warn">${esc(whyFail(er||{}))}</p><div class="row"><button class="btn primary" id="tuAg">${esc(t("retry"))}</button><button class="btn" id="tuGo">${esc(t("back"))}</button></div></div>`);$("tuGo").onclick=grammar;$("tuAg").onclick=()=>drill(g);return}
   TU.support=p.dial<=-2;runItems(ex.map(x=>Object.assign({sk:"grammar"},x)),{title:g.title,onDone:st=>{skillAdd(p,"grammar",st.n?st.first/st.n:1);errAdd(p,st.wrong.slice(0,3).map(errOf));touchStreak(p);const pts=reward(p,4+st.first);keep();result(st,pts,grammar)}})};
  body().querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>drill(list[+b.dataset.d]));const n=$("tuNow");if(n)n.onclick=()=>drill(now)}

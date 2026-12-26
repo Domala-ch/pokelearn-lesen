@@ -136,10 +136,14 @@ const T={
   "{T} prépare ta leçon…",
   {"f": "A {T} está a preparar a tua lição…", "m": "O {T} está a preparar a tua lição…"},
   "{T} is preparing your lesson…"],
- prepSub:[{"f": "Das dauert etwa eine Minute: Sie schreibt die Lektion für dein Niveau und prüft danach jeden Satz.", "m": "Das dauert etwa eine Minute: Er schreibt die Lektion für dein Niveau und prüft danach jeden Satz."},
-  {"f": "Environ une minute\u00a0: elle écrit la leçon pour ton niveau, puis vérifie chaque phrase.", "m": "Environ une minute\u00a0: il écrit la leçon pour ton niveau, puis vérifie chaque phrase."},
-  {"f": "Demora cerca de um minuto: ela escreve a lição para o teu nível e depois verifica cada frase.", "m": "Demora cerca de um minuto: ele escreve a lição para o teu nível e depois verifica cada frase."},
-  {"f": "This takes about a minute: she writes the lesson for your level and then checks every sentence.", "m": "This takes about a minute: he writes the lesson for your level and then checks every sentence."}],
+ prepSub:["Du kannst anfangen, sobald der erste Teil geschrieben und geprüft ist. Der Rest entsteht, während du lernst.",
+  "Tu peux commencer dès que la première partie est écrite et vérifiée. Le reste se prépare pendant que tu apprends.",
+  "Podes começar assim que a primeira parte estiver escrita e verificada. O resto é preparado enquanto aprendes.",
+  "You can start as soon as the first part is written and checked. The rest is prepared while you learn."],
+ prepPart:["Der nächste Teil ist gleich fertig …",
+  "La suite est bientôt prête…",
+  "A próxima parte está quase pronta…",
+  "The next part is almost ready…"],
  prepFail:["Die Lektion konnte nicht vorbereitet werden.",
   "La leçon n'a pas pu être préparée.",
   "Não foi possível preparar a lição.",
@@ -316,18 +320,10 @@ const T={
   "La reconnaissance vocale se charge… {n}\u00a0% (la première fois seulement). Tu peux déjà parler.",
   "O reconhecimento de voz está a carregar… {n}% (só da primeira vez). Já podes falar.",
   "Speech recognition is loading… {n}% (only the first time). You can already speak."],
- recNow:["{T} nimmt die Lektion auf … {n} %",
-  "{T} enregistre la leçon… {n}\u00a0%",
-  {"f": "A {T} está a gravar a lição… {n}%", "m": "O {T} está a gravar a lição… {n}%"},
-  "{T} is recording the lesson… {n}%"],
- recSub:["Danach spricht {T} mit der natürlichen Stimme. Das dauert ein paar Minuten.",
-  "Ensuite, {T} parlera avec sa voix naturelle. Cela prend quelques minutes.",
-  {"f": "Depois, a {T} fala com a voz natural. Demora alguns minutos.", "m": "Depois, o {T} fala com a voz natural. Demora alguns minutos."},
-  "After that, {T} speaks with the natural voice. This takes a few minutes."],
- recSkip:["Jetzt schon starten",
-  "Commencer tout de suite",
-  "Começar já",
-  "Start now"],
+ recNow:["Die natürliche Stimme wird noch aufgenommen ({n} %). Du kannst schon anfangen.",
+  "La voix naturelle est encore en cours d'enregistrement ({n}\u00a0%). Tu peux déjà commencer.",
+  "A voz natural ainda está a ser gravada ({n}%). Já podes começar.",
+  "The natural voice is still being recorded ({n}%). You can already start."],
  speakOn:["Ich höre zu … Tippe nochmals aufs Mikrofon, wenn du fertig bist.",
   "Je t'écoute… Touche encore le micro quand tu as fini.",
   "Estou a ouvir… Toca outra vez no microfone quando acabares.",
@@ -1162,10 +1158,10 @@ async function recGet(k){const id=rid(k),h=BANK.get(id);if(h)return h;const m=aw
  const a=Float32Array.from(x.subarray(s,e)),f=Math.min(200,a.length>>2);for(let i=0;i<f;i++){a[i]*=i/f;a[a.length-1-i]*=i/f}const v={a,sr};bankMem(id,v);return v}
 const recWarm=(R,deep)=>R.forEach(x=>{(deep?recGet(x.k):recBuf(x.k)).catch(()=>{})});
 // the list of what should be recorded for this person: the lesson in hand and the next one, the words to repeat, the fixed lines
-function sayJobs(p){p=p||P();if(!p||!p.setup)return[];const out=[],have=new Set(),add=(x,l,L)=>{const R=recList(x,l,p,L);if(R)for(const r of R)if(!have.has(r.k)&&r.t.length<=260){have.add(r.k);out.push({k:r.k,lang:r.rl,v:tutor().g,t:r.t})}};
- const Ls=[TU.les&&TU.les.L,p.next&&p.next.les,TU.draft&&TU.draft.id===p.id&&TU.draft.les].filter((x,i,a)=>x&&a.indexOf(x)===i);
+function sayJobs(p,only){p=p||P();if(!p||!p.setup)return[];const out=[],have=new Set(),add=(x,l,L)=>{const R=recList(x,l,p,L);if(R)for(const r of R)if(!have.has(r.k)&&r.t.length<=260){have.add(r.k);out.push({k:r.k,lang:r.rl,v:tutor().g,t:r.t})}};
+ const Ls=only?[only]:[TU.les&&TU.les.L,p.next&&p.next.les,TU.draft&&TU.draft.id===p.id&&TU.draft.les,p.after&&p.after.les].filter((x,i,a)=>x&&a.indexOf(x)===i);
  for(const L of Ls)try{lessonSay(L,p).filter(x=>x[0]!=="talk"||scripted(L)).forEach(x=>add(x[1],x[2],L))}catch(e){}
- for(const k of ["greet","good","bye","back"])fixedSay(p,k).forEach(([x,l])=>add(x,l,null));
+ if(!only)for(const k of ["greet","good","bye","back"])fixedSay(p,k).forEach(([x,l])=>add(x,l,null));
  return out.slice(0,400)}
 let sjT=0;function sayPublish(p){if(!recOn())return;clearTimeout(sjT);sjT=setTimeout(()=>{try{const q=p&&p===P()?p:P(),j=sayJobs(q);if(!j.length)return;localStorage.setItem("pl-says-"+q.id,JSON.stringify({at:Date.now(),items:j}));if(typeof vjPublish==="function")vjPublish();recPoll()}catch(e){}},400)}
 // recordings arrive within minutes: look for them while something of the next lesson is still missing, and bring them onto the device
@@ -1180,11 +1176,12 @@ function prep(text,lang,p){const sp=speed(p,lang),vo=tutor().voice,k=bkey(text,l
 // Otherwise the voice makes them when nothing is needed right now – the higher prio first, within one call in the given order.
 // Recordings come by themselves when this device may write the list of recordings (family store connected). Then nothing is computed
 // ahead on the phone: that took battery and memory for a voice that is clearly less natural. Only what is needed right now and has no
-// recording (live conversation, corrections) is still spoken by the voice on the device.
+// recording (live conversation, corrections) is still spoken by the voice on the device – and, in a lesson that was begun before its recordings
+// arrived, the sentences of this step and the next (soon).
 const recComing=()=>{try{return recOn()&&!window.__TU_REC&&!!(SYNC.cfg&&SYNC.cfg()&&SYNC.cfg().token)||window.__TU_COMING===true}catch(e){return false}};
-function warm(texts,lang,prio,now,p){try{p=p||P();if(!texts||!p||p.mute)return;const all=[...new Set(texts.filter(Boolean))],rest=[];
+function warm(texts,lang,prio,now,p,soon){try{p=p||P();if(!texts||!p||p.mute)return;const all=[...new Set(texts.filter(Boolean))],rest=[];
   for(const x of all){const R=recHas(x,lang,p);if(R)recWarm(R,now);else rest.push(x)}
-  if(!liveOK()||!rest.length||(recComing()&&!now))return;const seen=new Set(),L=rest.flatMap(x=>devParts(x,lang,p)).filter(x=>{const k=x.l+"|"+x.t;return seen.has(k)?false:seen.add(k)});if(now){L.forEach(s=>prep(s.t,s.l,p));return}
+  if(!liveOK()||!rest.length||(recComing()&&!now&&!soon))return;const seen=new Set(),L=rest.flatMap(x=>devParts(x,lang,p)).filter(x=>{const k=x.l+"|"+x.t;return seen.has(k)?false:seen.add(k)});if(now){L.forEach(s=>prep(s.t,s.l,p));return}
   bankWire();const vo=tutor().voice,key=s=>bkey(s.t,s.l,speed(p,s.l),vo);if(WANT.size>4000)WANT.clear();L.forEach(s=>WANT.add(key(s)));
   kept().then(K=>{const need=L.filter(s=>{const k=key(s);return !BANK.has(k)&&!K.has(k)&&!GOT.has(k)});if(!need.length||!LIVE.make)return;
    for(let i=0,n=0;i<need.length;n++){let j=i;while(j<need.length&&need[j].l===need[i].l)j++;LIVE.make(need.slice(i,j).map(x=>x.t),need[i].l,speed(p,need[i].l),vo,(prio||1)-n*1e-5);i=j}},()=>{})}catch(e){}}
@@ -1212,7 +1209,7 @@ function warmLesson(L,p,o){o=o||{};p=p||P();if(!L||!p||p!==P()||p.mute||!(liveOK
  lexCur=L;try{const base=o.base||1,at=o.step?STEPSEQ.indexOf(o.step==="write"?"shadow":o.step):-1,rank=s=>STEPSEQ.indexOf(s);
  // one call per run of the same language, so the order stays; a later item is a little less urgent than the one before
  let i=0;while(i<list.length){let j=i;while(j<list.length&&list[j][2]===list[i][2]&&rank(list[j][0])===rank(list[i][0]))j++;
-  const r=rank(list[i][0]),ahead=at>=0&&r>=at,pr=(ahead?base+.6:at>=0?base-.3:base)-i*.001;warm(list.slice(i,j).map(x=>x[1]),list[i][2],pr,false,p);i=j}}finally{lexCur=null}
+  const r=rank(list[i][0]),ahead=at>=0&&r>=at,pr=(ahead?base+.6:at>=0?base-.3:base)-i*.001;warm(list.slice(i,j).map(x=>x[1]),list[i][2],pr,false,p,at>=0&&(r===at||r===at+1||(at===0&&r===2)));i=j}}finally{lexCur=null}
  sayPublish(p);return list.length}
 // while the voice model loads the first time, show how far it is
 let vloadT=0;function voiceWatch(){if(vloadT)return;vloadT=setInterval(()=>{const el=$("tuVload");if(!el||!viewOn()){clearInterval(vloadT);vloadT=0;return}let st="";try{st=LIVE.stage()||""}catch(e){}const on=/lädt|compile|espeak/.test(st);el.hidden=!on;if(on)el.textContent=t("loadingVoice")+(/\d/.test(st)?" "+st.replace(/[^\d %]/g,"").trim():"")},700)}
@@ -1390,7 +1387,7 @@ function afterLesson(p,acc){const out={acc,pass:acc>=.7,move:"",offer:""};p.rec.
  else if(li<LEVELS.length-1&&last3.length===3&&last3.every(x=>x>=.9)&&p.dial===2&&est.filter(x=>LEVELS.indexOf(x)>li).length>=2)out.offer="up";
  else if(li>0&&last3.length===3&&last3.every(x=>x<.55)&&p.dial===-2)out.offer="down";
  p.lv0=false;return out}
-function setLevel(p,lv){p.level=lv;p.unit=0;p.dial=0;p.hs=0;p.rec=[];p.est=[];p.next=null;p.lv0=false}
+function setLevel(p,lv){p.after=null;p.level=lv;p.unit=0;p.dial=0;p.hs=0;p.rec=[];p.est=[];p.next=null;p.lv0=false}
 // how the learner copes in a conversation, turn by turn
 function copeNote(k){const c=k.cope.slice(-3);if(c.length<2)return"";const hard=c.filter(x=>x==="hard").length,easy=c.filter(x=>x==="easy").length;
  if(hard>=2)return"ADAPT NOW: the learner is struggling. Use very short, simple sentences, speak about concrete things, and ask yes/no or either-or questions.";
@@ -1422,7 +1419,10 @@ const EXTYPES=(ui,tg)=>`{"type":"mc","q":"<${tg} sentence with ___>","opts":["",
 {"type":"fix","q":"<${tg} sentence with exactly ONE typical learner error in the lesson's grammar>","a":["<the corrected sentence>","<another fully correct version, if there is one>"],"why":"<${ui}: what was wrong>"}
 {"type":"translate","n":"<${ui} sentence>","a":["<${tg} model answer>","<alternative>"],"why":"<${ui}: the point to watch>"}
 Rules: in "mc" exactly one option is correct and every other option is clearly wrong in this sentence (not merely less usual); in "gap" there is exactly one blank ___ and "a" holds every word that is correct there – if many words would fit, change the sentence until only the intended ones do; in "fix" every word except the error stays the same.`;
-function lessonPrompt(p){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],lv=p.level,u=p.unit,nEx=p.mins<=5?5:p.mins<=10?7:p.mins<=15?9:11;
+// A lesson is written in three parts, so that it can begin after the first: «core» (dialogue, words, grammar), then at the same time «ex» (the
+// exercises) and «rest» (writing, repeating, role-play). Without a part the prompt asks for the whole lesson. ref: the core, for the other two
+const LPART={core:["title","goal","dialogue","check","vocab","grammar"],ex:["exercises"],rest:["write","shadow","roleplay"]};
+function lessonPrompt(p,part,ref){const want=x=>!part||part===x,ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],lv=p.level,u=p.unit,nEx=p.mins<=5?5:p.mins<=10?7:p.mins<=15?9:11;
  const known=(p.srs||[]).slice(-40).map(x=>x.t).join("; "),weak=(p.errs||[]).slice(-6).map(x=>x.better+(x.why?" ("+x.why+")":"")).join(" | "),times=((p.units||{})[lv+":"+u]||{}).n||0;
  return `You are an expert ${tg} teacher writing one lesson for a self-study app in which a tutor speaks with the learner. The lesson trains all skills: listening, vocabulary, grammar, writing and speaking.
 LEARNER: ${who(p)}.
@@ -1434,19 +1434,19 @@ PRINCIPLES: understandable input slightly above the learner's level; high-freque
 THE TUTOR who speaks with the learner is called ${TN()} and is ${TW()}: in the role-play the tutor plays ${tutor().g==="m"?"a male":"a female"} character, and the tutor's lines (the opener) use the forms ${TW()} uses; where a text mentions the tutor, it says ${TN()}.
 ${QUAL(p)}
 Explanations, translations, questions about the text, hints and reasons are written in ${ui}. The material to learn is written in ${tg}.
-Return JSON in exactly this shape (no markdown, no comments):
-{"title":"<lesson title in ${ui}>","goal":"<in ${ui}: the words that complete the sentence «${UI[p.from].goal} …» correctly, written as the continuation of that sentence and ending with a full stop>",
+${ref?`THE FIRST PART OF THIS LESSON is written already. What you write now belongs to it: the same people, words and grammar point, nothing that contradicts it.
+${listing(ref)}
+`:""}Return JSON in exactly this shape (no markdown, no comments)${part?" – only this part of the lesson, nothing else":""}:
+{${[want("core")&&`"title":"<lesson title in ${ui}>","goal":"<in ${ui}: the words that complete the sentence «${UI[p.from].goal} …» correctly, written as the continuation of that sentence and ending with a full stop>",
 "dialogue":{"scene":"<one sentence in ${ui}: who is talking, where>","lines":[{"who":"<first name>","t":"<${tg}>","n":"<${ui}>"}]},
 "check":[{"q":"<question about the dialogue, in ${ui}>","opts":["<${ui}>","<${ui}>","<${ui}>"],"answer":"<the one correct option, copied exactly from opts>"}],
 "vocab":[{"t":"<${tg} word or chunk; nouns with their article>","n":"<${ui}>","ex":"<short ${tg} example sentence>"}],
-"grammar":{"title":"<${ui}>","explain":"<2–4 short sentences in ${ui}>","pattern":[["<${ui} label or ${tg} form>","<${tg} form>"]],"examples":[{"t":"<${tg}>","n":"<${ui}>"}],"tip":"<one memory hook in ${ui}>"},
-"exercises":[<the exercise objects described below>],
-"write":{"task":"<${ui}: a small real-life writing task that uses this lesson's language, e.g. a message, a note, a short description>","model":"<a good ${tg} answer: ${WLEN[lv][1]}>"},
+"grammar":{"title":"<${ui}>","explain":"<2–4 short sentences in ${ui}>","pattern":[["<${ui} label or ${tg} form>","<${tg} form>"]],"examples":[{"t":"<${tg}>","n":"<${ui}>"}],"tip":"<one memory hook in ${ui}>"}`,want("ex")&&`"exercises":[<the exercise objects described below>]`,want("rest")&&`"write":{"task":"<${ui}: a small real-life writing task that uses this lesson's language, e.g. a message, a note, a short description>","model":"<a good ${tg} answer: ${WLEN[lv][1]}>"},
 "shadow":[{"t":"<${tg} sentence from the lesson, 4–9 words>","n":"<${ui}>"}],
-"roleplay":{"scene":"<${ui}: the situation, who the learner is, who the tutor plays>","goals":["<${ui}>","<${ui}>","<${ui}>"],"phrases":[{"t":"<${tg}>","n":"<${ui}>"}],"opener":"<the tutor's first line in ${tg}; it ends with a question>","openerN":"<${ui}>","openerHint":"<what the learner could answer, in ${tg}>","turns":[{"t":"<${tg}: the tutor's next line – one short reaction, then one question>","n":"<${ui}>","hint":"<${tg}: a possible answer of 2–7 words>"}]}}
-Sizes: dialogue 6–8 short turns between two speakers; check 2 questions that can be answered from the dialogue alone; vocab 6–10 items as the notes above say (default 8); grammar "pattern" is a small table of 3–6 rows with 2 columns that shows the forms at a glance; grammar 3 examples; shadow 3 sentences; roleplay 3 goals, 4 phrases and exactly 5 "turns": the tutor's lines after the opener, spoken one after the other. They are recorded before the conversation, so each must fit whatever the learner has just answered to the line before (react in general terms, never repeat or assume a detail), lead naturally through the three goals, and stay in the role; the last one says goodbye, asks nothing, and its hint is empty; exercises exactly ${nEx}, ordered from easy to hard, at least ${Math.max(3,Math.round(nEx*.6))} of them on the grammar point, using these types (each type at least once):
-${EXTYPES(ui,tg)}
-Before you answer, read every ${tg} sentence once more as a native speaker of ${vn} would, and solve every exercise once more as a strict examiner would.`}
+"roleplay":{"scene":"<${ui}: the situation, who the learner is, who the tutor plays>","goals":["<${ui}>","<${ui}>","<${ui}>"],"phrases":[{"t":"<${tg}>","n":"<${ui}>"}],"opener":"<the tutor's first line in ${tg}; it ends with a question>","openerN":"<${ui}>","openerHint":"<what the learner could answer, in ${tg}>","turns":[{"t":"<${tg}: the tutor's next line – one short reaction, then one question>","n":"<${ui}>","hint":"<${tg}: a possible answer of 2–7 words>"}]}`].filter(Boolean).join(",\n")}}
+Sizes: ${[want("core")&&`dialogue 6–8 short turns between two speakers; check 2 questions that can be answered from the dialogue alone; vocab 6–10 items as the notes above say (default 8); grammar "pattern" is a small table of 3–6 rows with 2 columns that shows the forms at a glance; grammar 3 examples`,want("rest")&&`shadow 3 sentences; roleplay 3 goals, 4 phrases and exactly 5 "turns": the tutor's lines after the opener, spoken one after the other. They are recorded before the conversation, so each must fit whatever the learner has just answered to the line before (react in general terms, never repeat or assume a detail), lead naturally through the three goals, and stay in the role; the last one says goodbye, asks nothing, and its hint is empty`,want("ex")&&`exercises exactly ${nEx}, ordered from easy to hard, at least ${Math.max(3,Math.round(nEx*.6))} of them on the grammar point, using these types (each type at least once):
+${EXTYPES(ui,tg)}`].filter(Boolean).join("; ")}
+Before you answer, read every ${tg} sentence once more as a native speaker of ${vn} would${want("ex")?", and solve every exercise once more as a strict examiner would":""}.`}
 const S_=x=>typeof x==="string"?x.trim():"",A_=x=>Array.isArray(x)?x:[];
 // a multiple-choice item: the correct option is named by its text (a number only counts where no text is given); null if the item is not sound
 function mcOf(x){const q=S_(x&&x.q),opts=A_(x&&x.opts).map(S_).filter(Boolean);if(!q||opts.length<2||new Set(opts.map(o=>o.replace(/\s+/g," "))).size!==opts.length)return null;
@@ -1462,7 +1462,7 @@ function fixEx(list){const out=[],uniq=a=>[...new Set(a)];
   else if(ty==="fix"){const q=S_(x.q),a=uniq(A_(x.a).map(S_).filter(Boolean));if(q&&a.length&&!a.some(y=>norm(y)===norm(q)))out.push({type:"fix",q,a,why:S_(x.why)})}
   else if(ty==="translate"){const a=uniq(A_(x.a).map(S_).filter(Boolean));if(S_(x.n)&&a.length)out.push({type:"translate",n:S_(x.n),a,why:S_(x.why)})}}
  return out}
-function fixLesson(j){if(!j||typeof j!=="object")return null;
+function fixLesson(j,part){if(!j||typeof j!=="object")return null;
  const d=j.dialogue||{},g=j.grammar||{},rp=j.roleplay||{},w=j.write||{},L={title:S_(j.title),goal:S_(j.goal),dialogue:{scene:S_(d.scene),lines:A_(d.lines).map(x=>({who:S_(x&&x.who),t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t)},
   check:A_(j.check).map(mcOf).filter(Boolean).map(m=>({type:"mc",q:m.q,opts:m.opts,a:m.a})),
   vocab:A_(j.vocab).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n),ex:S_(x&&x.ex)})).filter((x,i,a)=>x.t&&x.n&&a.findIndex(y=>norm(y.t)===norm(x.t))===i),
@@ -1470,7 +1470,8 @@ function fixLesson(j){if(!j||typeof j!=="object")return null;
   exercises:fixEx(j.exercises),write:{task:S_(w.task),model:S_(w.model)},shadow:A_(j.shadow).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t).slice(0,4),
   roleplay:{scene:S_(rp.scene),goals:A_(rp.goals).map(S_).filter(Boolean),phrases:A_(rp.phrases).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n)})).filter(x=>x.t),opener:S_(rp.opener),openerN:S_(rp.openerN),openerHint:S_(rp.openerHint),turns:A_(rp.turns).map(x=>({t:S_(x&&x.t),n:S_(x&&x.n),hint:S_(x&&x.hint)})).filter(x=>x.t).slice(0,7)}};
  if(j.chk&&typeof j.chk==="object")L.chk=j.chk;if(typeof j.tu==="string")L.tu=j.tu;if(j.pre)L.pre=1;
- return L.dialogue.lines.length>=3&&L.exercises.length>=3&&L.vocab.length>=3?L:null}
+ if(j.open)L.open=j.open;const C=L.dialogue.lines.length>=3&&L.vocab.length>=3,E=L.exercises.length>=3;
+ return (part==="core"?C:part==="ex"?E:part==="rest"?L.shadow.length&&L.roleplay.opener:C&&E)?L:null}
 // rules that need no second opinion (see natT and tgT above): applied to every text Claude wrote for a lesson or an exercise
 function lintLesson(p,L){const n=s=>natT(p,s),g=s=>tgT(p,s),pair=x=>({t:g(x.t),n:n(x.n)});
  const ex=x=>{const o=Object.assign({},x);if(o.why)o.why=n(o.why);if(o.hint)o.hint=n(o.hint);
@@ -1489,11 +1490,11 @@ function lintLesson(p,L){const n=s=>natT(p,s),g=s=>tgT(p,s),pair=x=>({t:g(x.t),n
 const rawEx=x=>{const o=JSON.parse(JSON.stringify(x));delete o.w;if(Array.isArray(o.opts)){o.answer=o.opts[o.a];delete o.a}return o};   // the right option is named by its text, never by a number
 function toRaw(L){const r=JSON.parse(JSON.stringify(L));if(r.check)r.check=r.check.map(rawEx);r.exercises=(r.exercises||[]).map(rawEx);return r}
 function listing(r){const out=[],add=(k,v)=>out.push(k+": "+JSON.stringify(v));
- if(r.title!==undefined){add("title",r.title);add("goal",r.goal);add("dialogue.scene",r.dialogue.scene);r.dialogue.lines.forEach((x,i)=>add(`dialogue.lines[${i}]`,x));r.check.forEach((x,i)=>add(`check[${i}]`,x));r.vocab.forEach((x,i)=>add(`vocab[${i}]`,x));add("grammar",r.grammar)}
+ if(r.title!==undefined&&r.dialogue){add("title",r.title);add("goal",r.goal);add("dialogue.scene",r.dialogue.scene);r.dialogue.lines.forEach((x,i)=>add(`dialogue.lines[${i}]`,x));r.check.forEach((x,i)=>add(`check[${i}]`,x));r.vocab.forEach((x,i)=>add(`vocab[${i}]`,x));add("grammar",r.grammar)}
  r.exercises.forEach((x,i)=>add(`exercises[${i}]`,x));
  if(r.write){add("write",r.write);r.shadow.forEach((x,i)=>add(`shadow[${i}]`,x));add("roleplay",r.roleplay)}
  return out.join("\n")}
-function reviewPrompt(p,raw,kind){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],what=kind==="lesson"?"lesson":kind==="placement"?"placement test":"set of grammar exercises";
+function reviewPrompt(p,raw,kind,ref){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.to][va(p)],what=kind==="lesson"?"lesson":kind==="placement"?"placement test":"set of grammar exercises";
  return `You are the second teacher: a strict proofreader who is a native speaker of ${vn} and also writes flawless ${NAT[p.from]}. A colleague wrote the ${what} below for this learner: ${who(p)}. Nothing may reach the learner with a mistake in it. Check every line:
 1. ${tg} text: spelling (accents, capital letters, apostrophes, hyphens), grammar, agreement, word order, and whether a native speaker of ${vn} would really say it this way. It is ${vn} throughout – no forms or words of another variety of ${tg}.
 2. ${ui} text: correct ${NAT[p.from]}, addressing the learner as «${DU[p.from]}»; every translation says exactly what the ${tg} says (same meaning, same person, same tense, nothing added or left out). Every ${tg} word or form inside a ${ui} text stands in quotation marks ${QM[p.from]}, and nothing else does.
@@ -1507,7 +1508,9 @@ function reviewPrompt(p,raw,kind){const ui=LNEN[p.from],tg=LNEN[p.to],vn=VARN[p.
 5. Questions about the dialogue can be answered from the dialogue alone, and only the given answer is right.${kind==="lesson"?`
 6. The level is ${p.level} (${LVRULE[p.level]}); the same people have the same names throughout${p.kid?"; everything suits a child of about 12":""}.`:kind==="placement"?`
 6. Each item really tests its level ("lv"), and a learner below that level cannot guess the answer from the sentence.`:""}
-Change only what is wrong and leave everything that is correct exactly as it is. Do not rephrase for taste.
+${ref?`FOR REFERENCE – the first part of the same lesson, checked already. Where the material disagrees with it, the reference is right. Return no changes for the reference.
+${listing(ref)}
+`:""}Change only what is wrong and leave everything that is correct exactly as it is. Do not rephrase for taste.
 THE MATERIAL – one item per line, as path: value
 ${listing(raw)}
 Return JSON only: {"changes":[{"path":"<a path exactly as above>","value":<the complete corrected value in the same shape; null removes an item of check, vocab, exercises or shadow that cannot be repaired>,"why":"<English, a few words>"}]}
@@ -1524,12 +1527,53 @@ function applyChanges(raw,changes){const del=[];let n=0;
   if(old&&typeof old==="object"&&!Array.isArray(old)){for(const f of ["lv","type"])if(old[f]&&!c.value[f])c.value[f]=old[f]}
   host[key]=c.value;n++}
  del.sort((x,y)=>y[1]-x[1]).forEach(d=>d[0].splice(d[1],1));return n}
-async function secondCheck(p,raw,kind){const j=await ask(reviewPrompt(p,raw,kind),{maxTokens:6000});if(!j||!Array.isArray(j.changes))throw bad();return applyChanges(raw,j.changes)}
+async function secondCheck(p,raw,kind,ref){const j=await ask(reviewPrompt(p,raw,kind,ref),{maxTokens:6000,effort:"medium"});if(!j||!Array.isArray(j.changes))throw bad();return applyChanges(raw,j.changes)}
 // one lesson is always being prepared ahead; the same request is never sent twice. A lesson is written, tidied by rule, proofread
 // by the second pass and tidied again – only then is it offered. les.chk records the check (n = how many corrections it made).
 // … and for the help with writing the learner has now (a lesson from before that was noted counts as written for free writing)
 const hsOf=L=>L.hs===undefined?2:L.hs;
 const lessonFits=p=>{const n=p.next,L=n&&n.les;return !!(L&&(n.pos||(!(hasCourse(p)&&!L.pre&&(!CRS[courseId(p)]||courseLes(p)))&&L.chk&&(L.tu||"lena")===tutorId()&&hsOf(L)===helpStage(p))))};
+/* ---- how a lesson is made ----
+   One lesson in one piece took minutes: written, proofread as a whole, and only then offered. Now the core is written and proofread first and
+   the lesson is offered; exercises, writing and role-play are written and proofread at the same time while the learner listens to the
+   dialogue and learns the words. L.open names the parts that are still missing. Nothing is shown before its second check. */
+const cutPart=(L,part)=>{const r=toRaw(L),o={exercises:[]};for(const k of LPART[part])o[k]=r[k];return o};
+const cutJ=(j,part)=>{const o={};for(const k of LPART[part])o[k]=j[k];return o};
+const tidyPart=(p,j,part)=>{const F=x=>x&&fixLesson(cutJ(x,part),part);let L=F(j);if(L)L=F(toRaw(lintLesson(p,L)));return L?cutPart(L,part):null};
+// writes one part and has it checked. ref: the core for the writer, refOk: a promise of the checked core for the proofreader
+async function makePart(p,part,o){o=o||{};let last,d=o.kept||null;
+ for(let i=0;i<3;i++){try{
+   if(!d){if(o.phase)o.phase("write");d=tidyPart(p,await ask(lessonPrompt(p,part,o.ref),{maxTokens:part==="core"?4500:4000,effort:"low"}),part);if(!d){last=bad();continue}}
+   if(o.draft)o.draft(d);if(o.phase)o.phase("check");const ref=o.refOk?await o.refOk:null,raw=JSON.parse(JSON.stringify(d)),n=await secondCheck(p,raw,"lesson",ref),ok=tidyPart(p,raw,part);
+   if(!ok){d=null;last=bad();continue}                                    // the check took too much away: the part is written anew
+   return{raw:ok,n}}
+  catch(e){last=e;if(e&&["no_key","bad_key","credit"].includes(e.code))break;if(e&&e.code==="rate_limited"&&!window.__TU_FAST)await sleep(Math.min(20,e.wait||4)*1000)}}
+ throw last||bad()}
+// the parts that are being written now, by lesson; a part arrives in the lesson itself, wherever it is shown or kept
+const PARTS=new WeakMap();
+function partIn(p,L,part,pr){let m=PARTS.get(L);if(!m)PARTS.set(L,m={});
+ const q=m[part]=pr.then(r=>{const F=fixLesson(cutJ(r.raw,part),part),same=[L,p.next&&p.next.les,p.after&&p.after.les].filter((x,i,a)=>x&&x.open&&x.open[part]&&(x===L||x.id===L.id)&&a.indexOf(x)===i);
+   for(const x of same){for(const k of LPART[part])x[k]=F[k];x.chk.n+=r.n;delete x.open[part];if(!Object.keys(x.open).length)delete x.open}
+   keep();try{warmLesson(L,p,TU.les&&TU.les.L===L?{step:TU.les.steps[TU.les.i]}:{base:TU.les?.5:1})}catch(e){}return L});
+ q.catch(()=>{if(m[part]===q)delete m[part]});return q}
+// what is still missing of a lesson (after closing the app, or when a request failed) is asked for now; part: wait for this one only
+function complete(p,L,part){if(!L||!L.open||(part&&!L.open[part]))return Promise.resolve(L);const m=PARTS.get(L)||{},ref=cutPart(L,"core");
+ return Promise.all(Object.keys(L.open).filter(x=>!part||x===part).map(x=>m[x]||partIn(p,L,x,makePart(p,x,{ref,refOk:Promise.resolve(ref)})))).then(()=>L)}
+// p: the learner (for a lesson ahead: as he or she will be then), real: the profile it is for. Resolves as soon as the lesson can begin.
+async function makeLesson(p,real,o){let side=null,of=null;const core=makePart(p,"core",{kept:o.kept,phase:o.phase,draft:d=>{if(of===d)return;of=d;if(o.draft)o.draft(fixLesson(cutJ(d,"core"),"core"));
+   side={};for(const x of["ex","rest"]){side[x]=makePart(p,x,{ref:d,refOk:core.then(r=>r.raw)});side[x].catch(()=>{})}}});
+ const r=await core,L=fixLesson(cutJ(r.raw,"core"),"core");L.id=Math.random().toString(36).slice(2,9);L.open={ex:1,rest:1};L.chk={n:r.n,at:Date.now()};L.tu=o.tu;L.hs=o.hs;
+ for(const x in side)partIn(real,L,x,side[x]).catch(()=>{});return L}
+/* The next lesson is prepared while this one is still running (from the exercises on), for the case that the goal is reached – so it is ready,
+   with its recordings, when it is wanted. It waits in p.after. */
+const AHEAD={};
+function nextStep(p){const li=LEVELS.indexOf(p.level),u=p.unit+1;return u<8?{level:p.level,unit:u}:li<LEVELS.length-1?{level:LEVELS[li+1],unit:0}:null}
+function aheadLesson(p,L){try{const s=nextStep(p);if(!s||!hasKey())return;const q=Object.assign({},p,s,{next:null,after:null,dial:s.unit?p.dial:Math.min(p.dial,0),srs:[...(p.srs||[]),...L.vocab.map(x=>({t:x.t,n:x.n}))]}),lk=lessonKey(q),tu=tutorId(),hs=helpStage(q);
+  if(hasCourse(q)&&(!CRS[courseId(q)]||CRS[courseId(q)].then||courseLes(q)))return;if(p.after&&p.after.lk===lk&&(p.after.les.tu||"lena")===tu){complete(q,p.after.les).catch(()=>{});return}if(AHEAD[p.id]&&AHEAD[p.id].lk===lk)return;
+  const a=AHEAD[p.id]={lk,pr:makeLesson(q,p,{tu,hs}).then(N=>{p.after={lk,les:N,at:Date.now()};keep();sayPublish(p);return N})};a.pr.catch(()=>{}).then(()=>{if(AHEAD[p.id]===a)delete AHEAD[p.id]})}catch(e){}}
+// takes the lesson that was prepared ahead, if it is the right one; one written with more help than is needed now still fits
+function adopt(p){const a=p.after;if(!a||!a.les||a.lk!==lessonKey(p)||(a.les.tu||"lena")!==tutorId()||hsOf(a.les)>helpStage(p)||(p.next&&p.next.pos)){if(a&&a.lk===lessonKey(p))p.after=null;return null}
+ a.les.hs=helpStage(p);p.next={key:a.lk+":"+p.dial,les:a.les,at:a.at};p.after=null;keep();return a.les}
 /* ---- ready-made lessons ----
    The first lessons of a course are written, proofread and recorded in advance (tools/tutor/course, tutor/course/*.json). They open at once,
    without a request to Claude, and speak with the natural voice from the first sentence. Claude writes a lesson when a goal is repeated
@@ -1545,18 +1589,15 @@ function courseLes(p){const c=CRS[courseId(p)],a=c&&!c.then&&c[p.level],raw=a&&a
  const L=fixLesson(j);if(!L)return null;L.chk={n:0,at:0};L.tu=tutorId();L.hs=helpStage(p);L.pre=1;return L}
 function prepare(p){
  if(!(p.next&&p.next.pos)&&hasCourse(p)){const id=courseId(p);if(!CRS[id]||CRS[id].then)return courseLoad(p).then(()=>prepare(p));
-  const key=lessonKey(p)+":"+p.dial,L=courseLes(p);if(L){if(!(p.next&&p.next.les&&p.next.les.pre&&p.next.key===key&&lessonFits(p))){p.next={key,les:L,at:Date.now()};keep()}try{warmLesson(p.next.les,p)}catch(e){}return Promise.resolve(p.next.les)}}const tu=tutorId(),hs=helpStage(p),key=lessonKey(p)+":"+p.dial,gk=key+"|"+tu+"|"+hs;let have=p.next&&p.next.key===key&&p.next.les;if(have&&lessonFits(p))return Promise.resolve(have);if(have&&((have.tu||"lena")!==tu||hsOf(have)!==hs))have=null;if(TU.gen[p.id]&&TU.gen[p.id].key===gk)return TU.gen[p.id].pr;
+  const key=lessonKey(p)+":"+p.dial,L=courseLes(p);if(L){if(!(p.next&&p.next.les&&p.next.les.pre&&p.next.key===key&&lessonFits(p))){p.next={key,les:L,at:Date.now()};keep()}try{warmLesson(p.next.les,p)}catch(e){}return Promise.resolve(p.next.les)}}const tu=tutorId(),hs=helpStage(p),key=lessonKey(p)+":"+p.dial,gk=key+"|"+tu+"|"+hs;let have=p.next&&p.next.key===key&&p.next.les;if(have&&lessonFits(p)){complete(p,have).catch(()=>{});return Promise.resolve(have)}if(have&&((have.tu||"lena")!==tu||hsOf(have)!==hs))have=null;if(TU.gen[p.id]&&TU.gen[p.id].key===gk)return TU.gen[p.id].pr;
  const g={key:gk,phase:"write",note:null},phase=x=>{g.phase=x;try{if(g.note)g.note(x)}catch(e){}},kept=TU.draft&&TU.draft.id===p.id&&TU.draft.key===gk?TU.draft.les:null;
- g.pr=(async()=>{let last,draft=have||kept||null;
-  for(let i=0;i<3;i++){try{
-    if(!draft){phase("write");draft=fixLesson(await ask(lessonPrompt(p),{maxTokens:8000}));if(draft)draft=fixLesson(toRaw(lintLesson(p,draft)));if(!draft){last=bad();continue}TU.draft={id:p.id,key:gk,les:draft}}
-    // the second pass changes little: the voice begins with the sentences now, while the lesson is being checked
-    try{warmLesson(draft,p,{base:TU.les?.5:1})}catch(e){}
-    phase("check");const raw=toRaw(draft),n=await secondCheck(p,raw,"lesson");let L=fixLesson(raw);if(L)L=fixLesson(toRaw(lintLesson(p,L)));
-    if(!L){draft=null;TU.draft=null;last=bad();continue}                     // the check took too much away: a new lesson is written
-    L.chk={n,at:Date.now()};L.tu=tu;L.hs=hs;TU.draft=null;p.next={key,les:L,at:Date.now()};keep();try{warmLesson(L,p,{base:TU.les?.5:1})}catch(e){}return L}
-   catch(e){last=e;if(e&&(e.code==="no_key"||e.code==="bad_key"))break}}
-  throw last||bad()})();
+ const done=L=>{TU.draft=null;p.next={key,les:L,at:Date.now()};keep();try{warmLesson(L,p,{base:TU.les?.5:1})}catch(e){}return L};
+ g.pr=(async()=>{
+  if(!have){let L=adopt(p);if(!L&&AHEAD[p.id]&&AHEAD[p.id].lk===lessonKey(p)){await AHEAD[p.id].pr.catch(()=>{});L=adopt(p)}if(L){try{warmLesson(L,p)}catch(e){}complete(p,L).catch(()=>{});return L}}
+  // a lesson from before there was a second check: it is only checked
+  else{phase("check");const raw=toRaw(have),n=await secondCheck(p,raw,"lesson");let L=fixLesson(raw);if(L)L=fixLesson(toRaw(lintLesson(p,L)));if(L){L.chk={n,at:Date.now()};L.tu=tu;L.hs=hs;return done(L)}}
+  // the second pass changes little: the recordings begin with the sentences now, while they are being checked
+  return done(await makeLesson(p,p,{tu,hs,phase,kept:kept&&cutPart(kept,"core"),draft:d=>{TU.draft={id:p.id,key:gk,les:d};try{warmLesson(d,p,{base:TU.les?.5:1})}catch(e){}}}))})();
  TU.gen[p.id]=g;g.pr.then(()=>{},()=>{}).then(()=>{if(TU.gen[p.id]===g)delete TU.gen[p.id]});return g.pr}
 // exercises outside a lesson (grammar practice, placement test) get the same second check
 async function checkedEx(p,list,kind){const tidyEx=l=>fixEx(lintLesson(p,{exercises:fixEx(l)}).exercises.map(rawEx));let ex=tidyEx(list);if(!ex.length)return ex;const raw={exercises:ex.map(rawEx)};
@@ -1631,7 +1672,7 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
 window.__TU_CORE={appL,helpStage,helpAfter,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
- langSegs,recParts,devParts,recList,recHas,whyFail,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:p=>{const j=sayJobs(p);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,
+ langSegs,recParts,devParts,recList,recHas,whyFail,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:(p,L)=>{const j=sayJobs(p,L);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,complete,aheadLesson,
  placePrompt,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();
 (function(){
@@ -1738,7 +1779,7 @@ function vPlace(){const p=P();bar(t("placeT"));
  h(`<div class="card tu-center"><h2 class="tu-h2">${esc(t("placeT"))}</h2><p>${esc(t("placeSub"))}</p><div class="row"><button class="btn primary" id="tuGo">${esc(t("placeStart"))}</button><button class="btn ghost" id="tuNo">${esc(t("placeSkip"))}</button></div></div>`);
  say(t("welcome1")+" "+t("welcome2"),p.from);
  $("tuNo").onclick=()=>{p.placed=true;keep();go("home")};
- $("tuGo").onclick=async()=>{stopSay();wait(t("placePrep"));let by=null;try{by=placeBy(await checkedEx(p,placeItems(await ask(placePrompt(p),{maxTokens:3000})),"placement"))}catch(e){}
+ $("tuGo").onclick=async()=>{stopSay();wait(t("placePrep"));let by=null;try{by=placeBy(await checkedEx(p,placeItems(await ask(placePrompt(p),{maxTokens:3000,effort:"low"})),"placement"))}catch(e){}
   if(TU.screen!=="place")return;if(!by){p.placed=true;keep();return go("home")}
   // level by level, three questions each; the first level where fewer than two are right is where the course starts
   let li=0;const round=()=>{if(li>=LEVELS.length)return done(LEVELS.length-1,true);const lv=LEVELS[li];runItems(by[lv].slice(0,3).map(x=>Object.assign({dk:true,sk:"grammar"},x)),{silent:true,requeue:false,title:t("placeT"),onDone:st=>{if(st.first>=2){li++;round()}else done(li,false)}})};
@@ -1763,14 +1804,12 @@ function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;{co
  lessonBox();
  if(TU.greeted[p.id]!==C.dayKey()){TU.greeted[p.id]=C.dayKey();sayLine("greet")}}
 // the lesson button: ready, being prepared, or what is missing
-// The lesson has just been written: the recorder needs a few minutes for its sentences. Until then the box shows how far it is; whoever does
-// not want to wait starts at once (then the voice on the device speaks). After ten minutes the lesson is offered in any case.
-let rwT=0;function recWaits(p,again,skip){clearTimeout(rwT);if(!C.recComing()||p.mute||!p.next||TU.noWait===p.next.key)return false;const r=C.recReady(p);if(r>=.97)return false;const t0=p.next.at||0;if(Date.now()-t0>10*60000)return false;
- const el=$("tuLs");el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b>${esc(fill(t("recNow"),{n:Math.round(r*100)}))}</b><small>${esc(t("recSub"))}</small></div></div><p class="tu-c"><button class="tu-link" id="tuNow">${esc(t("recSkip"))}</button></p>`;
- $("tuNow").onclick=()=>{TU.noWait=p.next.key;skip()};rwT=setTimeout(()=>C.recIndex(true).then(again),12000);return true}
+// The lesson can begin at once. Its recordings need a few minutes: until they are there the voice on the device speaks, and a line says so.
+let rwT=0;function recNote(p){clearTimeout(rwT);const el=$("tuRec");if(!el)return;const r=C.recComing()&&!p.mute&&p.next?C.recReady(p,p.next.les):1;el.hidden=r>=.97;if(r>=.97)return;
+ el.textContent=fill(t("recNow"),{n:Math.round(r*100)});rwT=setTimeout(()=>C.recIndex(true).then(()=>{if(P()===p&&TU.screen==="home")recNote(p)}),15000)}
 function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
  if(!hasKey()&&!C.hasCourse(p)){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
- const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=force=>{if(!here())return;const pos=p.next.pos;if(force!==true&&!pos&&recWaits(p,()=>{if(here())ready()},()=>ready(true)))return;try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les)}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
+ const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=()=>{if(!here())return;const pos=p.next.pos;C.complete(p,p.next.les).catch(()=>{});try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les,pos?undefined:"intro")}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}<p class="muted tu-s tu-c" id="tuRec" hidden></p>`;recNote(p);$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
  if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;
@@ -1894,7 +1933,11 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
  const tally=st=>{LS.first+=st.first;LS.n+=st.n;for(const k in st.by){const b=LS.by[k]||(LS.by[k]=[0,0]);b[0]+=st.by[k][0];b[1]+=st.by[k][1]}if(st.w)for(const k in LS.w)LS.w[k]+=st.w[k]||0;LS.errs.push(...(st.errs0||[]),...st.wrong.filter(errKeep).map(errOf));LS.sub=null};
  const next=()=>{if(TU.les!==LS)return;stopSay();stopListen();LS.i++;if(LS.keepSub)LS.keepSub=false;else LS.sub=null;const s=LS.steps[LS.i];if(s!=="end")savePos();prog(LS.steps,LS.i);setSub("");bar(L.title||t("today"));
   warmLesson(L,s);                                    // what this step and the following ones need is made first
+  const need=s==="practice"?"ex":s==="write"||s==="shadow"||s==="talk"?"rest":"";if(need&&L.open&&L.open[need])return hold(s,need);
   STEP[s]()};
+ // rarely: the learner is faster than the lesson – the part is still being written or checked
+ const hold=(s,need)=>{wait(t("prepPart"));C.complete(p,L,need).then(()=>{if(on(s)){faceState("idle");STEP[s]()}},e=>{if(!on(s))return;faceState("idle");
+   h(`<div class="card tu-center"><p class="tu-warn">${esc(whyFail(e||{}))}</p><button class="btn primary" id="tuRetry">${esc(t("retry"))}</button></div>`);$("tuRetry").onclick=()=>hold(s,need)})};
  const STEP={
   intro(){h(`<div class="card tu-center"><p class="eyebrow">${esc(fill(t("lessonOf"),{a:Math.min(8,p.unit+1),b:8}))} · ${p.level}</p><h2 class="tu-h2">${esc(L.title||unitTitle(p,p.level,Math.min(7,p.unit)))}</h2><p class="tu-goal"><span>${esc(t("goal"))}</span> ${esc(L.goal)}</p><button class="btn primary" id="tuGo">${esc(t("go"))}</button></div>`);
    $("tuGo").onclick=next;say(t("goal")+" "+L.goal,p.from)},
@@ -1915,7 +1958,7 @@ function lesson(L,resume){const p=P();stopSay();TU.screen="lesson";$("tuRoot").d
     run(items,{title:t("stepWords"),requeue:false,onDone:st=>{tally(st);next()}})}},
   grammar(){const g=L.grammar;h(count(t("stepGrammar"))+gramCard(g)+`<button class="btn primary" id="tuGo">${esc(t("next"))}</button>`);gramWire(g);$("tuGo").onclick=next;
    (async()=>{let r=await say((g.title?g.title+". ":"")+g.explain,p.from);for(const x of g.examples){if(r!=="ok"||!on("grammar"))return;r=await say(x.t,p.to,{tr:x.n})}})()},
-  practice(){sayLine("practice");run(L.exercises.map(x=>Object.assign({sk:x.type==="translate"?"write":"grammar"},x)),{title:t("stepPractice"),onDone:st=>{tally(st);next()}})},
+  practice(){C.aheadLesson(p,L);sayLine("practice");run(L.exercises.map(x=>Object.assign({sk:x.type==="translate"?"write":"grammar"},x)),{title:t("stepPractice"),onDone:st=>{tally(st);next()}})},
   // writing: a sentence from hearing, then a small text of one's own. At the start of a language the sentence is short and
   // built from word cards, and the lesson's chunks lie ready as building blocks for the text (helpStage in 02-core.js)
   write(){const hs=C.helpStage(p),fits=max=>L.dialogue.lines.map(x=>x.t).filter(s=>{const n=words(s).length;return n>=3&&n<=max});let cand=hs===0?fits(5):[];if(!cand.length)cand=fits(lvI()<=0?7:11);
@@ -1973,7 +2016,7 @@ function writeView(o){const p=P(),bl=[...new Set((o.blocks||[]).map(b=>String(b|
  const bb=$("tuBb");if(bb)bb.onclick=()=>{o.open=true;$("tuBl").hidden=false;bb.remove()};
  if(bl.length)$("tuBl").querySelectorAll(".tu-chip").forEach(b=>b.onclick=()=>{const raw=b.textContent,open=/(…|\.\.\.)\s*$/.test(raw),w=raw.replace(/\s*(…|\.\.\.)\s*$/,""),v=el.value.replace(/\s+$/,"");el.value=(v?v+" ":"")+w+" ";cnt();if(open){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}});
  $("tuCheck").onclick=async()=>{const text=el.value.trim();if(cnt()<need){warned=true;cnt();return el.focus()}
-  const scr=TU.screen;wait(t("writeCheck"));let j=null;try{j=await ask(writePrompt(p,o.task+" ("+WLEN[p.level][1]+")",text),{maxTokens:1800})}catch(e){}
+  const scr=TU.screen;wait(t("writeCheck"));let j=null;try{j=await ask(writePrompt(p,o.task+" ("+WLEN[p.level][1]+")",text),{maxTokens:1800,effort:"medium"})}catch(e){}
   if(TU.screen!==scr||!body().querySelector(".tu-wait"))return;faceState("idle");
   if(!j||typeof j.corrected!=="string")return writeView(Object.assign({},o,{value:text,err:whyFail()}));
   j.corrected=tgT(p,j.corrected);j.tip=natT(p,j.tip);j.strong=natT(p,j.strong);
@@ -2036,7 +2079,7 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
  $("tuHelp").onclick=()=>{if(k.busy)return;if(!k.hint){st.textContent=t("noHint");return}const el=$("tuHint");el.hidden=false;el.innerHTML=`${esc(lbl("hintIs"))} <b${tl()}>${esc(k.hint)}</b>`;k.cope.push("hard");stopListen();say(k.hint,p.to,{sub:false})};
  $("tuEnd").onclick=()=>finish();
  async function finish(){if(k.done)return;k.done=true;stopListen();stopSay();if(k.looks)await Promise.race([Promise.all(k.looks),sleep(4000)]);const mineN=k.hist.filter(x=>x.who==="u").length;if(!mineN){TU.talk=null;return o.onDone(null)}
-  wait(t("feedbackWait"));let f=null,noF="";try{f=await ask(feedbackPrompt(p,k),{maxTokens:900})}catch(e){noF=whyFail(e)}if(!mine())return;TU.talk=null;faceState("idle");f=f&&typeof f==="object"?f:{};
+  wait(t("feedbackWait"));let f=null,noF="";try{f=await ask(feedbackPrompt(p,k),{maxTokens:900,effort:"low"})}catch(e){noF=whyFail(e)}if(!mine())return;TU.talk=null;faceState("idle");f=f&&typeof f==="object"?f:{};
   f.msg=natT(p,f.msg);const N=x=>typeof x==="string"?natT(p,x):"",G=x=>typeof x==="string"?tgT(p,x):"";if(Array.isArray(f.strong))f.strong=f.strong.map(N).filter(Boolean);if(Array.isArray(f.focus))f.focus=f.focus.filter(x=>x&&x.better).map(x=>({said:tidySaid(x.said),better:G(x.better),why:N(x.why)}));if(Array.isArray(f.phrases))f.phrases=f.phrases.filter(x=>x&&x.t&&x.n).map(x=>({t:G(x.t),n:N(x.n)}));
   const cv={hard:.4,ok:.75,easy:1},cope=k.cope.length?k.cope.reduce((a,c)=>a+cv[c],0)/k.cope.length:.7;if(LEVELS.includes(f.cefr)){p.est.push(f.cefr);if(p.est.length>6)p.est.shift()}
   const focus=(Array.isArray(f.focus)&&f.focus.length?f.focus:k.fixes).filter(x=>x&&x.better).slice(0,3),strong=(Array.isArray(f.strong)?f.strong:[]).filter(x=>typeof x==="string").slice(0,3),phr=(Array.isArray(f.phrases)?f.phrases:[]).filter(x=>x&&x.t&&x.n).slice(0,3);
@@ -2062,7 +2105,7 @@ function grammar(){const p=P();TU.screen="gram";$("tuRoot").dataset.screen="gram
   ${list.map((g,i)=>`<details class="tu-gd"><summary><span><b>${esc(g.title)}</b><small>${g.lv} · ${esc(fill(t("lessonOf"),{a:g.u+1,b:8}))}</small></span></summary>${gramCard(g,true)}<button class="btn primary" data-d="${i}">${esc(t("drill"))}</button></details>`).join("")}
   ${hasKey()?`<button class="btn${list.length?"":" primary"}" id="tuNow">${esc(lbl("drill"))} ${esc(now.title)}</button>`:`<p class="tu-warn">${esc(t("needKey"))}</p>`}`);
  body().querySelectorAll(".tu-gd").forEach((d,i)=>gramWire(list[i],d));
- const drill=async g=>{if(!hasKey())return;wait(t("drillPrep"));let ex=[],er=null;try{const j=await ask(drillPrompt(p,g),{maxTokens:3000});ex=await checkedEx(p,j&&j.exercises,"exercises")}catch(e){er=e}if(TU.screen!=="gram"||!body().querySelector(".tu-wait"))return;faceState("idle");
+ const drill=async g=>{if(!hasKey())return;wait(t("drillPrep"));let ex=[],er=null;try{const j=await ask(drillPrompt(p,g),{maxTokens:3000,effort:"low"});ex=await checkedEx(p,j&&j.exercises,"exercises")}catch(e){er=e}if(TU.screen!=="gram"||!body().querySelector(".tu-wait"))return;faceState("idle");
   if(ex.length<3){h(`<div class="card tu-center"><p class="tu-warn">${esc(whyFail(er||{}))}</p><div class="row"><button class="btn primary" id="tuAg">${esc(t("retry"))}</button><button class="btn" id="tuGo">${esc(t("back"))}</button></div></div>`);$("tuGo").onclick=grammar;$("tuAg").onclick=()=>drill(g);return}
   TU.support=p.dial<=-2;runItems(ex.map(x=>Object.assign({sk:"grammar"},x)),{title:g.title,onDone:st=>{skillAdd(p,"grammar",st.n?st.first/st.n:1);errAdd(p,st.wrong.slice(0,3).map(errOf));touchStreak(p);const pts=reward(p,4+st.first);keep();result(st,pts,grammar)}})};
  body().querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>drill(list[+b.dataset.d]));const n=$("tuNow");if(n)n.onclick=()=>drill(now)}

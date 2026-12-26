@@ -713,7 +713,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261225-1228";
+const APPV="20261226-1344";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -806,13 +806,15 @@ let aiLast=null;   // why the last request to Claude failed (null = it worked)
   // word (that is why «Frei sprechen» did not start). Short, quick answers are asked for without thinking; everything else gets room for it.
   const want=o.maxTokens||(json?8192:2048),quick=o.modelTier==="quick"&&!o.model,body={model:o.model||(quick?MODELS.quick:MODELS.default),max_tokens:quick?want:want+THINKROOM,stream:true,messages:[{role:"user",content}]};
   if(quick)body.thinking={type:"disabled"};
+  // how much the model thinks and thus how long it takes. Its default is «high»; whoever waits for the answer asks for less (see «makePart» in the tutor)
+  else if(o.effort)body.output_config={effort:o.effort};
   if(json)body.system="Antworte ausschliesslich mit gültigem JSON – ohne Markdown-Zaun, ohne Erklärung davor oder danach.";
   if(o.system)body.system=(body.system?body.system+"\n":"")+o.system;
   if(o.tools)body.tools=o.tools;
   let grown=false,plain=false,alt=false;
   for(let a=0;;){let r;
    try{r=await send(k,body,o.onText)}catch(e){
-    if(e.status===400&&!plain&&/thinking|effort|output_config/i.test(e.message)){plain=true;delete body.thinking;body.max_tokens=want+THINKROOM;continue}   // a later model may know this setting no more
+    if(e.status===400&&!plain&&/thinking|effort|output_config/i.test(e.message)){plain=true;delete body.thinking;delete body.output_config;body.max_tokens=want+THINKROOM;continue}   // a later model may know this setting no more
     if(e.status===404&&!alt&&/model/i.test(e.message)){alt=true;body.model=MODELS.spare;delete body.thinking;body.max_tokens=want+THINKROOM;continue}
     if((e.code==="rate_limited"||e.code==="network")&&a<2&&!(e.wait>8)){a++;await new Promise(z=>setTimeout(z,(e.wait||a*1.2)*1000));continue}
     aiLast={code:e.code,message:e.message,at:Date.now()};if(e.code==="bad_key")plKeyHint(true);throw e}
@@ -1639,14 +1641,14 @@ ${lv==="leicht"?"Nur Typ 1 bis 3.":lv==="mittel"?"Höchstens ein Drittel Typ 4."
 Regeln: korrekte Rechtschreibung mit allen Akzenten, nur <b> als HTML, jede Aufgabe hat genau eine richtige Lösung, Ablenker sind echte Wörter aus demselben Wortfeld. Keine Aufgabe darf einer anderen ähneln.
 Nicht wiederholen (schon geübt): ${recent.join(" | ")||"-"}
 Antworte NUR mit JSON: {"items":[...]}`}
- const gj=await sample.json(prompt,{cache:false});
+ const gj=await sample.json(prompt,{cache:false,effort:"medium"});
  let items=((gj&&gj.items)||[]).map(it=>qClean(subj==="de"&&DE[key]&&DE[key].type==="type"?{...it,kind:"type"}:it,subj,key)).filter(Boolean);if(topic.ai)items.forEach(it=>it.tn=topic.name);
  const seenIds=new Set();items=items.filter(it=>{const hh=qhash(it.q);if(seen.has(hh)||seenIds.has(hh))return false;seenIds.add(hh);return true});
  if(!items.length)throw{code:"empty"};
  // independent check: a second pass solves the tasks without seeing the answers; only tasks it solves the same way are kept
  try{const chk=await sample.json(`Löse diese Aufgaben sorgfältig (Schulstoff ${g}. Klasse Schweiz, ${subj==="de"?"Deutsch, Schweizer Rechtschreibung":SUBJ[subj].long||SUBJ[subj].name}). Bei Auswahlaufgaben antworte exakt mit einer der Optionen. Antworte NUR mit JSON {"answers":["…", …]} in derselben Reihenfolge.
 Bei Aufgaben mit «→ Liste» ist die Antwort eine JSON-Liste.
-${items.map((it,i)=>`${i+1}. ${it.q.replace(/<\/?b>/g,"")}${it.kind==="mc"?`  Optionen: ${it.opts.join(" / ")}`:it.kind==="order"?`  Teile (durcheinander): ${shuffle([...it.items]).join(" / ")} → Liste in der richtigen Reihenfolge`:it.kind==="cat"?`  Gruppen: ${it.cats.join(" / ")}. Begriffe: ${it.items.map(x=>x[0]).join(" / ")} → Liste: zu jedem Begriff (in dieser Reihenfolge) der Gruppenname`:it.kind==="tapword"?`  Wörter: ${it.words.join(" / ")} → Liste der Wörter, die man antippen muss`:""}`).join("\n")}`,{cache:false});
+${items.map((it,i)=>`${i+1}. ${it.q.replace(/<\/?b>/g,"")}${it.kind==="mc"?`  Optionen: ${it.opts.join(" / ")}`:it.kind==="order"?`  Teile (durcheinander): ${shuffle([...it.items]).join(" / ")} → Liste in der richtigen Reihenfolge`:it.kind==="cat"?`  Gruppen: ${it.cats.join(" / ")}. Begriffe: ${it.items.map(x=>x[0]).join(" / ")} → Liste: zu jedem Begriff (in dieser Reihenfolge) der Gruppenname`:it.kind==="tapword"?`  Wörter: ${it.words.join(" / ")} → Liste der Wörter, die man antippen muss`:""}`).join("\n")}`,{cache:false,effort:"medium"});
   const ans=(chk&&chk.answers)||[];const nx=s=>String(s||"").trim().replace(/[.!]$/,"");
   items=items.filter((it,i)=>{if(IXC[it.kind])return qVerIx(it,ans[i],nx);const x=nx(ans[i]);return it.kind==="mc"?x===it.a[0]:it.a.some(a=>nx(a)===x||(subj!=="de"&&nx(a).toLowerCase()===x.toLowerCase()))})}
  catch(e){if(e&&e.code==="not_granted")throw e}
@@ -3462,7 +3464,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="15";
+const TUV="16";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Einen Moment …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Der Sprachkurs konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachen lernen».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}

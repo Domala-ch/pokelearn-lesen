@@ -39,7 +39,7 @@ bad=[];for(const lv of LEVELS)UNITS[lv].forEach((u,i)=>{if(/ [?!:;]/.test(u[1])|
 const code=["02-core.js","03-ui.js","04-modes.js"].map(f=>fs.readFileSync(path.join(SRC,f),"utf8")).join("\n");
 const used=new Set();for(const m of code.matchAll(/\b(?:t|tn|lbl)\(\s*"(\w+)"/g))used.add(m[1]);for(const m of code.matchAll(/\btnL\([^,]+,\s*"(\w+)"/g))used.add(m[1]);for(const m of code.matchAll(/\bt\([^()]*\?\s*"(\w+)"\s*:\s*"(\w+)"\)/g)){used.add(m[1]);used.add(m[2])}
 for(const m of code.matchAll(/(?:\bL|UI\.de|UI\[[^\]]+\])\.(\w+)/g))used.add(m[1]);for(const m of code.matchAll(/t\(lvl\)|t\(r\.err==="denied"\?"micDenied":"noMic"\)/g)){["goodPron","okPron","weakPron","micDenied","noMic"].forEach(k=>used.add(k))}
-bad=[...used].filter(k=>/^[a-z]/.test(k)&&!keys.includes(k)&&!["length","from","to","title","goal","dialogue","check","vocab","grammar","exercises","write","shadow","roleplay","chk","tu","hs","pre","map","filter","forEach","push","slice"].includes(k));
+bad=[...used].filter(k=>/^[a-z]/.test(k)&&!keys.includes(k)&&!["length","from","to","title","goal","dialogue","check","vocab","grammar","exercises","write","shadow","roleplay","chk","tu","hs","pre","open","id","map","filter","forEach","push","slice"].includes(k));
 T("every text the code asks for exists",!bad.length,bad.join(", "));
 const dep=keys.filter(k=>LANGS.some(l=>gen(UI[l][k])||flat(UI[l][k]).some(s=>s.includes("{T}"))));
 bad=dep.filter(k=>new RegExp("(?<!tx\\()(?:\\bL|UI\\.de|UI\\[[^\\]]+\\])\\."+k+"\\b").test(code));T("texts that depend on the tutor are never shown raw",dep.length>10&&!bad.length,bad.join(", "));

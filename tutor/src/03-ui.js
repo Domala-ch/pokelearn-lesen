@@ -102,7 +102,7 @@ function vPlace(){const p=P();bar(t("placeT"));
  h(`<div class="card tu-center"><h2 class="tu-h2">${esc(t("placeT"))}</h2><p>${esc(t("placeSub"))}</p><div class="row"><button class="btn primary" id="tuGo">${esc(t("placeStart"))}</button><button class="btn ghost" id="tuNo">${esc(t("placeSkip"))}</button></div></div>`);
  say(t("welcome1")+" "+t("welcome2"),p.from);
  $("tuNo").onclick=()=>{p.placed=true;keep();go("home")};
- $("tuGo").onclick=async()=>{stopSay();wait(t("placePrep"));let by=null;try{by=placeBy(await checkedEx(p,placeItems(await ask(placePrompt(p),{maxTokens:3000})),"placement"))}catch(e){}
+ $("tuGo").onclick=async()=>{stopSay();wait(t("placePrep"));let by=null;try{by=placeBy(await checkedEx(p,placeItems(await ask(placePrompt(p),{maxTokens:3000,effort:"low"})),"placement"))}catch(e){}
   if(TU.screen!=="place")return;if(!by){p.placed=true;keep();return go("home")}
   // level by level, three questions each; the first level where fewer than two are right is where the course starts
   let li=0;const round=()=>{if(li>=LEVELS.length)return done(LEVELS.length-1,true);const lv=LEVELS[li];runItems(by[lv].slice(0,3).map(x=>Object.assign({dk:true,sk:"grammar"},x)),{silent:true,requeue:false,title:t("placeT"),onDone:st=>{if(st.first>=2){li++;round()}else done(li,false)}})};
@@ -127,14 +127,12 @@ function vHome(){const p=P(),li=LEVELS.indexOf(p.level),due=srsDue(p).length;{co
  lessonBox();
  if(TU.greeted[p.id]!==C.dayKey()){TU.greeted[p.id]=C.dayKey();sayLine("greet")}}
 // the lesson button: ready, being prepared, or what is missing
-// The lesson has just been written: the recorder needs a few minutes for its sentences. Until then the box shows how far it is; whoever does
-// not want to wait starts at once (then the voice on the device speaks). After ten minutes the lesson is offered in any case.
-let rwT=0;function recWaits(p,again,skip){clearTimeout(rwT);if(!C.recComing()||p.mute||!p.next||TU.noWait===p.next.key)return false;const r=C.recReady(p);if(r>=.97)return false;const t0=p.next.at||0;if(Date.now()-t0>10*60000)return false;
- const el=$("tuLs");el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b>${esc(fill(t("recNow"),{n:Math.round(r*100)}))}</b><small>${esc(t("recSub"))}</small></div></div><p class="tu-c"><button class="tu-link" id="tuNow">${esc(t("recSkip"))}</button></p>`;
- $("tuNow").onclick=()=>{TU.noWait=p.next.key;skip()};rwT=setTimeout(()=>C.recIndex(true).then(again),12000);return true}
+// The lesson can begin at once. Its recordings need a few minutes: until they are there the voice on the device speaks, and a line says so.
+let rwT=0;function recNote(p){clearTimeout(rwT);const el=$("tuRec");if(!el)return;const r=C.recComing()&&!p.mute&&p.next?C.recReady(p,p.next.les):1;el.hidden=r>=.97;if(r>=.97)return;
+ el.textContent=fill(t("recNow"),{n:Math.round(r*100)});rwT=setTimeout(()=>C.recIndex(true).then(()=>{if(P()===p&&TU.screen==="home")recNote(p)}),15000)}
 function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;const U=window.__TU_MODES;
  if(!hasKey()&&!C.hasCourse(p)){el.innerHTML=`<p class="tu-warn">${esc(t("needKey"))}</p>`;return}
- const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=force=>{if(!here())return;const pos=p.next.pos;if(force!==true&&!pos&&recWaits(p,()=>{if(here())ready()},()=>ready(true)))return;try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les)}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}`;$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
+ const here=()=>P()===p&&$("tuLs")&&TU.screen==="home",ready=()=>{if(!here())return;const pos=p.next.pos;C.complete(p,p.next.les).catch(()=>{});try{if(TU.warmed!==p.next.key){TU.warmed=p.next.key;U.warmLesson(p.next.les,pos?undefined:"intro")}}catch(e){}$("tuLs").innerHTML=`<button class="btn primary tu-start" id="tuStart">${IC.play} ${esc(t(pos?"contLesson":"startLesson"))}</button>${pos?`<p class="muted tu-s tu-c">${esc(fill(t("stepOf"),{a:pos.i+1,b:pos.steps.length}))} <button class="tu-link" id="tuRestart">${esc(t("restartL"))}</button></p>`:""}<p class="muted tu-s tu-c" id="tuRec" hidden></p>`;recNote(p);$("tuStart").onclick=()=>U.lesson(p.next.les,!!pos);const rs=$("tuRestart");if(rs)rs.onclick=()=>{delete p.next.pos;keep();U.lesson(p.next.les)}};
  if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;

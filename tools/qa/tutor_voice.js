@@ -24,10 +24,10 @@ const open=async()=>{await p.goto(URL);await p.waitForFunction("typeof stateRead
  await p.locator("#tuHome").click();await p.waitForSelector(".tu-p[data-id]",{timeout:30000});await p.evaluate(()=>{window.TUTOR._.TU.onMade=k=>window.__made.push(k)});await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuStart",{timeout:30000})};
 const sent=()=>p.evaluate(()=>window.__sent),backs=l=>l.filter(m=>m.type==="warm"&&m.back),texts=l=>backs(l).flatMap(m=>m.items.map(i=>i.text)),synths=l=>l.filter(m=>m.type==="synth");
 const settle=async()=>{let n=-1;for(let i=0;i<80;i++){const m=await p.evaluate(()=>window.__made.length);if(m===n&&m>0)return m;n=m;await p.waitForTimeout(400)}return n};
-await open();
+await open();await p.waitForFunction(()=>!window.TUTOR._.P().next.les.open,null,{timeout:20000});await p.waitForTimeout(300);
 const L=await p.evaluate(()=>window.TUTOR._.P().next.les),say=await p.evaluate(()=>{const C=window.TUTOR._;return C.lessonSay(C.P().next.les,C.P())});
 let s=await sent();const atCheck=await p.evaluate(()=>window.__atCheck||[]);
-T("while the lesson is still being checked, its sentences are already being made",atCheck.length>=20&&atCheck.includes("Tu viens d'où?")&&atCheck.some(t=>t.includes("Zoé")),atCheck.length+" sentences asked for before the check was over");
+T("while the lesson is still being checked, its sentences are already being made",atCheck.length>=20&&atCheck.includes("Tu viens d'où?"),atCheck.length+" sentences asked for before the check was over");
 const sp=[...new Set(backs(s).map(m=>m.speed))];T("they are made at the speed they will be spoken at (natural pace), with the tutor's voice",sp.length===1&&backs(s).every(m=>m.voice==="F3"&&m.speed===1),JSON.stringify(sp));
 const fr=backs(s).filter(m=>m.lang==="fr").flatMap(m=>m.items.map(i=>i.text)),ix=t=>fr.indexOf(t),o=[ix("Tu viens d'où?"),ix(L.vocab[0].t),ix(L.grammar.examples[0].t),fr.findIndex(t=>t.includes("Zoé"))];
 T("in the order of the lesson: dialogue, words, grammar … the role-play last",o[0]>=0&&o[0]<o[1]&&o[1]<o[2]&&o[2]<o[3],JSON.stringify(o));

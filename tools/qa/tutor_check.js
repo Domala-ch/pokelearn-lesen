@@ -33,7 +33,7 @@ let p=await open([course("k1","Nico","de","fr")],()=>{const j0=sample.json;
 await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuLs .tu-prep");
 await p.waitForFunction(()=>/prüft die Lektion noch einmal/.test(document.getElementById("tuLs").innerText),null,{timeout:8000}).then(()=>T("while the second check runs, the lesson is not offered and the screen says so",true),()=>T("while the second check runs, the lesson is not offered and the screen says so",false));
 T("no start button before the check is done",!(await p.locator("#tuStart").count()));
-await p.waitForSelector("#tuStart",{timeout:20000});let L=await les(p);
+await p.waitForSelector("#tuStart",{timeout:20000});T("the lesson can begin after its first part",await p.evaluate(()=>{const L=S.tutor.profiles[0].next.les;return !!(L.open&&L.open.ex&&L.open.rest&&L.dialogue.lines.length>2&&!L.exercises.length)}));await p.waitForFunction(()=>!S.tutor.profiles[0].next.les.open,null,{timeout:20000});let L=await les(p);
 T("the check is recorded with the number of corrections",L&&L.chk&&L.chk.n===5,JSON.stringify(L&&L.chk));
 T("a spelling error in the new language is corrected",L.dialogue.lines[0].t.replace(/\u00a0/g," ")==="Salut ! Je m'appelle Léa.",L.dialogue.lines[0].t);
 T("German explanations use Swiss spelling without asking (ß → ss)",L.dialogue.lines[1].n==="Guten Tag, Léa. Ich heisse Noah."&&!/ß/.test(JSON.stringify(L)),L.dialogue.lines[1].n);
@@ -47,13 +47,15 @@ T("a hint that gives the answer away is removed or replaced",gap[0].hint==="sein
 let ord=L.exercises.find(x=>x.type==="order");T("another correct word order is accepted; a sentence with other words is not",ord&&ord.alt.length===1&&/aujourd'hui\.$/.test(ord.alt[0]),JSON.stringify(ord&&ord.alt));
 T("a task that cannot be repaired is removed",!JSON.stringify(L).includes("PLANTED"));
 T("corrections for paths that do not exist are ignored",L.title==="Sich vorstellen"&&L.exercises.length===5,L.exercises.length+" exercises");
-let rp=await p.evaluate(()=>sample.log.find(x=>x.p.includes("You are the second teacher")).p);
+let rp=await p.evaluate(()=>sample.log.filter(x=>x.p.includes("You are the second teacher")).map(x=>x.p).join("\n"));
 T("the proofreader gets every item with its path, answers named by their text",/dialogue\.lines\[0\]: \{/.test(rp)&&/exercises\[0\]: \{"type":"mc".*"answer":"es"/.test(rp)&&!/"a":\d/.test(rp));
 T("the proofreader knows the learner, the variety and the Swiss spelling",/French \(France\)/.test(rp)&&/always ss, never ß/.test(rp)&&/CEFR level A1/.test(rp)&&/suits a child of about 12/.test(rp));
 T("the proofreader solves every exercise without the key",/solve it yourself first, without looking at the key/.test(rp));
-let lp=await p.evaluate(()=>sample.log.find(x=>x.p.includes("writing one lesson")).p);
+let lp=await p.evaluate(()=>sample.log.filter(x=>x.p.includes("writing one lesson")).map(x=>x.p).join("\n"));
 T("the lesson writer names right answers by their text and is told what correct means",/"answer":"<the one correct option, copied exactly from opts>"/.test(lp)&&/LANGUAGE QUALITY/.test(lp)&&/«Nach dieser Lektion kannst du …»/.test(lp));
-T("one lesson was written and checked once",(await calls(p,"writing one lesson"))===1&&(await calls(p,"You are the second teacher"))===1);
+T("each of the three parts was written and checked once",(await calls(p,"writing one lesson"))===3&&(await calls(p,"You are the second teacher"))===3);
+T("the exercises are written and checked with the first part at hand",await p.evaluate(()=>sample.log.filter(x=>/THE FIRST PART OF THIS LESSON|FOR REFERENCE/.test(x.p)).length)===4);
+T("whoever waits: less thinking is asked for",await p.evaluate(()=>sample.log.every(x=>x.o&&(x.o.modelTier==="quick"||/^(low|medium)$/.test(x.o.effort)))));
 T("no page errors (lesson)",p.errs.length===0,p.errs.join(" | "));await p.context().close();
 
 /* ---------- 2: the check cannot run ---------- */
@@ -63,7 +65,7 @@ T("without the second check no lesson is offered",!(await p.locator("#tuStart").
 T("nothing unchecked was stored",!(await les(p)));
 await p.locator("#tuRetry").click();await p.waitForSelector("#tuStart",{timeout:20000});L=await les(p);
 T("after «Nochmals versuchen» the checked lesson is offered",!!(L&&L.chk));
-T("the lesson was not written again – only the check was repeated",(await calls(p,"writing one lesson"))===1&&(await calls(p,"You are the second teacher"))===4);await p.context().close();
+await p.waitForFunction(()=>!S.tutor.profiles[0].next.les.open,null,{timeout:20000});T("the first part was not written again – only its check was repeated",await p.evaluate(()=>sample.log.filter(x=>x.p.includes("writing one lesson")&&x.p.includes('"dialogue":{"scene"')).length)===1);await p.context().close();
 
 /* ---------- 3: a lesson that was prepared before this check existed ---------- */
 const old={title:"Alt",goal:"dich vorstellen.",dialogue:{scene:"x",lines:[{who:"A",t:"Salut !",n:"Hallo!"},{who:"B",t:"Bonjour.",n:"Guten Tag."},{who:"A",t:"Ça va ?",n:"Wie geht's?"}]},check:[{type:"mc",q:"Wer grüsst?",opts:["A","C"],a:0}],vocab:[{t:"salut",n:"hallo",ex:""},{t:"bonjour",n:"guten Tag",ex:""},{t:"ça va",n:"wie geht's",ex:""}],
@@ -76,7 +78,7 @@ T("an older, unchecked lesson is checked before it is offered",L.title==="Alt"&&
 // words than a beginner can hold – a new one is written (a lesson that was already begun is kept, see tutor_resume.js)
 p=await open([course("k1","Nico","de","fr",{next:{key:"de>fr:A1:0:0",les:Object.assign({},old,{chk:{n:0,at:1}}),at:1}})]);
 await p.locator(".tu-p[data-id]").click();await p.waitForSelector("#tuStart",{timeout:20000});L=await les(p);
-T("a waiting lesson that was not written for a beginner's help is written anew for the start of a language",L.title!=="Alt"&&L.hs===0&&(await calls(p,"writing one lesson"))===1&&/START OF THE LANGUAGE/.test(await p.evaluate(()=>sample.log.find(x=>x.p.includes("writing one lesson")).p)),JSON.stringify([L.title,L.hs]));await p.context().close();
+T("a waiting lesson that was not written for a beginner's help is written anew for the start of a language",L.title!=="Alt"&&L.hs===0&&(await calls(p,"writing one lesson"))===3&&/START OF THE LANGUAGE/.test(await p.evaluate(()=>sample.log.find(x=>x.p.includes("writing one lesson")).p)),JSON.stringify([L.title,L.hs]));await p.context().close();
 
 /* ---------- 4: grammar practice – checked, and a second look at answers that are not on the list ---------- */
 p=await open([course("k1","Nico","de","fr",{lessons:1})],()=>{const j0=sample.json;sample.json=async(pr,o)=>{const r=await j0(pr,o);if(pr.includes("fresh grammar exercises"))return{exercises:[{type:"gap",q:"Je ___ de Zoug.",a:["suis"],hint:"sein",why:"je suis"},{type:"order",a:"Aujourd'hui je vais à l'école.",alt:["Je vais à l'école aujourd'hui."],n:"Heute gehe ich in die Schule."},{type:"fix",q:"Tu suis Léa ?",a:["Tu es Léa ?"],why:"tu es"},{type:"gap",q:"Tu ___ Noah ?",a:["es"],hint:"sein",why:"tu es"}]};return r};

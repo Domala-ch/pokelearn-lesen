@@ -539,7 +539,11 @@ def record_says(poll=False):
     todo = [x for x in todo if x["k"] not in SAID]
     # the most urgent 24 at a time, in groups of eight of the same kind and similar length
     groups = []
-    for a in range(0, len(todo), 24):
+    # a new lesson is wanted now: its first sentences (the goal, the dialogue) in a small group of their own – eight together take two to ten minutes
+    head = 3 if len(todo) > 3 else 0
+    if head:
+        groups.append(todo[:head])
+    for a in range(head, len(todo), 24):
         for kind in (True, False):
             L = sorted((x for x in todo[a:a + 24] if (x["lang"] == "de") == kind), key=lambda x: len(x["t"]))
             groups += [L[i:i + 8] for i in range(0, len(L), 8)]
