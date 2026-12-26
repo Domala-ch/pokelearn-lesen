@@ -713,7 +713,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261226-1344";
+const APPV="20261227-0039";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -804,17 +804,19 @@ let aiLast=null;   // why the last request to Claude failed (null = it worked)
   content.push({type:"text",text:String(prompt)});
   // The models think before they answer, and thinking counts towards max_tokens: with a small limit the answer was cut off before its first
   // word (that is why «Frei sprechen» did not start). Short, quick answers are asked for without thinking; everything else gets room for it.
-  const want=o.maxTokens||(json?8192:2048),quick=o.modelTier==="quick"&&!o.model,body={model:o.model||(quick?MODELS.quick:MODELS.default),max_tokens:quick?want:want+THINKROOM,stream:true,messages:[{role:"user",content}]};
+  const want=o.maxTokens||(json?8192:2048),quick=o.modelTier==="quick"&&!o.model,body={model:o.model||(quick?MODELS.quick:o.modelTier==="spare"?MODELS.spare:MODELS.default),max_tokens:quick?want:want+THINKROOM,stream:true,messages:[{role:"user",content}]};
   if(quick)body.thinking={type:"disabled"};
   // how much the model thinks and thus how long it takes. Its default is «high»; whoever waits for the answer asks for less (see «makePart» in the tutor)
   else if(o.effort)body.output_config={effort:o.effort};
+  // the shape of the answer as a schema: the interface then makes sure that it is valid JSON with exactly these fields
+  if(o.schema)body.output_config=Object.assign(body.output_config||{},{format:{type:"json_schema",schema:o.schema}});
   if(json)body.system="Antworte ausschliesslich mit gültigem JSON – ohne Markdown-Zaun, ohne Erklärung davor oder danach.";
   if(o.system)body.system=(body.system?body.system+"\n":"")+o.system;
   if(o.tools)body.tools=o.tools;
   let grown=false,plain=false,alt=false;
   for(let a=0;;){let r;
    try{r=await send(k,body,o.onText)}catch(e){
-    if(e.status===400&&!plain&&/thinking|effort|output_config/i.test(e.message)){plain=true;delete body.thinking;delete body.output_config;body.max_tokens=want+THINKROOM;continue}   // a later model may know this setting no more
+    if(e.status===400&&!plain&&e.code==="error"&&(body.thinking||body.output_config)){plain=true;delete body.thinking;delete body.output_config;body.max_tokens=want+THINKROOM;continue}   // a later model may know this setting no more, or the schema is refused: ask without
     if(e.status===404&&!alt&&/model/i.test(e.message)){alt=true;body.model=MODELS.spare;delete body.thinking;body.max_tokens=want+THINKROOM;continue}
     if((e.code==="rate_limited"||e.code==="network")&&a<2&&!(e.wait>8)){a++;await new Promise(z=>setTimeout(z,(e.wait||a*1.2)*1000));continue}
     aiLast={code:e.code,message:e.message,at:Date.now()};if(e.code==="bad_key")plKeyHint(true);throw e}
@@ -823,7 +825,7 @@ let aiLast=null;   // why the last request to Claude failed (null = it worked)
    if(!r.text.trim()&&!grown){grown=true;continue}
    aiLast=null;return r.text}}
  // One request, always as a stream: something arrives all the time, so the phone does not give up on a long answer after a minute.
- async function send(k,body,onText){const ab=new AbortController();let to=0;const alive=()=>{clearTimeout(to);to=setTimeout(()=>ab.abort(),50000)};alive();
+ async function send(k,body,onText){const ab=new AbortController();let to=0;const alive=()=>{clearTimeout(to);to=setTimeout(()=>ab.abort(),90000)};alive();
   try{let r;try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:ab.signal,headers:{"content-type":"application/json","x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(body)})}
    catch(e){throw errOf("network","Keine Verbindung zu Claude")}
    if(!r.ok){let msg="";try{const j=await r.json();msg=j&&j.error&&j.error.message||""}catch(e){}
@@ -838,8 +840,22 @@ let aiLast=null;   // why the last request to Claude failed (null = it worked)
     if(x.done)break;alive();buf+=dec.decode(x.value,{stream:true}).replace(/\r/g,"");let i;while((i=buf.indexOf("\n\n"))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);take(ev)}}
    if(buf.trim())take(buf);if(!stop)throw errOf("network","Verbindung zu Claude unterbrochen");return{text,stop}}
   finally{clearTimeout(to)}}
- function parseJSON(t){t=String(t||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");try{return JSON.parse(t)}catch(e){}
-  const a=t.search(/[\[{]/);if(a>=0){const last=Math.max(t.lastIndexOf("}"),t.lastIndexOf("]"));if(last>a){try{return JSON.parse(t.slice(a,last+1))}catch(e){}}}throw errOf("invalid_json")}
+ // Claude's answer as data. A sentence before it, a line break or an unescaped quotation mark inside a text must not cost the whole answer.
+ function parseJSON(t){const src=String(t||"").trim(),tryIt=x=>{try{const v=JSON.parse(x);return v&&typeof v==="object"?v:undefined}catch(e){}};
+  let v=tryIt(src.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""));if(v!==undefined)return v;
+  // every {…} or […] in the text, brackets inside texts ignored; the longest one that can be read is the answer
+  let best;for(let i=0;i<src.length;i++){const c=src[i];if(c!=="{"&&c!=="[")continue;let d=0,q=false,k=i;for(;k<src.length;k++){const x=src[k];if(q){if(x==="\\")k++;else if(x==='"')q=false}else if(x==='"')q=true;else if(x==="{"||x==="[")d++;else if((x==="}"||x==="]")&&!--d)break}
+   if(k<src.length){v=tryIt(src.slice(i,k+1));if(v!==undefined){if(!best||k-i>best.n)best={v,n:k-i,at:i};i=k}}}
+  const a=src.search(/\{\s*"/),z=src.lastIndexOf("}");
+  if(a>=0&&z>a&&(!best||best.n<(z-a)*.6)){v=tryIt(mendJSON(src.slice(a,z+1)));if(v!==undefined)return v}
+  // (a small piece from inside a broken answer is not the answer)
+  if(best&&(a<0||best.at<=a))return best.v;throw errOf("invalid_json",src?"«"+src.slice(0,50)+" … "+src.slice(-30)+"»":"leer")}
+ // a quotation mark ends a text only if what follows can follow a text; otherwise it belongs to it
+ function mendJSON(t){let o="",q=false;for(let i=0;i<t.length;i++){const c=t[i];
+   if(!q){if(c==='"')q=true;if(c===","&&/^\s*[}\]]/.test(t.slice(i+1,i+40)))continue;o+=c;continue}
+   if(c==="\\"){const n=t[i+1]||"";if(/["\\\/bfnrtu]/.test(n))o+=c+n;else o+=n;i++;continue}
+   if(c==="\n"){o+="\\n";continue}if(c==="\r")continue;if(c==="\t"){o+=" ";continue}
+   if(c==='"'){if(/^\s*(?:$|[}\]:]|,\s*(?:["{\[}\]\d-]|true|false|null))/.test(t.slice(i+1,i+60))){q=false;o+=c}else o+='\\"';continue}o+=c}return o}
  const sample=async(prompt,o)=>({text:await call(prompt,o,false)});
  sample.json=async(prompt,o)=>parseJSON(await call(prompt,o,true));
  sample.limits=async()=>({images:{maxCount:4,maxBytes:5*1024*1024}});
@@ -3464,7 +3480,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="16";
+const TUV="17";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Einen Moment …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Der Sprachkurs konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachen lernen».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}

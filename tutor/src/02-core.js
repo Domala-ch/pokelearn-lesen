@@ -460,7 +460,7 @@ function copeNote(k){const c=k.cope.slice(-3);if(c.length<2)return"";const hard=
 
 /* ================= Claude ================= */
 const hasKey=()=>{try{return !STANDALONE||!!plKey()}catch(e){return true}};
-const bad=()=>Object.assign(new Error("bad answer"),{code:"invalid_json"});
+const bad=m=>Object.assign(new Error(m||"bad answer"),{code:"invalid_json"});
 let askErr=null;
 async function ask(prompt,o){if(typeof sample==="undefined"||!sample)throw askErr=Object.assign(new Error("no claude"),{code:"no_key"});try{const j=await sample.json(prompt,o||{});askErr=null;return j}catch(e){askErr=e;throw e}}
 // why it did not work, in the learner's own language (e: the error, otherwise the last one)
@@ -512,6 +512,11 @@ ${listing(ref)}
 Sizes: ${[want("core")&&`dialogue 6–8 short turns between two speakers; check 2 questions that can be answered from the dialogue alone; vocab 6–10 items as the notes above say (default 8); grammar "pattern" is a small table of 3–6 rows with 2 columns that shows the forms at a glance; grammar 3 examples`,want("rest")&&`shadow 3 sentences; roleplay 3 goals, 4 phrases and exactly 5 "turns": the tutor's lines after the opener, spoken one after the other. They are recorded before the conversation, so each must fit whatever the learner has just answered to the line before (react in general terms, never repeat or assume a detail), lead naturally through the three goals, and stay in the role; the last one says goodbye, asks nothing, and its hint is empty`,want("ex")&&`exercises exactly ${nEx}, ordered from easy to hard, at least ${Math.max(3,Math.round(nEx*.6))} of them on the grammar point, using these types (each type at least once):
 ${EXTYPES(ui,tg)}`].filter(Boolean).join("; ")}
 Before you answer, read every ${tg} sentence once more as a native speaker of ${vn} would${want("ex")?", and solve every exercise once more as a strict examiner would":""}.`}
+// the same shapes as schemas for the interface: every field is required, nothing else can come
+const SC=(()=>{const s={type:"string"},l=items=>({type:"array",items}),o=(...k)=>{const p={};for(const x of k)if(Array.isArray(x))p[x[0]]=x[1];else p[x]=s;return{type:"object",properties:p,required:Object.keys(p),additionalProperties:false}},tn=o("t","n");
+ return{core:o("title","goal",["dialogue",o("scene",["lines",l(o("who","t","n"))])],["check",l(o("q",["opts",l(s)],"answer"))],["vocab",l(o("t","n","ex"))],["grammar",o("title","explain",["pattern",l(l(s))],["examples",l(tn)],"tip")]),
+  ex:o(["exercises",l(o(["type",{type:"string",enum:["mc","gap","order","fix","translate"]}],"q",["opts",l(s)],"answer",["a",l(s)],["alt",l(s)],"n","hint","why"))]),
+  rest:o(["write",o("task","model")],["shadow",l(tn)],["roleplay",o("scene",["goals",l(s)],["phrases",l(tn)],"opener","openerN","openerHint",["turns",l(o("t","n","hint"))])])}})();
 const S_=x=>typeof x==="string"?x.trim():"",A_=x=>Array.isArray(x)?x:[];
 // a multiple-choice item: the correct option is named by its text (a number only counts where no text is given); null if the item is not sound
 function mcOf(x){const q=S_(x&&x.q),opts=A_(x&&x.opts).map(S_).filter(Boolean);if(!q||opts.length<2||new Set(opts.map(o=>o.replace(/\s+/g," "))).size!==opts.length)return null;
@@ -522,7 +527,7 @@ function fixEx(list){const out=[],uniq=a=>[...new Set(a)];
   if(ty==="mc"){const m=mcOf(x);if(m)out.push({type:"mc",q:m.q.replace(/_{3,}/g,"___"),opts:m.opts,a:m.a,why:S_(x.why),lv:S_(x.lv)})}
   else if(ty==="gap"){const q=S_(x.q).replace(/_{3,}/g,"___"),a=uniq(A_(x.a).map(S_).filter(Boolean));let hint=S_(x.hint);if(a.some(y=>norm(y)===norm(hint)))hint="";
    if((q.match(/___/g)||[]).length===1&&a.length)out.push({type:"gap",q,a,hint,why:S_(x.why)})}
-  else if(ty==="order"){const a=S_(x.a),w=a.replace(/[.!?…]+$/,"").split(/\s+/).filter(y=>/[\p{L}\p{N}]/u.test(y)),key=s=>words(s).sort().join(" ");
+  else if(ty==="order"){const a=S_(Array.isArray(x.a)?x.a[0]:x.a),w=a.replace(/[.!?…]+$/,"").split(/\s+/).filter(y=>/[\p{L}\p{N}]/u.test(y)),key=s=>words(s).sort().join(" ");
    if(w.length>=3&&w.length<=10)out.push({type:"order",a,alt:uniq(A_(x.alt).map(S_).filter(y=>y&&norm(y)!==norm(a)&&key(y)===key(a))),n:S_(x.n),w})}
   else if(ty==="fix"){const q=S_(x.q),a=uniq(A_(x.a).map(S_).filter(Boolean));if(q&&a.length&&!a.some(y=>norm(y)===norm(q)))out.push({type:"fix",q,a,why:S_(x.why)})}
   else if(ty==="translate"){const a=uniq(A_(x.a).map(S_).filter(Boolean));if(S_(x.n)&&a.length)out.push({type:"translate",n:S_(x.n),a,why:S_(x.why)})}}
@@ -605,12 +610,13 @@ const lessonFits=p=>{const n=p.next,L=n&&n.les;return !!(L&&(n.pos||(!(hasCourse
 const cutPart=(L,part)=>{const r=toRaw(L),o={exercises:[]};for(const k of LPART[part])o[k]=r[k];return o};
 const cutJ=(j,part)=>{const o={};for(const k of LPART[part])o[k]=j[k];return o};
 const tidyPart=(p,j,part)=>{const F=x=>x&&fixLesson(cutJ(x,part),part);let L=F(j);if(L)L=F(toRaw(lintLesson(p,L)));return L?cutPart(L,part):null};
-// writes one part and has it checked. ref: the core for the writer, refOk: a promise of the checked core for the proofreader
+// writes one part and has it checked. Three attempts, each a little different: another try with the same settings often fails the same way.
+// ref: the core for the writer, refOk: a promise of the checked core for the proofreader
 async function makePart(p,part,o){o=o||{};let last,d=o.kept||null;
  for(let i=0;i<3;i++){try{
-   if(!d){if(o.phase)o.phase("write");d=tidyPart(p,await ask(lessonPrompt(p,part,o.ref),{maxTokens:part==="core"?4500:4000,effort:"low"}),part);if(!d){last=bad();continue}}
-   if(o.draft)o.draft(d);if(o.phase)o.phase("check");const ref=o.refOk?await o.refOk:null,raw=JSON.parse(JSON.stringify(d)),n=await secondCheck(p,raw,"lesson",ref),ok=tidyPart(p,raw,part);
-   if(!ok){d=null;last=bad();continue}                                    // the check took too much away: the part is written anew
+   if(!d){if(o.phase)o.phase("write");const j=await ask(lessonPrompt(p,part,o.ref),{maxTokens:part==="core"?4500:4000,schema:i<2?SC[part]:undefined,effort:i?"medium":"low",modelTier:i<2?undefined:"spare"});d=tidyPart(p,j,part);if(!d){last=bad(part+": "+LPART[part].map(k=>k+" "+(Array.isArray(j&&j[k])?j[k].length:j&&j[k]?"ok":"–")).join(", "));continue}}
+   if(o.draft)o.draft(d);if(o.phase)o.phase("check");const ref=o.refOk?await o.refOk():null,raw=JSON.parse(JSON.stringify(d)),n=await secondCheck(p,raw,"lesson",ref),ok=tidyPart(p,raw,part);
+   if(!ok){d=null;last=bad(part+": check");continue}                                    // the check took too much away: the part is written anew
    return{raw:ok,n}}
   catch(e){last=e;if(e&&["no_key","bad_key","credit"].includes(e.code))break;if(e&&e.code==="rate_limited"&&!window.__TU_FAST)await sleep(Math.min(20,e.wait||4)*1000)}}
  throw last||bad()}
@@ -623,10 +629,10 @@ function partIn(p,L,part,pr){let m=PARTS.get(L);if(!m)PARTS.set(L,m={});
  q.catch(()=>{if(m[part]===q)delete m[part]});return q}
 // what is still missing of a lesson (after closing the app, or when a request failed) is asked for now; part: wait for this one only
 function complete(p,L,part){if(!L||!L.open||(part&&!L.open[part]))return Promise.resolve(L);const m=PARTS.get(L)||{},ref=cutPart(L,"core");
- return Promise.all(Object.keys(L.open).filter(x=>!part||x===part).map(x=>m[x]||partIn(p,L,x,makePart(p,x,{ref,refOk:Promise.resolve(ref)})))).then(()=>L)}
+ return Promise.all(Object.keys(L.open).filter(x=>!part||x===part).map(x=>m[x]||partIn(p,L,x,makePart(p,x,{ref,refOk:async()=>ref})))).then(()=>L)}
 // p: the learner (for a lesson ahead: as he or she will be then), real: the profile it is for. Resolves as soon as the lesson can begin.
 async function makeLesson(p,real,o){let side=null,of=null;const core=makePart(p,"core",{kept:o.kept,phase:o.phase,draft:d=>{if(of===d)return;of=d;if(o.draft)o.draft(fixLesson(cutJ(d,"core"),"core"));
-   side={};for(const x of["ex","rest"]){side[x]=makePart(p,x,{ref:d,refOk:core.then(r=>r.raw)});side[x].catch(()=>{})}}});
+   side={};for(const x of["ex","rest"]){side[x]=makePart(p,x,{ref:d,refOk:()=>core.then(r=>r.raw)});side[x].catch(()=>{})}}});
  const r=await core,L=fixLesson(cutJ(r.raw,"core"),"core");L.id=Math.random().toString(36).slice(2,9);L.open={ex:1,rest:1};L.chk={n:r.n,at:Date.now()};L.tu=o.tu;L.hs=o.hs;
  for(const x in side)partIn(real,L,x,side[x]).catch(()=>{});return L}
 /* The next lesson is prepared while this one is still running (from the exercises on), for the case that the goal is reached – so it is ready,
@@ -648,7 +654,7 @@ const courseId=p=>p.from+"-"+recLang(p.to,p);
 const hasCourse=p=>!!p&&COURSES.includes(courseId(p));
 function courseLoad(p){const id=courseId(p);if(!hasCourse(p))return Promise.resolve(null);if(CRS[id]&&!CRS[id].then)return Promise.resolve(CRS[id]);
  return CRS[id]||(CRS[id]=fetch("tutor/course/"+id+".json?v="+(typeof TUV==="string"?TUV:"")).then(r=>r.ok?r.json():null).then(j=>CRS[id]=j||{},()=>{CRS[id]={};setTimeout(()=>{delete CRS[id]},20000);return null}))}
-function courseLes(p){const c=CRS[courseId(p)],a=c&&!c.then&&c[p.level],raw=a&&a[Math.min(7,p.unit)];if(!raw||((p.units||{})[p.level+":"+p.unit]||{}).n)return null;
+function courseLes(p,again){const c=CRS[courseId(p)],a=c&&!c.then&&c[p.level],raw=a&&a[Math.min(7,p.unit)];if(!raw||(!again&&((p.units||{})[p.level+":"+p.unit]||{}).n))return null;
  // the tutor's name, and «obrigada / obrigado» for the woman and the man
  const m=tutor().g==="m",j=JSON.parse(JSON.stringify(raw).replace(/\{T\}/g,TN()));if(m&&p.to==="pt"){const f=x=>x&&x.replace(/Obrigada/g,"Obrigado").replace(/obrigada/g,"obrigado"),r=j.roleplay;r.opener=f(r.opener);r.turns.forEach(x=>{x.t=f(x.t)})}
  const L=fixLesson(j);if(!L)return null;L.chk={n:0,at:0};L.tu=tutorId();L.hs=helpStage(p);L.pre=1;return L}
@@ -664,6 +670,8 @@ function prepare(p){
   // the second pass changes little: the recordings begin with the sentences now, while they are being checked
   return done(await makeLesson(p,p,{tu,hs,phase,kept:kept&&cutPart(kept,"core"),draft:d=>{TU.draft={id:p.id,key:gk,les:d};try{warmLesson(d,p,{base:TU.les?.5:1})}catch(e){}}}))})();
  TU.gen[p.id]=g;g.pr.then(()=>{},()=>{}).then(()=>{if(TU.gen[p.id]===g)delete TU.gen[p.id]});return g.pr}
+// Claude could not write the lesson: the ready-made one of this unit (Brazilian Portuguese) can be done once more
+function takeCourse(p,test){const L=hasCourse(p)?courseLes(p,true):null;if(L&&!test){p.next={key:lessonKey(p)+":"+p.dial,les:L,at:Date.now()};keep()}return !!L}
 // exercises outside a lesson (grammar practice, placement test) get the same second check
 async function checkedEx(p,list,kind){const tidyEx=l=>fixEx(lintLesson(p,{exercises:fixEx(l)}).exercises.map(rawEx));let ex=tidyEx(list);if(!ex.length)return ex;const raw={exercises:ex.map(rawEx)};
  for(let i=0;;i++){try{await secondCheck(p,raw,kind);break}catch(e){if(i||(e&&(e.code==="no_key"||e.code==="bad_key")))throw e}}
@@ -737,6 +745,6 @@ function errAdd(p,list){for(const e of list){if(!e||!e.better)continue;p.errs.pu
 function reward(p,pts){if(!p.kid||!(pts>0))return 0;const k=dayKey();if(p.day.k!==k)p.day={k,pts:0};const n=Math.max(0,Math.min(pts,120-p.day.pts));if(!n)return 0;p.day.pts+=n;try{S.coins+=n;save();if(typeof renderHud==="function")renderHud()}catch(e){}return n}
 
 window.__TU_CORE={appL,helpStage,helpAfter,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,tn,tnL,lbl,quo,sayOf,natT,tgT,checkedEx,placeItems,placeBy,judgeExPrompt,lintLesson,fixLesson,toRaw,reviewPrompt,applyChanges,lessonPrompt,TU,store,keep,P,t,lvI,va,unitTitle,lessonKey,touchStreak,mk,esc,uid,pick,shuf,sleep,dayKey,DAY,BASE,norm,words,same,matchAny,align,fold,
- langSegs,recParts,devParts,recList,recHas,whyFail,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:(p,L)=>{const j=sayJobs(p,L);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,complete,aheadLesson,
+ langSegs,recParts,devParts,recList,recHas,whyFail,recIndex,fixedSay,sayJobs,sayPublish,recPoll,REC:REC_,pubText,fixPrompt,COURSES,hasCourse,courseLoad,courseLes,scripted,recComing,recReady:(p,L)=>{const j=sayJobs(p,L);return j.length?j.filter(x=>REC_.ix.has(x.k)).length/j.length:1},faceLoad,faceState,getFace:()=>FACE,viewOn,say,sayLine,line,stopSay,setSub,warm,warmLines,warmLesson,lessonSay,bank:{BANK,WANT,kept,key:bkey,get:bankGet},flow,prep,speed,liveOK,codeOf,listen,stopListen,micOK,micDenied:()=>srBlocked,hasKey,ask,prepare,takeCourse,complete,aheadLesson,
  placePrompt,writePrompt,drillPrompt,fixEx,turnPrompt,feedbackPrompt,judgePrompt,WLEN,SK,skillAdd,skillV,afterLesson,setLevel,srsAdd,srsDue,srsMark,errAdd,reward,$};
 })();

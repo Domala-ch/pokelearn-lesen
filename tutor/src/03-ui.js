@@ -136,7 +136,8 @@ function lessonBox(){const p=P(),el=$("tuLs");if(!el||TU.screen!=="home")return;
  if(lessonFits(p)&&p.next.key.startsWith(C.lessonKey(p)+":"))return ready();
  const pr=prepare(p),g=TU.gen[p.id],show=()=>{if(here()&&$("tuPrepT"))$("tuPrepT").textContent=t(g&&g.phase==="check"?"checking":"prep")};
  el.innerHTML=`<div class="tu-prep"><div class="tu-spin"></div><div><b id="tuPrepT"></b><small>${esc(t("prepSub"))}</small></div></div>`;show();if(g)g.note=show;
- pr.then(ready,e=>{if(!here())return;$("tuLs").innerHTML=`<p class="tu-warn">${esc(e&&["no_key","bad_key","credit","network","rate_limited"].includes(e.code)?C.whyFail(e):t("prepFail"))}</p><button class="btn" id="tuRetry">${esc(t("retry"))}</button>`;$("tuRetry").onclick=lessonBox})}
+ pr.then(ready,e=>{if(!here())return;const known=e&&["no_key","bad_key","credit","network","rate_limited"].includes(e.code),why=known?"":[e&&e.code,String(e&&e.message||"")].filter(Boolean).join(" · ").slice(0,170),again=C.takeCourse(p,true);
+  $("tuLs").innerHTML=`<p class="tu-warn">${esc(known?C.whyFail(e):t("prepFail"))}</p>${why?`<p class="muted tu-s" style="overflow-wrap:anywhere">${esc(why)}</p>`:""}<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"><button class="btn" id="tuRetry">${esc(t("retry"))}</button>${again?`<button class="btn" id="tuReady">${esc(t("takeReady"))}</button>`:""}</div>`;if(again)$("tuReady").onclick=()=>{C.takeCourse(p);lessonBox()};$("tuRetry").onclick=lessonBox})}
 
 /* ================= exercises: one answer per task, checked at once, explained, and asked again later if it was wrong ================= */
 const qHtml=q=>esc(q).replace(/_{3,}/g,'<span class="tu-gap"></span>');
