@@ -1,7 +1,7 @@
 """A third listener for the sentences of the language course: it writes down single sounds, not words. The other two know the language and
 silently repair what they hear – «Was wist du heute lernen?» was «willst» for both of them. Here the consonants that are expected
 (espeak) are compared with those that are heard (wav2vec2 phonemes). German, French and English only: in Portuguese the accents differ too much."""
-import json
+import json, re
 import numpy as np
 
 CODES = {"de": "de", "fr": "fr-fr", "en": "en-gb"}
@@ -84,3 +84,12 @@ def swallowed(text, x, sr, lang):
         else:
             j -= 1
     return max([lost.count(w) for w in set(lost)] or [0]), len(lost) / max(1, n)
+
+
+VOWEL = re.compile(r"^[aeiouyɐɑɒæəɛɜɨɪɔøœʊʌʏãẽĩõũ]")
+
+
+def lisbon(x, sr):
+    """Brazilian Portuguese: how many times an s was spoken like «sch» before a consonant or at the end («goschta»), as in Lisbon"""
+    h = heard(x, sr)
+    return sum(1 for i, p in enumerate(h) if p in ("ʃ", "ʒ") and (i == len(h) - 1 or not (VOWEL.match(h[i + 1]) or h[i + 1] in ("j", "w", p))))

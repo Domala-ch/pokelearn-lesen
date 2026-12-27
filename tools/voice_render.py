@@ -50,7 +50,7 @@ import torch, librosa
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from voice_clean import debreath
 from voice_ear import hear, off
-from voice_sound import swallowed
+from voice_sound import swallowed, lisbon
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices"))
 from br_spell import br as brazilian, voiced
 from qwen_tts import Qwen3TTSModel
@@ -214,6 +214,22 @@ def unclear(x, text, lang):
     except Exception as e:
         print("  sound listener:", repr(e)[:200], flush=True)
         return 0, 0.0
+
+
+PITCH = {"tf": 195, "tm": 130}      # how high Lena and Leo speak: the middle of their German recordings, in Hz
+
+
+def above(x, g):
+    """how far a sentence lies above the usual pitch of the person, in semitones. Now and then the model lets the voice jump up: it then sounds
+    squeaky and like somebody else (27 Dec: the first Brazilian sample was sing-song, Lena spoke at 170 to 380 Hz, Leo at 245 instead of 130)"""
+    try:
+        f = librosa.pyin(librosa.resample(np.asarray(x, dtype=np.float32), orig_sr=SR, target_sr=16000), fmin=70, fmax=600, sr=16000,
+                         frame_length=1024, hop_length=256)[0]
+        f = f[~np.isnan(f)]
+        return 12 * float(np.log2(np.median(f) / PITCH[g])) if len(f) >= 8 else 0.0
+    except Exception as e:
+        print("  pitch:", repr(e)[:200], flush=True)
+        return 0.0
 
 
 def calmer(x, rate):
@@ -404,6 +420,16 @@ def synth(text, kind, lang, g, again=0):
             hurry = max(0.0, len(ct) / (len(w) / SR) - 16) if again else 0.0
             score -= 0.12 * worst + 0.5 * share + 0.02 * hurry
             clear = worst < 2 if not again else worst == 0 and hurry < 0.5
+            up = above(w, g)
+            score -= 0.05 * max(0.0, up - 2)
+            clear = clear and up <= 3
+            if lang == "br":
+                try:
+                    n = lisbon(w, SR)
+                except Exception as e:
+                    print("  sound listener:", repr(e)[:200], flush=True); n = 0
+                score -= 0.08 * min(n, 3)
+                clear = clear and not n
         if score > best_sim:
             best, best_sim, best_heard, best_end = w, score, heard, clean_end
         if sim >= (0.88 if g[0] == "t" else 0.85) and clean_end and lost <= 0.1 and clear:
@@ -583,8 +609,9 @@ def record_says(poll=False):
             return
         t1, new, sec = time.time(), {}, 0
         FIRST.clear()
-        if len(group) > 1 and not any(REDO.get(x["k"], 0) > 1 for x in group):
-            together([(x["t"], x["lang"], "t" + x["v"]) for x in group])
+        batch = [x for x in group if REDO.get(x["k"], 0) <= 1]
+        if len(batch) > 1:
+            together([(x["t"], x["lang"], "t" + x["v"]) for x in batch])
         for x in group:
             SAID.add(x["k"])
             try:
