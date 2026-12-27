@@ -29,7 +29,8 @@ jobs:
           path: |
             ~/.cache/pip
             ~/.cache/huggingface
-          key: voice-qwen17-v1
+          key: voice-qwen17-v2
+          restore-keys: voice-qwen17-v1
       - name: Install the voice model (CPU)
         run: |
           # refresh the package list first (the runner image's list can be stale → 404 on security updates);
@@ -40,7 +41,7 @@ jobs:
           done
           command -v ffmpeg >/dev/null && command -v sox >/dev/null
           pip install -q --extra-index-url https://download.pytorch.org/whl/cpu "torch==2.8.0+cpu" "torchaudio==2.8.0+cpu"
-          pip install -q qwen-tts==0.1.1 faster-whisper==1.2.1 librosa soundfile
+          pip install -q qwen-tts==0.1.1 faster-whisper==1.2.1 librosa soundfile phonemizer-fork==3.3.2 espeakng-loader==0.2.4
       - name: Record (stays on and keeps watching for new texts and words)
         env:
           GH_TOKEN: ${{ github.token }}

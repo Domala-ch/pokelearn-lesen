@@ -50,6 +50,7 @@ import torch, librosa
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from voice_clean import debreath
 from voice_ear import hear, off
+from voice_sound import swallowed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices"))
 from br_spell import br as brazilian, voiced
 from qwen_tts import Qwen3TTSModel
@@ -204,6 +205,27 @@ def tidy(w, text, lang):
         if m < ma - 0.02:
             a, ma = x, m
     return a, ma
+
+
+def unclear(x, text, lang):
+    """swallowed sounds of a sentence of the language course (see voice_sound.py): (most in one word, share of all)"""
+    try:
+        return swallowed(text, x, SR, lang)
+    except Exception as e:
+        print("  sound listener:", repr(e)[:200], flush=True)
+        return 0, 0.0
+
+
+def calmer(x, rate):
+    """a hurried sentence a little slower, at the same pitch (ffmpeg atempo works on the waveform: no metallic sound at these small steps)"""
+    try:
+        r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", f"atempo={rate:.3f}", "-f", "f32le", "-"],
+                           input=np.asarray(x, dtype=np.float32).tobytes(), stdout=subprocess.PIPE, check=True).stdout
+        y = np.frombuffer(r, dtype=np.float32).copy()
+        return y if len(y) >= len(x) else x
+    except Exception as e:
+        print("  calmer:", repr(e)[:200], flush=True)
+        return x
 
 
 def soft(x):
@@ -375,14 +397,23 @@ def synth(text, kind, lang, g, again=0):
         # the model sometimes stops in the middle of the last sound («Länge-», «applaudiert-»): try another take
         clean_end = ends_clean(w)
         score = sim - (0 if clean_end else 0.1) - 0.7 * lost
+        clear = True
+        if g[0] == "t" and sim > 0.5:
+            # «wist» for «willst»: no word may lose two sounds; a sentence that is made again should lose none and not be hurried
+            worst, share = unclear(w, ct, lang)
+            hurry = max(0.0, len(ct) / (len(w) / SR) - 16) if again else 0.0
+            score -= 0.12 * worst + 0.5 * share + 0.02 * hurry
+            clear = worst < 2 if not again else worst == 0 and hurry < 0.5
         if score > best_sim:
             best, best_sim, best_heard, best_end = w, score, heard, clean_end
-        if sim >= (0.88 if g[0] == "t" else 0.85) and clean_end and lost <= 0.1:
+        if sim >= (0.88 if g[0] == "t" else 0.85) and clean_end and lost <= 0.1 and clear:
             break
     w = best
     fd = min(len(w) // 3, int(0.06 * SR))
     if not best_end and fd > 0:   # every take ended abruptly: let the last sound fade instead of a hard stop
         w = np.concatenate([w[:-fd], w[-fd:] * np.linspace(1, 0, fd, dtype=np.float32) ** 1.5, np.zeros(int(0.06 * SR), dtype=np.float32)])
+    if g[0] == "t" and again and len(ct) >= 12 and len(ct) / (len(w) / SR) > 18:
+        w = calmer(w, max(0.88, 17 / (len(ct) / (len(w) / SR))))
     if SPEED[kind] < 0.99:
         w = librosa.effects.time_stretch(w, rate=SPEED[kind]).astype(np.float32)
     pk = np.abs(w).max() or 1
