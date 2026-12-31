@@ -141,7 +141,7 @@ function talk(o){const p=P(),k=TU.talk={mode:o.mode,scene:o.scene||"",goals:o.go
    <div class="tu-say">${micOK()?`<button class="tu-mic" id="tuMic" aria-label="${esc(t("say"))}">${IC.mic}</button>`:""}<div class="tu-type">${field({ph:t("writeMsg")})}<button class="tu-send" id="tuSend" aria-label="${esc(t("send"))}" title="${esc(t("send"))}">${IC.send}</button></div></div>
    <div class="row tu-wrap"><button class="btn small ghost" id="tuHelp">${esc(t("helpMe"))}</button><button class="btn small ghost" id="tuEnd">${esc(t("finish"))}</button></div></div>`);
  const msgs=$("tuMsgs"),st=$("tuSt"),inp=fieldWire(()=>send()),mb=$("tuMic"),mine=()=>TU.talk===k;
- const down=()=>{try{const m=document.querySelector("main");if(m)m.scrollTo({top:m.scrollHeight,behavior:"smooth"})}catch(e){}};
+ const down=()=>{try{const m=window.__TU_UI.scroller();if(m)m.scrollTo({top:m.scrollHeight,behavior:"smooth"})}catch(e){}};
  const add=(who,text,tr)=>{const el=document.createElement("div");el.className="tu-b "+who;el.innerHTML=`<span${tl()}>${esc(text)}</span>${tr?`<em${lvI()<=1?"":" hidden"}>${esc(tr)}</em>`:""}`;if(who==="t")el.onclick=()=>{const e=el.querySelector("em");if(e)e.hidden=false;if(!k.busy&&!hearing)say(text,p.to,{sub:false})};msgs.appendChild(el);down();return el};
  const lena=async(text,tr)=>{k.hist.push({who:"t",text});add("t",text,tr);await say(text,p.to,{tr:lvI()<=1?tr:""})};
  body().querySelectorAll(".tu-phr .tu-chip").forEach(b=>b.onclick=()=>{if(!k.busy&&!hearing)say(k.phrases[+b.dataset.i].t,p.to,{tr:k.phrases[+b.dataset.i].n})});

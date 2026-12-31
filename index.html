@@ -258,7 +258,7 @@ a.btn{text-decoration:none}a.btn:not(.teal):not(.primary){color:var(--ink)}
 @media (max-width:460px){.hero{grid-template-columns:1fr}}
 .energy{display:inline-flex;gap:6px}.energy i{width:22px;height:22px;border-radius:50%;display:inline-block}
 /* Celebration */
-#cele{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(10,16,30,.72);backdrop-filter:blur(3px)}
+#cele{position:fixed;inset:0;z-index:70;display:none;place-items:center;background:rgba(10,16,30,.72);backdrop-filter:blur(3px)}
 #cele.on{display:grid}
 #cele canvas{position:absolute;inset:0;width:100%;height:100%}
 .cbox{position:relative;display:grid;gap:10px;justify-items:center;text-align:center;color:#fff;padding:24px;animation:pop .6s cubic-bezier(.2,1.4,.3,1)}
@@ -415,7 +415,7 @@ nav button.on{color:var(--accent)}
 .pill.good{background:var(--good-bg);color:var(--good);border-color:transparent}
 .pill.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
 .stat{display:grid;gap:2px}.stat b{font-family:var(--display);font-size:26px;line-height:1}
-.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:70;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
 .bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:70px}
 .bars i{display:block;background:var(--teal);border-radius:3px 3px 0 0;min-height:3px}
@@ -713,7 +713,7 @@ body.playing main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
    capabilities: a document database in IndexedDB, Claude via the Anthropic API with a key the parents enter in
    the settings (stored only on this device), and the price search through Claude's web search. */
 const STANDALONE=!window.claude;
-const APPV="20261227-0039";
+const APPV="20261231-1053";
 /* ========== APP LANGUAGE ==========
    The app is written in German. For French or English, every text the app itself shows is replaced on the page from a list
    (i18n/fr.json, i18n/en.json, made by tools/i18n/build.js from tools/i18n/texts.json): whole texts, and texts with values
@@ -3480,7 +3480,7 @@ document.getElementById("dkView").addEventListener("click",e=>{
  const b=e.target.closest("[data-a]");if(b)dkAct(b.dataset.a)});
 document.getElementById("dkHome").onclick=()=>showView("diktat");
 // ---- Sprachtutorin «Lena» (tutor/tutor.js, loaded on first use; on the website only) ----
-const TUV="17";
+const TUV="18";
 function tutorOpen(){showView("tutor");const v=document.getElementById("tuView");if(window.TUTOR)return TUTOR.open();if(tutorOpen.l)return;tutorOpen.l=1;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Einen Moment …</p>';
  try{acUnlock()}catch(e){}const s=document.createElement("script");s.src="tutor/tutor.js?v="+TUV;s.onload=()=>{if(window.TUTOR)TUTOR.open()};s.onerror=()=>{tutorOpen.l=0;v.innerHTML='<p class="muted" style="padding:20px;text-align:center">Der Sprachkurs konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmals auf «Sprachen lernen».</p>'};document.head.appendChild(s)}
 try{const b=document.getElementById("tuHome");if(STANDALONE){b.hidden=false;b.onclick=tutorOpen}}catch(e){}

@@ -4,7 +4,7 @@
 .tu-ttl{flex:1;min-width:0;font-family:var(--display);font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tu-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);font-weight:700;font-size:13px}
 .tu-ic.off{color:var(--muted)}.tu-ic.on{color:var(--teal);border-color:var(--teal)}
-.tu-stage{position:relative;z-index:4;height:min(33vh,290px);min-height:180px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:height .25s;background:#b9bab6}
+.tu-stage{position:relative;z-index:4;height:min(25vh,230px);min-height:150px;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:height .25s;background:#b9bab6}
 .tu-stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;background:radial-gradient(120% 100% at 50% 40%,rgba(0,0,0,0) 62%,rgba(18,20,26,.22) 100%)}
 .tu-dot,.tu-vload,.tu-sub{z-index:2}
 
@@ -142,3 +142,63 @@
 .tu-tp{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;min-height:60px;border:2px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-family:var(--display);font-size:17px;text-align:left}
 .tu-tp img{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:50% 30%;background:#b9bab6}
 .tu-tp.on{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 10%,var(--surface))}
+
+/* ================= phones: every exercise on one screen (see fit() in 03-ui.js) ================= */
+.tu-side{display:none}
+#v-tutor .tu.one{position:fixed;z-index:45;left:0;right:0;top:var(--vt,0px);height:var(--vh,100dvh);display:flex;flex-direction:column;gap:10px;background:var(--bg);overflow:hidden;--pic:96px;
+ padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.tu.one>*{flex:none}.tu.one .tu-top{order:1}.tu.one .tu-prog{order:2}.tu.one .tu-stage{order:3}
+#v-tutor .tu.one .tu-body{order:4;display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;max-width:none;margin:0 -14px;padding:2px 14px 4px;gap:10px;scroll-padding:6px 0 74px}
+#v-tutor .tu.one .tu-stage{position:relative;top:auto;height:var(--pic);min-height:0;overflow:visible;background:none;box-shadow:none;border-radius:0;transition:none}
+.tu.one .tu-stage canvas,.tu.one .tu-still,.tu.one .tu-stage::after{inset:0 auto 0 0;width:var(--pic);height:var(--pic);border-radius:24px}
+.tu.one .tu-still{background:#b9bab6;object-position:50% 12%}
+.tu.one .tu-dot{top:auto;bottom:6px;left:calc(var(--pic)/2);transform:translateX(-50%);padding:5px 7px}
+.tu.one .tu-vload{top:auto;bottom:0;right:0;font-size:11px;padding:3px 8px}
+.tu.one .tu-side{display:flex;position:absolute;left:calc(var(--pic) + 12px);right:0;top:0;height:22px;align-items:center;gap:10px}.tu.one .tu-side b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tu.one .tu-side span{flex:none}
+#v-tutor .tu.one .tu-body>.tu-count{display:none}
+#v-tutor .tu.one .tu-sub,#v-tutor .tu.one .tu-sub.long{left:calc(var(--pic) + 12px);right:0;top:26px;bottom:auto;max-height:64px;background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:5px 16px 16px 16px;padding:6px 11px;font-size:15px;line-height:1.3;-webkit-backdrop-filter:none;backdrop-filter:none}
+#v-tutor .tu.one .tu-sub.long{font-size:14px;line-height:1.28}.tu.one .tu-sub small{color:var(--muted);opacity:1}
+.tu.one .card{box-shadow:none}.tu.one .card.tu-q,.tu.one .card.tu-gr,.tu.one .card.tu-corr{padding:14px}
+/* the button that leads on: always at the lower edge of what can be seen */
+.tu.one .tu-act{position:sticky;bottom:-4px;z-index:3;padding:8px 0 4px;margin-bottom:-4px;background:var(--bg)}
+.tu.one .card .tu-act{bottom:-4px;background:var(--surface)}.tu.one .btn.tu-act{padding:12px 18px;margin:0;bottom:4px;background:var(--accent);box-shadow:0 0 0 8px var(--bg)}
+.tu.one .card .btn.tu-act{box-shadow:none}
+.tu.one .tu-fb{position:sticky;bottom:0;z-index:4;box-shadow:0 -6px 18px rgba(20,28,38,.10);max-height:100%;overflow:auto}
+.tu.one .tu-fb.ok{background:color-mix(in srgb,var(--tu-ok) 10%,var(--surface))}.tu.one .tu-fb.no{background:color-mix(in srgb,var(--tu-no) 8%,var(--surface))}
+.tu.one .tu-body>*{flex:none;width:100%}.tu.one .tu-body>.muted,.tu.one .tu-body>.row{width:auto}
+.tu.one .tu-act .btn.primary{flex:1 1 auto}.tu.one .tu-act #tuWc{flex:1 0 100%}.tu.one .tu-microw.tu-act .btn{flex:none}
+.tu.one .tu-body>.tu-fb,.tu.one .tu-body>.tu-act{margin-top:auto}.tu.one .tu-body>.row.tu-act{width:100%}.tu.one .tu-body>.row.tu-act>.btn{flex:1 1 auto}.tu.one .tu-body>.row.tu-act>.btn.primary{flex:1 0 100%}
+/* answered: what can no longer be used makes room for the explanation */
+.tu.one.told #tuItem :is(#tuCheck,#tuOwn,#tuHw,#tuHb,#tuMicA,.tu-keys){display:none}.tu.one .tu-big~p{text-align:center}
+/* a conversation: the lines above, writing and speaking at the lower edge */
+.tu.one .tu-dock{margin-top:auto;bottom:-4px;padding:8px 0 6px;margin-bottom:-4px}
+.tu.one[data-screen] .tu-msgs{min-height:0}
+/* speaking and listening with room to spare: the picture is large, the words stand under it */
+#v-tutor .tu.one.roomy{--pic:min(25vh,220px)}
+.tu.one.roomy .tu-stage canvas,.tu.one.roomy .tu-still,.tu.one.roomy .tu-stage::after{width:100%;border-radius:var(--r)}.tu.one.roomy .tu-still{object-position:50% 18%}
+.tu.one.roomy .tu-side{left:12px;top:8px;right:auto;max-width:calc(100% - 24px);height:26px;padding:0 11px;border-radius:99px;background:rgba(20,28,38,.6);z-index:2}.tu.one.roomy .tu-side b,.tu.one.roomy .tu-side span{color:#fff;font-size:13.5px}
+#v-tutor .tu.one.roomy .tu-sub,#v-tutor .tu.one.roomy .tu-sub.long{left:8px;right:8px;top:auto;bottom:8px;max-height:46%;border:0;border-radius:14px;background:rgba(20,28,38,.74);color:#fff}.tu.one.roomy .tu-sub small{color:#fff;opacity:.82}
+.tu.one.roomy .tu-dot{left:10px;top:42px;bottom:auto;transform:none}
+/* closer together, step by step */
+#v-tutor .tu.one.d1{gap:8px;--pic:84px}#v-tutor .tu.one.d1 .tu-body{gap:8px}.tu.one.d1 .card.tu-q,.tu.one.d1 .card.tu-gr,.tu.one.d1 .card.tu-corr{padding:12px;gap:9px}
+.tu.one.d1 .tu-v{padding:7px 12px}.tu.one.d1 .tu-voc,.tu.one.d1 .tu-dlg{gap:6px}.tu.one.d1 .tu-ln{padding:6px 12px;gap:0}.tu.one.d1 .tu-tab th,.tu.one.d1 .tu-tab td{padding:5px 8px}.tu.one.d1 .tu-ex{padding:7px 11px}.tu.one.d1 .tu-fb{padding:11px 13px;gap:4px}
+#v-tutor .tu.one.d1 .tu-sub,#v-tutor .tu.one.d1 .tu-sub.long{font-size:13.5px;line-height:1.25;padding:4px 10px;top:23px;max-height:58px}.tu.one.d1 .tu-side{height:20px}
+.tu.one.d1 textarea{height:104px}
+#v-tutor .tu.one.d2{--pic:64px;gap:6px}#v-tutor .tu.one.d2 .tu-body{gap:7px}.tu.one.d2 .tu-qt{font-size:17px;line-height:1.32}.tu.one.d2 .tu-big{font-size:20px}#v-tutor .tu.one.d2 .opt{padding:9px 13px}.tu.one.d2 .card.tu-q,.tu.one.d2 .card.tu-gr,.tu.one.d2 .card.tu-corr{padding:10px 12px;gap:7px}
+.tu.one.d2 .tu-field input,.tu.one.d2 .tu-field textarea{padding:9px 12px}.tu.one.d2 textarea{height:84px}.tu.one.d2 .tu-chip{padding:6px 11px}.tu.one.d2 .btn{min-height:42px;padding-block:8px}.tu.one.d2 .tu-v{padding:5px 11px;font-size:15px}.tu.one.d2 .tu-v small{font-size:13px}.tu.one.d2 .tu-ln{font-size:15.5px;padding:5px 11px}.tu.one.d2 .tu-gr>p,.tu.one.d2 .tu-corr>p{font-size:15px;line-height:1.38}.tu.one.d2 .tu-ex,.tu.one.d2 .tu-tab{font-size:15px}.tu.one.d2 .tu-h2{font-size:19px}
+.tu.one.d2 .tu-stage canvas,.tu.one.d2 .tu-still,.tu.one.d2 .tu-stage::after{border-radius:18px}
+/* building blocks and word cards beside a text field: one row that can be pushed sideways */
+.tu.one.d3 #tuBl .tu-pool,.tu.one.kb #tuBl .tu-pool,.tu.one.kb #tuWp{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px}.tu.one.d3 #tuBl .tu-chip,.tu.one.kb #tuBl .tu-chip,.tu.one.kb #tuWp .tu-chip{flex:none;white-space:nowrap;max-width:none}
+.tu.one.d3 textarea{height:72px}.tu.one.d3 .tu-voc{gap:4px}.tu.one.d3 .tu-v{padding:3px 11px}
+/* the keyboard is open: only the task, the field and the button */
+#v-tutor .tu.one.kb{--pic:52px;padding-bottom:4px;gap:6px}#v-tutor .tu.one.kb .tu-top,#v-tutor .tu.one.kb .tu-prog{display:none}
+#v-tutor .tu.one.kb .tu-stage{height:var(--pic);min-height:0}.tu.one.kb .tu-stage canvas,.tu.one.kb .tu-still,.tu.one.kb .tu-stage::after{border-radius:16px}
+#v-tutor .tu.one.kb .tu-sub,#v-tutor .tu.one.kb .tu-sub.long{font-size:13.5px;line-height:1.2;padding:4px 10px;top:20px;max-height:28px;overflow:hidden}.tu.one.kb .tu-side{height:18px;font-size:13px}
+.tu.one.kb textarea{height:92px}.tu.one.kb.d2 textarea{height:76px}.tu.one.kb.d3 textarea{height:60px}
+#v-tutor .tu.one.kb.d3 .tu-stage{display:none}.tu.one.kb.d3 #tuBl>p{display:none}
+.tu.one.kb .tu-scene,.tu.one.kb.d1 .tu-dock>.row{display:none}
+.tu.one.kb.chat .tu-sub{display:none}#v-tutor .tu.one.kb.chat{--pic:40px}.tu.one.kb.chat .tu-side{top:10px}
+.tu.one.kb .tu-act #tuWc{flex:0 1 auto}.tu.one.kb.d3 #tuSk{display:none}
+.tu.one.d3 .tu-v{padding:2px 11px;line-height:1.22}.tu.one.d3 .btn.tu-act{padding-block:9px}.tu.one.d2 .tu-act .btn{font-size:15px;padding-inline:10px}.tu.one.kb.d3 .card.tu-q{padding:7px 12px;gap:5px}.tu.one.kb.d3 .tu-act{padding:4px 0 2px}
+#v-tutor .tu.one.d2 .tu-sub,#v-tutor .tu.one.d2 .tu-sub.long{max-height:41px}
+#v-tutor .tu.one.d3{--pic:52px}#v-tutor .tu.one.d3 .tu-sub,#v-tutor .tu.one.d3 .tu-sub.long{font-size:13px;line-height:1.2;top:17px;max-height:35px;padding:2px 9px}.tu.one.d3 .tu-side{height:16px;font-size:13px}

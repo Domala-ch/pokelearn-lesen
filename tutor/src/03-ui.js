@@ -5,7 +5,34 @@ const C=window.__TU_CORE,D=window.__TU_DATA;
 const {appL,TUTORS,tutor,tutorId,setTutor,tx,lessonFits,TU,store,keep,P,t,tn,tnL,lbl,va,unitTitle,mk,esc,pick,shuf,sleep,BASE,norm,words,same,matchAny,align,fold,faceLoad,getFace,say,sayLine,stopSay,setSub,warm,codeOf,listen,stopListen,micOK,micDenied,hasKey,ask,prepare,placePrompt,placeItems,placeBy,checkedEx,judgePrompt,judgeExPrompt,natT,tgT,SK,skillV,setLevel,srsDue,srsMark,$}=C;
 const {LANGS,LN,VARIANTS,LEVELS,UI,UNITS,KEYS,SAY}=D;
 const body=()=>$("tuBody");
-const h=html=>{const b=body();b.innerHTML=html;try{const m=document.querySelector("main");if(m)m.scrollTop=0;window.scrollTo(0,0)}catch(e){}};
+const h=html=>{const b=body();b.innerHTML=html;try{const m=document.querySelector("main");if(m)m.scrollTop=0;window.scrollTo(0,0);b.scrollTop=0;side();fit()}catch(e){}};
+/* ---- one screen ----
+   On a phone every exercise fills the whole screen (class «one»): a small portrait on top, next to it the name of the step and what the tutor
+   says, below it the task, and the button that is needed always in view – also above the keyboard. If something does not fit, the spacing and
+   the portrait shrink step by step (d1–d3) before anything has to be scrolled; where there is plenty of room and it is about speaking or
+   listening, the picture is large («big»). Tablets, computers and phones held sideways keep the tutor beside the work. */
+const LISTS=["who","setup","home"],narrow=matchMedia("(max-width:699px) and (orientation:portrait),(max-width:559px)");
+const isOne=()=>{const r=$("tuRoot");return !!r&&r.classList.contains("one")};
+// the name of the step stands next to the portrait
+function side(){const s=$("tuSide");if(!s)return;const c=body().querySelector(".tu-count");s.innerHTML=c?c.innerHTML:`<b>${esc(tutor().name)}</b>`}
+let fitting=false;const IOS=/iP(hone|od|ad)/.test(navigator.userAgent);
+function fit(){const r=$("tuRoot"),b=body();if(!r||!b||fitting)return;fitting=true;try{
+  const c=r.classList,scr=r.dataset.screen,vv=window.visualViewport,one=narrow.matches&&!!scr&&!LISTS.includes(scr);
+  c.toggle("one",one);c.remove("d1","d2","d3","roomy");b.style.paddingBottom="";if(!one){c.remove("kb","chat","told");r.style.removeProperty("--vt");r.style.removeProperty("--vh");return}
+  const ht=vv?vv.height:innerHeight,kb=c.contains("typing")&&ht<(document.documentElement.clientHeight||innerHeight)*.8,talk=!!b.querySelector(".tu-dock");
+  r.style.setProperty("--vt",(vv?vv.offsetTop:0)+"px");r.style.setProperty("--vh",ht+"px");c.toggle("kb",kb);c.toggle("chat",talk);c.toggle("told",!!$("tuNext"));
+  // the row with the button that leads on stays at the lower edge
+  b.querySelectorAll(".tu-act").forEach(e=>e.classList.remove("tu-act"));const go=$("tuNext")?null:[...b.querySelectorAll("#tuCheck,#tuGo,#tuGo2")].pop();if(go)(go.closest(".row,.tu-microw")||go).classList.add("tu-act");
+  const over=()=>b.scrollHeight-b.clientHeight>1;
+  if(talk){if(!kb&&ht>=700)c.add("roomy");else if(ht<620)c.add("d1");if(kb&&IOS)b.style.paddingBottom="22px";b.scrollTop=b.scrollHeight;return}
+  // iOS lays a bar with arrows and a tick over the page above the keyboard: keep that strip free as long as there is room for it
+  if(kb&&IOS)b.style.paddingBottom="60px";
+  for(const d of["d1","d2"]){if(!over())break;c.add(d)}
+  if(over())b.style.paddingBottom="";if(over())c.add("d3");
+  if(!kb&&!c.contains("d1")&&($("tuMic")||scr==="lesson"&&TU.les&&["intro","end"].includes(TU.les.steps[TU.les.i]))){c.add("roomy");if(over())c.remove("roomy")}
+ }catch(e){}finally{fitting=false}}
+// what is scrolled: the work area, or the page
+const scroller=()=>isOne()?body():document.querySelector("main");
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const own=l=>cap(LN[l][l]);                       // a language in its own words
 const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>o[k]!==undefined?o[k]:m);
@@ -27,7 +54,7 @@ const IC={back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stro
 
 /* ================= frame: Lena on top, the work below ================= */
 function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" id="tuRoot"><div class="tu-top"><button class="tu-ic" id="tuBack">${IC.back}</button><div class="tu-ttl" id="tuTtl"></div><button class="tu-ic" id="tuPause" hidden>${IC.pause}</button><button class="tu-ic tu-spd" id="tuSpd" hidden></button><button class="tu-ic" id="tuSnd" hidden></button></div>
- <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}${tutor().still}?v=${tutor().v}" alt=""><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-sub" id="tuSub" hidden></div></div>
+ <div class="tu-stage" id="tuStage" data-state="idle"><img class="tu-still" src="${BASE}${tutor().still}?v=${tutor().v}" alt=""><canvas id="tuCanvas"></canvas><div class="tu-dot" aria-hidden="true"><i></i><i></i><i></i></div><div class="tu-vload" id="tuVload" hidden></div><div class="tu-count tu-side" id="tuSide" aria-hidden="true"></div><div class="tu-sub" id="tuSub" hidden></div></div>
  <div class="tu-prog" id="tuProg" hidden></div><div class="tu-body" id="tuBody"></div></div>`;
  $("tuBack").onclick=back;$("tuPause").onclick=()=>window.__TU_MODES.pause();
  $("tuSnd").onclick=()=>{const p=P();if(!p)return;p.mute=!p.mute;if(p.mute)stopSay();keep();bar()};
@@ -35,12 +62,15 @@ function shell(){if($("tuStage"))return;$("tuView").innerHTML=`<div class="tu" i
   // another speed is another recording: make the rest of the lesson ahead at the new speed
   try{const LS=TU.les;if(LS&&LS.L)C.warmLesson(LS.L,p,{step:LS.steps[LS.i]});else{C.warmLines();if(p.next&&p.next.les)C.warmLesson(p.next.les,p)}}catch(e){}};
  // while the learner types, Lena makes room for the keyboard
- const r=$("tuRoot");r.addEventListener("focusin",e=>{if(e.target.matches("input[type=text],input:not([type]),textarea"))r.classList.add("typing")});r.addEventListener("focusout",()=>setTimeout(()=>{if(!r.contains(document.activeElement)||!document.activeElement.matches("input,textarea"))r.classList.remove("typing")},120));
+ const r=$("tuRoot");r.addEventListener("focusin",e=>{if(e.target.matches("input[type=text],input:not([type]),textarea")){r.classList.add("typing");fit()}});r.addEventListener("focusout",()=>setTimeout(()=>{if(!r.contains(document.activeElement)||!document.activeElement.matches("input,textarea")){r.classList.remove("typing");fit()}},120));
+ // new content, a hint that appears, feedback, the keyboard, a turned phone: fit again
+ new MutationObserver(()=>fit()).observe(body(),{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
+ for(const w of [window,window.visualViewport])if(w)w.addEventListener("resize",()=>fit());if(window.visualViewport)visualViewport.addEventListener("scroll",()=>{if(isOne())fit()});
  faceLoad();try{C.recIndex()}catch(e){}}
 function bar(title){const p=P(),lab=(el,x)=>{el.title=x;el.setAttribute("aria-label",x)};if(title!==undefined)TU.title=title;$("tuTtl").textContent=TU.title||"";const s=$("tuSnd"),v=$("tuSpd"),pz=$("tuPause");lab($("tuBack"),t("back"));s.hidden=v.hidden=!p;pz.hidden=!(p&&TU.les&&TU.screen==="lesson");if(!p)return;lab(pz,t("pauseB"));
  s.innerHTML=p.mute?IC.mute:IC.snd;s.classList.toggle("off",!!p.mute);lab(s,p.mute?t("unmute"):t("mute"));v.innerHTML=IC.slowI;v.classList.toggle("on",p.slow!==false);v.classList.toggle("off",p.slow===false);v.setAttribute("aria-pressed",p.slow!==false);lab(v,lbl("speed")+" "+(p.slow===false?t("normal"):t("slow")))}
 function prog(steps,i){const el=$("tuProg");if(!steps){el.hidden=true;return}el.hidden=false;el.innerHTML=steps.map((s,k)=>`<i class="${k<i?"done":k===i?"on":""}"></i>`).join("")}
-function go(screen,arg){stopSay();stopListen();TU.screen=screen;$("tuRoot").dataset.screen=screen;if(screen!=="lesson")prog(null);setSub("");({who:vWho,setup:vSetup,place:vPlace,home:vHome})[screen](arg)}
+function go(screen,arg){stopSay();stopListen();TU.screen=screen;$("tuRoot").dataset.screen=screen;$("tuBody").innerHTML="";if(screen!=="lesson")prog(null);setSub("");({who:vWho,setup:vSetup,place:vPlace,home:vHome})[screen](arg)}
 function back(){const s=TU.screen;if(s==="who"){stopSay();try{showView("spielen")}catch(e){}return}
  if(s==="setup"){if(TU.edit&&TU.edit._from==="home")return go("home");if(store().profiles.some(p=>p.setup))return go("who");stopSay();try{showView("spielen")}catch(e){}return}if(s==="home")return go("who");
  if(s==="lesson"&&TU.les)return window.__TU_MODES.stopLesson();
@@ -157,6 +187,7 @@ function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip
   if(cur.srs)srsMark(cur.srs,ok&&first);
   if(first&&o.onItem)try{o.onItem(idx,st)}catch(e){}
   if(ok){streak++;miss=0;if(streak>=4)TU.support=false}else{cur._own=false;streak=0;miss++;if(miss>=2&&!TU.support&&!o.silent){TU.support=true;info.sup=true}if(o.requeue!==false&&cur._try<2)Q.push(cur)}
+  try{if(body().contains(document.activeElement))document.activeElement.blur()}catch(e){}
   body().querySelectorAll("#tuItem input,#tuItem textarea,#tuItem button").forEach(e=>e.disabled=true);
   if(o.silent)return setTimeout(next,260);
   const F=getFace();if(F)F.react(ok?"praise":"oops");
@@ -227,5 +258,5 @@ function runItems(items,o){o=o||{};const p=P(),skip=Math.min(items.length,o.skip
   next()}
  next();return{stop:()=>{live=false}}}
 
-window.__TU_UI={shell,bar,prog,go,back,h,body,wait,runItems,field,fieldWire,marked,qHtml,fill,cap,IC,lessonBox};
+window.__TU_UI={scroller,shell,bar,prog,go,back,h,body,wait,runItems,field,fieldWire,marked,qHtml,fill,cap,IC,lessonBox};
 })();
